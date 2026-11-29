@@ -10,7 +10,7 @@ from fittrackee.cli import cli
 from fittrackee.users.models import User
 from fittrackee.users.roles import UserRole
 
-from ..mixins import RandomMixin, UserTaskMixin
+from ..mixins import OAuth2Mixin, RandomMixin, UserTaskMixin
 
 if TYPE_CHECKING:
     from _pytest.logging import LogCaptureFixture
@@ -308,7 +308,7 @@ class TestCliUserCreate(RandomMixin):
         ) in result.output
 
 
-class TestCliUserUpdate(RandomMixin):
+class TestCliUserUpdate(OAuth2Mixin):
     def test_it_returns_error_when_missing_user_name(
         self, app: "Flask"
     ) -> None:
@@ -426,9 +426,12 @@ class TestCliUserUpdate(RandomMixin):
         assert inactive_user.email == previous_email
         assert inactive_user.password == previous_password
 
-    def test_it_resets_password(self, app: "Flask", user_1: "User") -> None:
+    def test_it_resets_password_and_token_version(
+        self, app: "Flask", user_1: "User"
+    ) -> None:
         runner = CliRunner()
         previous_email = user_1.email
+        previous_token_version = user_1.token_version
         new_password = self.random_string()
 
         with (
@@ -450,10 +453,37 @@ class TestCliUserUpdate(RandomMixin):
         assert f"User '{user_1.username}' updated." in result.output
         assert f"The new password is: {new_password}" in result.output
         assert bcrypt.check_password_hash(user_1.password, new_password)
+        assert user_1.token_version == previous_token_version + 1
         # unchanged values
         assert user_1.role == UserRole.USER.value
         assert user_1.is_active is True
         assert user_1.email == previous_email
+
+    def test_it_revokes_oauth2_tokens_on_password_update(
+        self, app: "Flask", user_1: "User"
+    ) -> None:
+        oauth_client = self.create_oauth2_client(user_1)
+        token = self.create_oauth2_token(oauth_client)
+        runner = CliRunner()
+        new_password = self.random_string()
+
+        with (
+            app.app_context(),
+            patch.object(secrets, "token_urlsafe", return_value=new_password),
+        ):
+            result = runner.invoke(
+                cli,
+                [
+                    "users",
+                    "update",
+                    user_1.username,
+                    "--reset-password",
+                ],
+            )
+
+        assert result.exit_code == 0
+        db.session.refresh(token)
+        assert token.access_token_revoked_at != 0
 
     def test_it_updates_email(self, app: "Flask", user_1: "User") -> None:
         runner = CliRunner()

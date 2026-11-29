@@ -113,7 +113,10 @@ def create_user(
 @click.option(
     "--reset-password",
     is_flag=True,
-    help="Reset user password (a new password will be displayed).",
+    help=(
+        "Reset user password and revoke all user current sessions "
+        "(a new password will be displayed)."
+    ),
 )
 @click.option("--update-email", type=str, help="Update user email.")
 def manage_user(
