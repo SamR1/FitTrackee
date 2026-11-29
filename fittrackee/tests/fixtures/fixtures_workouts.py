@@ -177,6 +177,14 @@ def sport_11_triathlon(
     return sport
 
 
+@pytest.fixture
+def sport_12_virtual_cycling() -> Sport:
+    sport = Sport(label="Cycling (Virtual)")
+    db.session.add(sport)
+    db.session.commit()
+    return sport
+
+
 def update_workout(target: Union[Workout, WorkoutSegment]) -> None:
     distance = target.distance if target.distance else 0
     target.ave_speed = float(distance) / (target.duration.seconds / 3600)
@@ -1089,6 +1097,42 @@ def another_workout_cycling_user_1(
     db.session.add(workout)
     db.session.commit()
     return workout
+
+
+@pytest.fixture
+def workout_virtual_cycling_user_1(
+    user_1: "User", sport_12_virtual_cycling: "Sport"
+) -> Workout:
+    workout = Workout(
+        user_id=user_1.id,
+        sport_id=sport_12_virtual_cycling.id,
+        # workout_date: 'Mon, 01 Jan 2018 00:00:00 GMT'
+        workout_date=datetime(2018, 1, 1, tzinfo=timezone.utc),
+        distance=10,
+        duration=timedelta(seconds=3600),
+    )
+    update_workout(workout)
+    db.session.add(workout)
+    db.session.commit()
+    return workout
+
+
+@pytest.fixture
+def workout_virtual_cycling_user_1_segment(
+    workout_virtual_cycling_user_1: Workout,
+) -> WorkoutSegment:
+    workout_segment = WorkoutSegment(
+        workout_id=workout_virtual_cycling_user_1.id,
+        workout_uuid=workout_virtual_cycling_user_1.uuid,
+    )
+    workout_segment.start_date = workout_virtual_cycling_user_1.workout_date
+    workout_segment.duration = workout_virtual_cycling_user_1.duration
+    workout_segment.distance = workout_virtual_cycling_user_1.distance
+    update_workout(workout_segment)
+    db.session.add(workout_segment)
+    workout_virtual_cycling_user_1.original_file = "workouts/1/example.tcx"
+    db.session.commit()
+    return workout_segment
 
 
 @pytest.fixture()

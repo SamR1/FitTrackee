@@ -809,6 +809,7 @@ class Workout(BaseModel):
             can_see_calories,
             sport_data_visibility,
         )
+        return_weather = self.sport.label != "Cycling (Virtual)"
 
         return {
             **workout_data,
@@ -822,8 +823,8 @@ class Workout(BaseModel):
                 and len(self.segments) > 0
                 and self.segments[0].geom is not None
             ),
-            "weather_start": self.weather_start,
-            "weather_end": self.weather_end,
+            "weather_start": self.weather_start if return_weather else None,
+            "weather_end": self.weather_end if return_weather else None,
             "notes": (
                 self.notes if user and user.id == self.user_id else None
             ),

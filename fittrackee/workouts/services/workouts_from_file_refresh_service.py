@@ -57,7 +57,11 @@ class WorkoutFromFileRefreshService(WorkoutFileMixin):
             if self.sport_preferences is None
             else self.sport_preferences.stopped_speed_threshold
         )
-        self.update_weather = update_weather
+        self.update_weather = (
+            False
+            if self.sport.label == "Cycling (Virtual)"
+            else update_weather
+        )
         self.get_elevation_on_refresh = get_elevation_on_refresh
         self.updated_elevation_data_source = change_elevation_source
         self.elevation_processing = elevation_processing

@@ -281,7 +281,6 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
         workout = self.update_workout_with_file_data(
             workout_cycling_user_1_with_coordinates
         )
-        workout.original_file = "file.gpx"
         workout.original_file = "file.tcx"
         workout.ave_cadence = 55
         workout.ave_hr = 90
@@ -291,6 +290,20 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
         workout.max_power = 250
         workout.ave_pace = timedelta(minutes=(60 / float(workout.ave_speed)))  # type: ignore [arg-type]
         workout.best_pace = timedelta(minutes=(60 / float(workout.max_speed)))  # type: ignore [arg-type]
+        workout.weather_start = {
+            "icon": "partly-cloudy-day",
+            "temperature": 18.9,
+            "humidity": 0.47,
+            "wind": 2.9166666666666665,
+            "windBearing": 17.0,
+        }
+        workout.weather_end = {
+            "icon": "partly-cloudy-day",
+            "temperature": 19.1,
+            "humidity": 0.48,
+            "wind": 2.50,
+            "windBearing": 14.0,
+        }
 
         serialized_workout = workout.serialize(user=user_1, light=False)
 
@@ -353,8 +366,8 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
             "suspended_at": None,
             "title": None,
             "user": user_1.serialize(),
-            "weather_end": None,
-            "weather_start": None,
+            "weather_end": workout.weather_end,
+            "weather_start": workout.weather_start,
             "with_analysis": True,
             "with_file": True,
             "with_geometry": True,
@@ -773,6 +786,110 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
             "next_workout": None,
             "notes": None,
             "original_file": "gpx",
+            "pauses": str(workout.pauses),
+            "previous_workout": None,
+            "records": [
+                record.serialize()
+                for record in workout.records
+                if record.record_type not in ["AP", "BP"]
+            ],
+            "segments": [
+                {
+                    **segment.serialize(user=user_1, can_see_heart_rate=True),
+                    "segment_number": number,
+                }
+                for number, segment in enumerate(workout.segments, start=1)
+            ],
+            "multi_sports_stats": {},
+            "source": workout.source,
+            "sport_id": workout.sport_id,
+            "stats_from_file": False,
+            "suspended": False,
+            "suspended_at": None,
+            "title": None,
+            "user": user_1.serialize(),
+            "weather_end": None,
+            "weather_start": None,
+            "with_analysis": True,
+            "with_file": True,
+            "with_geometry": False,
+            "workout_date": workout.workout_date,
+            "workout_visibility": workout.workout_visibility.value,
+        }
+
+    def test_it_serializes_workout_with_file_for_virtual_cycling(
+        self,
+        app: Flask,
+        user_1: User,
+        workout_virtual_cycling_user_1: Workout,
+        workout_virtual_cycling_user_1_segment: WorkoutSegment,
+    ) -> None:
+        workout = self.update_workout_with_file_data(
+            workout_virtual_cycling_user_1
+        )
+        workout.original_file = "file.tcx"
+        workout.ave_cadence = 55
+        workout.ave_hr = 90
+        workout.ave_power = 125
+        workout.max_cadence = 62
+        workout.max_hr = 110
+        workout.max_power = 250
+        workout.ave_pace = timedelta(minutes=(60 / float(workout.ave_speed)))  # type: ignore [arg-type]
+        workout.best_pace = timedelta(minutes=(60 / float(workout.max_speed)))  # type: ignore [arg-type]
+        workout.weather_start = {
+            "icon": "partly-cloudy-day",
+            "temperature": 18.9,
+            "humidity": 0.47,
+            "wind": 2.9166666666666665,
+            "windBearing": 17.0,
+        }
+        workout.weather_end = {
+            "icon": "partly-cloudy-day",
+            "temperature": 19.1,
+            "humidity": 0.48,
+            "wind": 2.50,
+            "windBearing": 14.0,
+        }
+
+        serialized_workout = workout.serialize(user=user_1, light=False)
+
+        assert serialized_workout == {
+            "analysis_visibility": workout.analysis_visibility.value,
+            "ascent": float(workout.ascent),  # type: ignore[arg-type]
+            "ave_cadence": workout.ave_cadence,
+            "ave_hr": workout.ave_hr,
+            "ave_pace": None,
+            "ave_power": workout.ave_power,
+            "ave_speed": float(workout.ave_speed),  # type: ignore[arg-type]
+            "best_pace": None,
+            "bounds": workout.bounds,
+            "calories": None,
+            "creation_date": workout.creation_date,
+            "descent": float(workout.descent),  # type: ignore[arg-type]
+            "description": None,
+            "distance": float(workout.distance),  # type: ignore[arg-type]
+            "duration": str(workout.duration),
+            "elevation_data_source": workout.elevation_data_source,
+            "elevation_processing": workout.elevation_processing,
+            "equipments": [],
+            "id": workout.short_id,
+            "liked": False,
+            "likes_count": 0,
+            "map": None,
+            "map_visibility": workout.map_visibility.value,
+            "max_alt": float(workout.max_alt),  # type: ignore[arg-type]
+            "max_cadence": workout.max_cadence,
+            "max_hr": workout.max_hr,
+            "max_power": workout.max_power,
+            "max_speed": float(workout.max_speed),  # type: ignore[arg-type]
+            "media_attachments": [],
+            "media_visibility": workout.media_visibility.value,
+            "min_alt": float(workout.min_alt),  # type: ignore[arg-type]
+            "modification_date": workout.modification_date,
+            "moving": str(workout.moving),
+            "next_workout": None,
+            "notes": None,
+            "original_file": "tcx",
             "pauses": str(workout.pauses),
             "previous_workout": None,
             "records": [

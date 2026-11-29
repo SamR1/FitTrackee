@@ -64,7 +64,9 @@ class BaseWorkoutWithSegmentsCreationService(ABC):
         self.cadences: List[int] = []
         self.heart_rates: List[int] = []
         self.powers: List[int] = []
-        self.get_weather = get_weather
+        self.get_weather = (
+            False if sport.label == "Cycling (Virtual)" else get_weather
+        )
         self.workout = workout
         self.is_creation = self.workout is None
 
