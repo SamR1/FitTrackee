@@ -15,6 +15,7 @@ export type TLanguage =
   | 'hr'
   | 'it'
   | 'kab'
+  // | 'lt' //disabled for now
   | 'nb'
   | 'nl'
   | 'pl'
@@ -22,6 +23,6 @@ export type TLanguage =
   | 'ru'
   // | 'sl' //disabled for now
   // | 'sv' //disabled for now
-  // | 'ta'
+  // | 'ta' //disabled for now
   | 'tr'
   | 'zh_Hans'
