@@ -1,3 +1,5 @@
+import math
+import os
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Optional
 from uuid import uuid4
@@ -17,6 +19,9 @@ from ..exceptions import InvalidJWT
 
 if TYPE_CHECKING:
     from fittrackee.users.models import User
+
+DEFAULT_SESSION_LIFETIME = 60  # 60 minutes
+MAX_SESSION_LIFETIME = 60 * 24  # 1 day
 
 
 def get_user_token(*, user_id: int, version: int) -> str:
@@ -86,3 +91,21 @@ def clean_blacklisted_tokens(days: int) -> int:
         WHERE blacklisted_tokens.expired_at < :limit;
     """
     return clean(sql, days)
+
+
+def get_token_lifespan() -> int:
+    try:
+        token_lifespan = int(
+            os.getenv("JWT_SESSION_DURATION", DEFAULT_SESSION_LIFETIME)
+        )
+    except ValueError:
+        token_lifespan = DEFAULT_SESSION_LIFETIME
+    if token_lifespan == 0:
+        return DEFAULT_SESSION_LIFETIME
+    if token_lifespan > MAX_SESSION_LIFETIME:
+        return MAX_SESSION_LIFETIME
+    return token_lifespan
+
+
+def get_token_refresh(token_lifespan: int) -> int:
+    return math.ceil(token_lifespan * 0.50)

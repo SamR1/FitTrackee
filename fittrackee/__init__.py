@@ -1,7 +1,7 @@
 import logging
 import os
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from importlib import import_module, reload
 from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
 
@@ -287,14 +287,16 @@ def create_app(init_email: bool = True) -> Flask:
             )
             response.headers.add("Access-Control-Allow-Credentials", "true")
         try:
-            exp_timestamp = get_jwt()["exp"]
+            payload = get_jwt()
+            exp_timestamp = payload["exp"]
             now = datetime.now(timezone.utc)
-            delta = app.config["JWT_ACCESS_TOKEN_EXPIRES"] - timedelta(
-                minutes=5
-            )
-            target_timestamp = datetime.timestamp(now + delta)
+            token_refresh = app.config["JWT_ACCESS_TOKEN_REFRESH"]
+            target_timestamp = datetime.timestamp(now + token_refresh)
             if target_timestamp > exp_timestamp:
                 auth_user = get_current_user()
+                if payload.get("version") != auth_user.token_version:
+                    return response
+
                 auth_token = get_user_token(
                     user_id=auth_user.id, version=auth_user.token_version
                 )

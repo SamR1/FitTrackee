@@ -18,6 +18,7 @@ from fittrackee.application.tile_servers import (
 )
 from fittrackee.constants import IMAGE_MIMETYPES
 from fittrackee.languages import SUPPORTED_LANGUAGES
+from fittrackee.users.utils.tokens import get_token_lifespan, get_token_refresh
 from fittrackee.workouts.constants import (
     HEATMAP_DEFAULT_BASE_ZOOM,
     HEATMAP_MAX_BASE_ZOOM,
@@ -36,6 +37,7 @@ XDIST_WORKER = (
     if os.getenv("PYTEST_XDIST_WORKER")
     else ""
 )
+token_lifespan = get_token_lifespan()
 
 
 def get_heatmap_base_zoom() -> int:
@@ -131,7 +133,10 @@ class BaseConfig:
     JWT_ERROR_MESSAGE_KEY = "error"
     JWT_TOKEN_LOCATION = ["cookies"]
     JWT_COOKIE_SECURE = True
-    JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=15)
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=token_lifespan)
+    JWT_ACCESS_TOKEN_REFRESH = timedelta(
+        minutes=get_token_refresh(token_lifespan)
+    )
     # Password reset
     PASSWORD_TOKEN_EXPIRATION_SECONDS = 900  # 15 minutes
     UPLOAD_FOLDER = os.path.join(
@@ -209,6 +214,7 @@ class TestingConfig(BaseConfig):
     JWT_SECRET_KEY = uuid4().hex
     JWT_COOKIE_SECURE = False
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=1)
+    JWT_ACCESS_TOKEN_REFRESH = timedelta(minutes=30)
     BCRYPT_LOG_ROUNDS = 4
     PASSWORD_TOKEN_EXPIRATION_SECONDS = 60
     UI_URL = "https://example.com"

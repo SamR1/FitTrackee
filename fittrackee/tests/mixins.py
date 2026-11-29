@@ -169,6 +169,18 @@ class ApiTestCaseMixin(OAuth2Mixin, RandomMixin):
                     )
         return tokens
 
+    @staticmethod
+    def get_client_tokens(
+        client: "FlaskClient", cookie_names: List[str]
+    ) -> List[str]:
+        if not client._cookies:
+            return []
+        return [
+            cookie.value
+            for cookie in client._cookies.values()
+            if cookie.key in cookie_names
+        ]
+
     def get_test_client_and_tokens(
         self, app: Flask, user_email: str
     ) -> Tuple[FlaskClient, str, str]:
