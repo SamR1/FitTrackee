@@ -193,6 +193,7 @@ Can be used if redis is not set (no dramatiq workers running).
 .. versionadded:: 0.6.5
 .. versionchanged:: 0.9.0  Add ``--set-role`` option. ``--set-admin`` is now deprecated.
 .. versionchanged:: 1.0.0  Remove ``--set-admin`` option.
+.. versionchanged:: 1.4.0  Sessions invalidation on password update
 
 Modify a user account (role, active status, email and password).
 
@@ -210,7 +211,7 @@ Modify a user account (role, active status, email and password).
    * - ``--activate``
      - Activate user account.
    * - ``--reset-password``
-     - Reset user password (a new password will be displayed).
+     - Reset user password and revoke all user current sessions (a new password will be displayed).
    * - ``--update-email TEXT``
      - New user email.
 

@@ -1,7 +1,7 @@
 import json
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
-from typing import Dict, Optional, Union
+from typing import TYPE_CHECKING, Dict, Optional, Union
 from unittest.mock import ANY, MagicMock, Mock, call, patch
 
 import pytest
@@ -46,6 +46,10 @@ from ..mixins import (
     UserTaskMixin,
 )
 from ..utils import jsonify_dict
+
+if TYPE_CHECKING:
+    from flask.testing import FlaskClient
+
 
 USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64; rv:98.0) Gecko/20100101 Firefox/98.0"
@@ -767,8 +771,8 @@ class TestUserLogin(ApiTestCaseMixin):
         access_token_cookie, csrf_access_token = self.get_response_tokens(
             response, ["access_token_cookie", "csrf_access_token"]
         )
-        assert access_token_cookie is not None
-        assert csrf_access_token is not None
+        assert access_token_cookie != ""
+        assert csrf_access_token != ""
 
 
 class TestUserProfile(ApiTestCaseMixin, TokenMixin):
@@ -3751,8 +3755,8 @@ class TestConfirmationAccount(ApiTestCaseMixin):
         access_token_cookie, csrf_access_token = self.get_response_tokens(
             response, ["access_token_cookie", "csrf_access_token"]
         )
-        assert access_token_cookie is not None
-        assert csrf_access_token is not None
+        assert access_token_cookie != ""
+        assert csrf_access_token != ""
 
 
 class TestResendAccountConfirmationEmail(ApiTestCaseMixin):
@@ -3981,6 +3985,22 @@ class TestUserLogout(ApiTestCaseMixin):
         assert token.jti == payload["jti"]
         assert token.expired_at == payload["exp"]
         assert token.blacklisted_on is not None
+
+    def test_cookies_are_unset(self, app: Flask, user_1: User) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.post(
+            "/api/auth/logout",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        access_token_cookie, csrf_access_token = self.get_response_tokens(
+            response, ["access_token_cookie", "csrf_access_token"]
+        )
+        assert access_token_cookie == ""
+        assert csrf_access_token == ""
 
 
 class TestUserPrivacyPolicyUpdate(ApiTestCaseMixin):
@@ -5541,4 +5561,134 @@ class TestUserMessagesPreferencesPost(ApiTestCaseMixin):
             endpoint=self.route,
             invalid_scope="profile:read",
             expected_endpoint_scope="profile:write",
+        )
+
+
+class TestApiTokensRefresh(ApiTestCaseMixin):
+    """
+    token lifespan: 60 min
+    token refresh: 30 min before expiration
+    """
+
+    route = "/api/auth/profile"
+
+    def assert_tokens_are_not_refreshed(
+        self,
+        client: "FlaskClient",
+        expected_access_token_cookie: str,
+        expected_csrf_access_token: str,
+    ) -> None:
+        access_token_cookie, csrf_access_token = self.get_client_tokens(
+            client, ["access_token_cookie", "csrf_access_token"]
+        )
+        assert access_token_cookie == expected_access_token_cookie
+        assert csrf_access_token == expected_csrf_access_token
+
+    def test_it_does_not_refresh_tokens_when_expiration_time_is_below_refresh_time(  # noqa
+        self, app: Flask, user_1: User
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        with travel(now - timedelta(minutes=28), tick=False):
+            (
+                client,
+                expected_access_token_cookie,
+                expected_csrf_access_token,
+            ) = self.get_test_client_and_tokens(app, user_1.email)
+
+        client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": expected_csrf_access_token},
+        )
+
+        self.assert_tokens_are_not_refreshed(
+            client, expected_access_token_cookie, expected_csrf_access_token
+        )
+
+    def test_it_refreshes_tokens_when_expiration_time_exceeds_refresh_time(
+        self, app: Flask, user_1: User
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        with travel(now - timedelta(minutes=31), tick=False):
+            (client, access_token_cookie, csrf_access_token) = (
+                self.get_test_client_and_tokens(app, user_1.email)
+            )
+
+        client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": csrf_access_token},
+        )
+
+        new_access_token_cookie, new_csrf_access_token = (
+            self.get_client_tokens(
+                client, ["access_token_cookie", "csrf_access_token"]
+            )
+        )
+        assert new_access_token_cookie != access_token_cookie
+        assert new_csrf_access_token != csrf_access_token
+
+    def test_it_does_not_refresh_tokens_when_token_expires(
+        self, app: Flask, user_1: User
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        with travel(now - timedelta(minutes=61), tick=False):
+            (
+                client,
+                expected_access_token_cookie,
+                expected_csrf_access_token,
+            ) = self.get_test_client_and_tokens(app, user_1.email)
+
+        client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": expected_csrf_access_token},
+        )
+
+        self.assert_tokens_are_not_refreshed(
+            client, expected_access_token_cookie, expected_csrf_access_token
+        )
+
+    def test_it_does_not_refresh_tokens_when_token_is_blacklisted(
+        self, app: Flask, user_1: User
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        with travel(now - timedelta(minutes=31), tick=False):
+            (
+                client,
+                expected_access_token_cookie,
+                expected_csrf_access_token,
+            ) = self.get_test_client_and_tokens(app, user_1.email)
+        payload = decode_token(expected_access_token_cookie)
+        db.session.add(
+            BlacklistedToken(jti=payload["jti"], expired_at=payload["exp"])
+        )
+        db.session.commit()
+
+        client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": expected_csrf_access_token},
+        )
+
+        self.assert_tokens_are_not_refreshed(
+            client, expected_access_token_cookie, expected_csrf_access_token
+        )
+
+    def test_it_does_not_refresh_tokens_when_token_version_mismatches(
+        self, app: Flask, user_1: User
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        with travel(now - timedelta(minutes=31), tick=False):
+            (
+                client,
+                expected_access_token_cookie,
+                expected_csrf_access_token,
+            ) = self.get_test_client_and_tokens(app, user_1.email)
+        user_1.token_version += 1
+        db.session.commit()
+
+        client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": expected_csrf_access_token},
+        )
+
+        self.assert_tokens_are_not_refreshed(
+            client, expected_access_token_cookie, expected_csrf_access_token
         )

@@ -61,7 +61,7 @@ Prerequisites
   - installation from sources or package:
 
     - `Python <https://www.python.org/>`__ 3.12+
-    - `PostgreSQL <https://www.postgresql.org/>`__ 14+
+    - `PostgreSQL <https://www.postgresql.org/>`__ 15+
     - `PostGIS <https://postgis.net/>`__ 3.4+
     - `GDAL <https://gdal.org/en/stable/>`__ on the server running the application, if different from the server running the database (GDAL is installed with PostGIS)
     - libmagic C library to check mime type on file upload with `python-magic <https://github.com/ahupp/python-magic?tab=readme-ov-file#installation>`_. This library may not be installed by default on some operating systems.
@@ -69,6 +69,10 @@ Prerequisites
   - installation with Docker:
 
     - `Docker <https://docs.docker.com/get-started/>`__ and `Docker Compose <https://docs.docker.com/compose/>`__ v2.30+
+
+  - for production:
+
+    - SSL certificate (required for cookie-based authentication)
 
 - optional
 

@@ -244,6 +244,15 @@ deployment method.
 
     :default: ``APP_SECRET_KEY`` value
 
+.. envvar:: JWT_SESSION_DURATION
+
+    .. versionadded:: 1.4.0
+
+    | Session duration in minutes (for authentication tokens). The maximum duration is 1 day (1440 minutes).
+    | Note that tokens are automatically renewed from halfway through their lifespan. If the user is no longer active before their access token expires, it will not be renewed.
+
+    :default: 60
+
 .. envvar:: HOST
 
     **FitTrackee** host.

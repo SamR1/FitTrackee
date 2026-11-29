@@ -27,6 +27,8 @@ from fittrackee.users.utils.tokens import (
     clean_blacklisted_tokens,
     decode_password_reset_token,
     get_password_reset_token,
+    get_token_lifespan,
+    get_token_refresh,
     get_user_token,
 )
 
@@ -211,7 +213,7 @@ class TestGetUserToken:
 
 
 class TestCheckAuthToken(ApiTestCaseMixin):
-    def test_it_raises_error_when_token_version_is_invalid(
+    def test_it_raises_error_when_token_type_is_invalid(
         self, app: Flask, user_1: User
     ) -> None:
         app.config["JWT_SECRET_KEY"] = app.config["SECRET_KEY"]
@@ -225,7 +227,7 @@ class TestCheckAuthToken(ApiTestCaseMixin):
         ):
             check_auth_token(optional_auth_user=False)
 
-    def test_it_raises_error_when_token_type_is_invalid(
+    def test_it_raises_error_when_token_version_is_invalid(
         self, app: Flask, user_1: User
     ) -> None:
         _, auth_token, _ = self.get_test_client_and_tokens(app, user_1.email)
@@ -311,7 +313,7 @@ class TestGetPasswordResetToken:
         )
 
 
-class TestDecodePassordTokenToken:
+class TestDecodePasswordToken:
     @staticmethod
     def generate_token(
         user_id: int, now: datetime, type_claim: str = "password_reset"
@@ -475,3 +477,49 @@ class TestBlacklistedTokensCleanup:
         count = clean_blacklisted_tokens(days=5)
 
         assert count == 3
+
+
+class TestGetTokenLifespan:
+    @pytest.mark.parametrize(
+        "input_value,expected_value",
+        [
+            ("", 60),
+            ("0", 60),
+            ("15", 15),
+            ("60", 60),
+            ("1439", 1439),
+            ("1440", 1440),
+            ("1441", 1440),
+        ],
+    )
+    def test_it_returns_token_lifespan(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        input_value: str,
+        expected_value: int,
+    ) -> None:
+        monkeypatch.setenv("JWT_SESSION_DURATION", input_value)
+
+        assert get_token_lifespan() == expected_value
+
+
+class TestGetTokenRefresh:
+    @pytest.mark.parametrize(
+        "input_value,expected_value",
+        [
+            ("", 30),
+            ("0", 30),
+            ("15", 8),
+            ("60", 30),
+            ("1440", 720),
+        ],
+    )
+    def test_it_returns_token_lifespan(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        input_value: str,
+        expected_value: int,
+    ) -> None:
+        monkeypatch.setenv("JWT_SESSION_DURATION", input_value)
+
+        assert get_token_refresh(get_token_lifespan()) == expected_value
