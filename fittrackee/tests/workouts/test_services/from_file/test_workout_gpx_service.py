@@ -833,6 +833,40 @@ class TestWorkoutGpxServiceInstantiationOnRefresh(
         assert service.workout_has_missing_elevation is True
         assert service.elevation_service is None
 
+    def test_get_weather_is_false_when_sport_is_virtual_cycling(
+        self,
+        app: "Flask",
+        sport_12_virtual_cycling: "Sport",
+        user_1: "User",
+        gpx_file_with_segments: str,
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_1_with_coordinates: "WorkoutSegment",
+    ) -> None:
+        # default user preferences
+        user_1.elevation_data_source = ElevationDataSource.FILE
+        user_1.elevation_processing = ElevationProcessing.NONE
+        user_1.process_only_missing_elevations = True
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file_with_segments),
+            sport_12_virtual_cycling,
+            sport_12_virtual_cycling.stopped_speed_threshold,
+            get_weather=True,
+            get_elevation_on_refresh=False,
+            workout=workout_cycling_user_1_with_coordinates,
+        )
+
+        # from BaseWorkoutWithSegmentsCreationService
+        assert service.auth_user == user_1
+        assert service.sport == sport_12_virtual_cycling
+        assert (
+            service.stopped_speed_threshold
+            == sport_12_virtual_cycling.stopped_speed_threshold
+        )
+        assert service.get_weather is False
+
 
 class TestWorkoutGpxServiceInstantiationOnRefreshForCLI(
     WorkoutGpxServiceProcessFileTestCase
@@ -2138,6 +2172,26 @@ class TestWorkoutGpxServiceProcessFileOnCreationWithFileWithElevation(
     ) -> None:
         service = self.init_service_with_gpx(
             user_1, sport_1_cycling, gpx_file_with_segments, get_weather=False
+        )
+
+        service.process_workout()
+        db.session.commit()
+
+        default_weather_service.assert_not_called()
+
+    def test_it_does_not_call_weather_service_when_sport_is_virtual_cycling(
+        self,
+        app: "Flask",
+        sport_12_virtual_cycling: Sport,
+        user_1: "User",
+        gpx_file_with_segments: str,
+        default_weather_service: MagicMock,
+    ) -> None:
+        service = self.init_service_with_gpx(
+            user_1,
+            sport_12_virtual_cycling,
+            gpx_file_with_segments,
+            get_weather=True,
         )
 
         service.process_workout()

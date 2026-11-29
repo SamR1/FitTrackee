@@ -142,6 +142,33 @@ class TestWorkoutFromFileRefreshServiceInstantiation:
         assert service.on_file_error is None
         assert service.logger is None
 
+    def test_update_weather_is_false_when_sport_is_virtual_cycling(
+        self,
+        app: "Flask",
+        user_1: "User",
+        sport_12_virtual_cycling: "Sport",
+        workout_virtual_cycling_user_1: "Workout",
+        workout_virtual_cycling_user_1_segment: "WorkoutSegment",
+    ) -> None:
+        service = WorkoutFromFileRefreshService(
+            workout=workout_virtual_cycling_user_1, update_weather=True
+        )
+
+        assert service.workout == workout_virtual_cycling_user_1
+        assert service.user == user_1
+        assert service.sport == sport_12_virtual_cycling
+        assert service.sport_preferences is None
+        assert (
+            service.stopped_speed_threshold
+            == sport_12_virtual_cycling.stopped_speed_threshold
+        )
+        assert service.update_weather is False
+        assert service.get_elevation_on_refresh is True
+        assert service.updated_elevation_data_source is None
+        assert service.elevation_processing is None
+        assert service.on_file_error is None
+        assert service.logger is None
+
     def test_it_instantiates_service_when_get_elevation_on_refresh_is_false(
         self,
         app: "Flask",
@@ -468,6 +495,28 @@ class TestWorkoutFromFileRefreshServiceRefresh(
             service.refresh()
 
         default_weather_service.assert_called()
+
+    def test_it_does_not_call_weather_service_when_sport_is_virtual_cycling(
+        self,
+        app: "Flask",
+        user_1: "User",
+        sport_12_virtual_cycling: "Sport",
+        workout_virtual_cycling_user_1: "Workout",
+        workout_virtual_cycling_user_1_segment: "WorkoutSegment",
+        gpx_file: str,
+        default_weather_service: MagicMock,
+    ) -> None:
+        workout_virtual_cycling_user_1.original_file = "workouts/1/example.gpx"
+        service = WorkoutFromFileRefreshService(
+            workout=workout_virtual_cycling_user_1, update_weather=True
+        )
+
+        with patch(
+            "builtins.open", new_callable=mock_open, read_data=gpx_file
+        ):
+            service.refresh()
+
+        default_weather_service.assert_not_called()
 
     def test_it_does_not_call_weather_service_when_workout_has_already_weather_data(  # noqa
         self,
