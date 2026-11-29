@@ -12,6 +12,7 @@ export const loadLanguagePackage = async (language: string) => {
   // - Dutch (nl-NL)
   // - Galician
   // - Kabyle
+  // - Lithuanian
   // - Norwegian bokmål
   // - Portuguese (pt-PT)
   // - Russian

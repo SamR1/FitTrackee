@@ -16,6 +16,7 @@ import glMessages from '@/locales/gl/gl'
 import hrMessages from '@/locales/hr/hr'
 import itMessages from '@/locales/it/it'
 import kabMessages from '@/locales/kab/kab'
+// import ltMessages from '@/locales/lt/lt'
 import nbMessages from '@/locales/nb/nb'
 import nlMessages from '@/locales/nl/nl'
 import plMessages from '@/locales/pl/pl'
@@ -49,6 +50,7 @@ export default createI18n({
     hr: hrMessages,
     it: itMessages,
     kab: kabMessages,
+    // lt: ltMessages,
     nb: nbMessages,
     nl: nlMessages,
     pl: plMessages,
