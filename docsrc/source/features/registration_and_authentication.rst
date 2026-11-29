@@ -33,5 +33,8 @@ The user account is created with language if supported and time zone detected fr
 
 After account activation, users can log in with email and password.
 
+The duration of the session can be set by administrators (default: 1 hour, maximum: 1 day, see `environment variable <../installation/environments_variables.html#envvar-JWT_SESSION_DURATION>`__). If the user is not active before the session expires, they will need to log in again.
+
 .. warning::
   Cookies must be enabled for **FitTrackee** in the browser settings. Please refer to the browser documentation (for example to add an exception if necessary).
+
