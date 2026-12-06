@@ -1,5 +1,5 @@
 import zipfile
-from typing import IO, TYPE_CHECKING
+from typing import IO, TYPE_CHECKING, Dict, List, Tuple
 
 from flask import current_app
 
@@ -12,16 +12,20 @@ from .workout_kml_service import WorkoutKmlService
 if TYPE_CHECKING:
     import gpxpy.gpx
 
+    from fittrackee.workouts.models import Sport
 EXCEEDING_SIZE_ERROR = "doc.kml in kmz file exceeds size limit"
 
 
 class WorkoutKmzService(WorkoutKmlService):
+    file_type: str = "kmz"
+
     @classmethod
     def parse_file(
         cls,
         workout_file: IO[bytes],
         segments_creation_event: str,
-    ) -> "gpxpy.gpx.GPX":
+        sport: "Sport",
+    ) -> Tuple["gpxpy.gpx.GPX", List[Dict]]:
         """
         Only kmz files with Tracks are supported.
         Notes:
@@ -34,7 +38,9 @@ class WorkoutKmzService(WorkoutKmlService):
         # file is already open with Zipfile (in case of workout refresh)
         if not zipfile.is_zipfile(workout_file):
             workout_file.seek(0)
-            return super().parse_file(workout_file, segments_creation_event)
+            return super().parse_file(
+                workout_file, segments_creation_event, sport
+            )
 
         with zipfile.ZipFile(workout_file, "r") as kmz_ref:
             docs = [
@@ -62,4 +68,4 @@ class WorkoutKmzService(WorkoutKmlService):
                 "kml", kml_content, WORKOUT_FILE_DETECTED_MIMETYPES
             )
 
-        return super().parse_file(kml_content, segments_creation_event)
+        return super().parse_file(kml_content, segments_creation_event, sport)

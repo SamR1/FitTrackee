@@ -26,6 +26,7 @@ import type {
   IComment,
   IAppealPayload,
   ILikesPayload,
+  TWorkoutsHeatmapPayload,
   TWorkoutsMapPayload,
   IWorkoutElevationSourceDataPayload,
   IMediaCreatePayload,
@@ -193,6 +194,31 @@ export const actions: ActionTree<IWorkoutsState, IRootState> &
         context.commit(WORKOUTS_STORE.MUTATIONS.SET_MAP_LOADING, false)
       )
   },
+  [WORKOUTS_STORE.ACTIONS.GET_AUTH_USER_WORKOUTS_HEATMAP](
+    context: ActionContext<IWorkoutsState, IRootState>,
+    payload: TWorkoutsHeatmapPayload
+  ): void {
+    context.commit(ROOT_STORE.MUTATIONS.EMPTY_ERROR_MESSAGES)
+    context.commit(WORKOUTS_STORE.MUTATIONS.SET_MAP_LOADING, true)
+    authApi
+      .get(`workouts/heatmap`, {
+        params: payload,
+      })
+      .then((res) => {
+        if (res.data.status === 'success') {
+          context.commit(
+            WORKOUTS_STORE.MUTATIONS.SET_USER_WORKOUTS_HEATMAP,
+            res.data.data
+          )
+        } else {
+          handleError(context, null)
+        }
+      })
+      .catch((error) => handleError(context, error))
+      .finally(() =>
+        context.commit(WORKOUTS_STORE.MUTATIONS.SET_MAP_LOADING, false)
+      )
+  },
   [WORKOUTS_STORE.ACTIONS.GET_TIMELINE_WORKOUTS](
     context: ActionContext<IWorkoutsState, IRootState>,
     payload: TWorkoutsPayload
@@ -265,6 +291,12 @@ export const actions: ActionTree<IWorkoutsState, IRootState> &
                     res.data.data.geojson
                   )
                 }
+              })
+              .catch(() => {
+                context.commit(
+                  WORKOUTS_STORE.MUTATIONS.SET_WORKOUT_GEOJSON,
+                  null
+                )
               })
           }
           if (!payload.segmentId) {
@@ -771,6 +803,7 @@ export const actions: ActionTree<IWorkoutsState, IRootState> &
     authApi
       .patch(`workouts/${payload.workoutId}`, {
         elevation_data_source: payload.elevationDataSource,
+        elevation_processing: payload.elevationDataProcessing,
       })
       .then(() => {
         context.dispatch(AUTH_USER_STORE.ACTIONS.GET_USER_PROFILE, {})
@@ -778,8 +811,13 @@ export const actions: ActionTree<IWorkoutsState, IRootState> &
           workoutId: payload.workoutId,
         })
       })
-      .catch(() => {
-        handleError(context, null, 'Error when updating elevation data source')
+      .catch((error) => {
+        const defaultErrorMessage = 'Error when updating elevation data source'
+        const msg =
+          error?.response?.status === 400
+            ? error?.response?.data.message || defaultErrorMessage
+            : defaultErrorMessage
+        handleError(context, null, msg)
       })
       .finally(() =>
         context.commit(

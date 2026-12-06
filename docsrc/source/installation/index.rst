@@ -60,8 +60,8 @@ Prerequisites
 
   - installation from sources or package:
 
-    - `Python <https://www.python.org/>`__ 3.11+
-    - `PostgreSQL <https://www.postgresql.org/>`__ 14+
+    - `Python <https://www.python.org/>`__ 3.12+
+    - `PostgreSQL <https://www.postgresql.org/>`__ 15+
     - `PostGIS <https://postgis.net/>`__ 3.4+
     - `GDAL <https://gdal.org/en/stable/>`__ on the server running the application, if different from the server running the database (GDAL is installed with PostGIS)
     - libmagic C library to check mime type on file upload with `python-magic <https://github.com/ahupp/python-magic?tab=readme-ov-file#installation>`_. This library may not be installed by default on some operating systems.
@@ -70,6 +70,10 @@ Prerequisites
 
     - `Docker <https://docs.docker.com/get-started/>`__ and `Docker Compose <https://docs.docker.com/compose/>`__ v2.30+
 
+  - for production:
+
+    - SSL certificate (required for cookie-based authentication)
+
 - optional
 
   - `Redis <https://redis.io/>`__ for `task queue <tasks_processing.html>`__ (for `email <emails.html>`__ sending if enabled, for data export requests, and asynchronous archive uploads if enabled) and `API rate limits <api_rate_limits.html>`__ (for installation from sources or package)
@@ -77,7 +81,7 @@ Prerequisites
   - API key from a `weather data provider <weather.html>`__
   - `elevation data provider <elevation.html>`__
   - `Poetry <https://python-poetry.org>`__ 1.2+ (for installation from sources and development)
-  - `Node <https://nodejs.org>`__ 20+ (for installation from sources and development)
+  - `Node <https://nodejs.org>`__ 22+ (for installation from sources and development)
 
 .. note::
     | If registration is enabled, it is recommended to set Redis and a SMTP provider for email sending and data export requests.
@@ -96,7 +100,7 @@ Prerequisites
    installation
    upgrade
    deployment
-   map_tile_server
+   map_tile_providers
    weather
    elevation
    emails

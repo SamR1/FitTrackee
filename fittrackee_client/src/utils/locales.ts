@@ -15,6 +15,7 @@ import {
   gl,
   hr,
   it,
+  // lt,
   nb,
   nl,
   pl,
@@ -49,6 +50,7 @@ export const isLanguageSupported = (
     'hr',
     'it',
     // 'kab',
+    // 'lt',
     'nb',
     'nl',
     'pl',
@@ -79,6 +81,7 @@ export const localeFromLanguage: Record<TLanguage, Locale> = {
   hr: hr,
   it: it,
   kab: enUS, // fallback: date-fns has no Kabyle locale
+  // lt: lt,
   nb: nb,
   nl: nl,
   pl: pl,
@@ -106,6 +109,7 @@ export const languageLabels: Record<TLanguage, string> = {
   gl: 'Galego', // Galician
   hr: 'Hrvatski', // Croatian
   it: 'Italiano (99%)', // Italian
+  // lt: 'Lietuvių kalba', // Lithuanian
   nl: 'Nederlands (99%)', // Dutch
   nb: 'Norsk bokmål (42%)', // Norwegian Bokmål
   pl: 'Polski (99%)', // Polish

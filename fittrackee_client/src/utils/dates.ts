@@ -125,6 +125,7 @@ export const dateStringFormats: Record<TLanguage, string> = {
   hr: 'd. MMM yyyy.',
   it: 'd MMM yyyy',
   kab: 'd MMM yyyy',
+  // lt: "y 'm'. MMMM d 'd.'",
   nb: 'do MMM yyyy',
   nl: 'd MMM yyyy',
   pl: 'd MMM yyyy',

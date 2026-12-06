@@ -8,6 +8,9 @@ Deployment
 | There are several ways to start **FitTrackee** web application and task queue library.
 | One way is to use a **systemd** services and **Nginx** to proxy pass to **Gunicorn**.
 
+.. note::
+    | Please refer to the **gunicorn** documentation on `settings <https://gunicorn.org/reference/settings/#ssl>`__ and `configuring <https://gunicorn.org/guides/http2/?#ssltls-configuration>`__ for SSL support if no reverse proxy is used.
+
 Examples:
 
 .. warning::

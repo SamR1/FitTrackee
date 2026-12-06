@@ -20,7 +20,11 @@ from sqlalchemy.types import Enum
 
 from fittrackee import BaseModel, appLog, bcrypt, db
 from fittrackee.comments.models import Comment
-from fittrackee.constants import ElevationDataSource, PaceSpeedDisplay
+from fittrackee.constants import (
+    ElevationDataSource,
+    ElevationProcessing,
+    PaceSpeedDisplay,
+)
 from fittrackee.database import TZDateTime
 from fittrackee.dates import aware_utc_now
 from fittrackee.files import get_absolute_file_path
@@ -379,7 +383,7 @@ class User(BaseModel):
     messages_preferences: Mapped[Optional[Dict]] = mapped_column(
         postgresql.JSONB, nullable=True
     )
-    missing_elevations_processing: Mapped[ElevationDataSource] = mapped_column(
+    elevation_data_source: Mapped[ElevationDataSource] = mapped_column(
         Enum(ElevationDataSource, name="elevation_data_source"),
         server_default="FILE",
         nullable=False,
@@ -393,6 +397,25 @@ class User(BaseModel):
         Enum(VisibilityLevel, name="visibility_levels"),
         server_default="PRIVATE",
         nullable=False,
+    )
+    # only for .fit files for now
+    workout_stats_from_file: Mapped[bool] = mapped_column(
+        server_default="False", nullable=False
+    )
+    elevation_processing: Mapped[ElevationProcessing] = mapped_column(
+        Enum(ElevationProcessing, name="elevation_processing"),
+        server_default="NONE",
+        nullable=False,
+    )
+    default_tile_provider: Mapped[Optional[str]] = mapped_column(
+        db.String(25), nullable=False, server_default="osm"
+    )
+    process_only_missing_elevations: Mapped[bool] = mapped_column(
+        server_default="True",
+        nullable=False,
+    )
+    token_version: Mapped[int] = mapped_column(
+        server_default="0", nullable=False
     )
 
     workouts: Mapped[List["Workout"]] = relationship(
@@ -800,26 +823,46 @@ class User(BaseModel):
         return records
 
     @property
-    def calculated_missing_elevations_processing(
+    def calculated_elevation_data_source(
         self,
     ) -> "ElevationDataSource":
         if (
-            self.missing_elevations_processing
-            in [
-                ElevationDataSource.OPEN_ELEVATION,
-                ElevationDataSource.OPEN_ELEVATION_SMOOTH,
-            ]
+            self.elevation_data_source == ElevationDataSource.OPEN_ELEVATION
             and not current_app.config["OPEN_ELEVATION_API_URL"]
         ):
             return ElevationDataSource.FILE
 
         if (
-            self.missing_elevations_processing == ElevationDataSource.VALHALLA
+            self.elevation_data_source == ElevationDataSource.VALHALLA
             and not current_app.config["VALHALLA_API_URL"]
         ):
             return ElevationDataSource.FILE
 
-        return self.missing_elevations_processing
+        return self.elevation_data_source
+
+    @property
+    def calculated_elevation_processing(
+        self,
+    ) -> "ElevationProcessing":
+
+        if (
+            self.calculated_elevation_data_source == ElevationDataSource.FILE
+            and self.elevation_processing == ElevationProcessing.FLAT_WINDOW
+            and self.process_only_missing_elevations is True
+        ):
+            return ElevationProcessing.NONE
+        return self.elevation_processing
+
+    @property
+    def calculated_process_only_missing_elevations(
+        self,
+    ) -> bool:
+        if (
+            self.calculated_elevation_data_source == ElevationDataSource.FILE
+            and self.elevation_processing == ElevationProcessing.FLAT_WINDOW
+        ):
+            return False
+        return self.process_only_missing_elevations
 
     def serialize(
         self,
@@ -936,7 +979,10 @@ class User(BaseModel):
                 "analysis_visibility": self.analysis_visibility.value,
                 "calories_visibility": self.calories_visibility.value,
                 "date_format": self.date_format,
+                "default_tile_provider": self.default_tile_provider,
                 "display_ascent": self.display_ascent,
+                "elevation_data_source": self.calculated_elevation_data_source,
+                "elevation_processing": self.calculated_elevation_processing,
                 "hide_profile_in_users_directory": (
                     self.hide_profile_in_users_directory
                 ),
@@ -953,13 +999,13 @@ class User(BaseModel):
                     if self.messages_preferences
                     else {}
                 ),
-                "missing_elevations_processing": (
-                    self.calculated_missing_elevations_processing
-                ),
                 "notification_preferences": (
                     self.notification_preferences
                     if self.notification_preferences
                     else {}
+                ),
+                "process_only_missing_elevations": (
+                    self.calculated_process_only_missing_elevations
                 ),
                 "sanctions_count": self.sanctions_count,
                 "segments_creation_event": self.segments_creation_event,
@@ -969,6 +1015,7 @@ class User(BaseModel):
                 "use_dark_mode": self.use_dark_mode,
                 "use_raw_gpx_speed": self.use_raw_gpx_speed,
                 "weekm": self.weekm,
+                "workout_stats_from_file": self.workout_stats_from_file,
                 "workouts_visibility": self.workouts_visibility.value,
             }
 
@@ -1025,6 +1072,26 @@ class UserSportPreference(BaseModel):
         server_default="SPEED",
         nullable=False,
     )
+    workouts_visibility: Mapped[VisibilityLevel] = mapped_column(
+        Enum(VisibilityLevel, name="visibility_levels"),
+        server_default="PRIVATE",
+        nullable=False,
+    )
+    analysis_visibility: Mapped[VisibilityLevel] = mapped_column(
+        Enum(VisibilityLevel, name="visibility_levels"),
+        server_default="PRIVATE",
+        nullable=False,
+    )
+    map_visibility: Mapped[VisibilityLevel] = mapped_column(
+        Enum(VisibilityLevel, name="visibility_levels"),
+        server_default="PRIVATE",
+        nullable=False,
+    )
+    media_visibility: Mapped[VisibilityLevel] = mapped_column(
+        Enum(VisibilityLevel, name="visibility_levels"),
+        server_default="PRIVATE",
+        nullable=False,
+    )
 
     default_equipments = relationship(
         "Equipment",
@@ -1064,6 +1131,10 @@ class UserSportPreference(BaseModel):
                 equipment.serialize(current_user=self.user)
                 for equipment in self.default_equipments.all()
             ],
+            "workouts_visibility": self.workouts_visibility.value,
+            "media_visibility": self.media_visibility.value,
+            "analysis_visibility": self.analysis_visibility.value,
+            "map_visibility": self.map_visibility.value,
         }
 
 

@@ -1,7 +1,7 @@
 import json
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
-from typing import Dict, Optional, Union
+from typing import TYPE_CHECKING, Dict, Optional, Union
 from unittest.mock import ANY, MagicMock, Mock, call, patch
 
 import pytest
@@ -10,8 +10,13 @@ from flask_jwt_extended import decode_token
 from time_machine import travel
 
 from fittrackee import db
-from fittrackee.constants import ElevationDataSource, PaceSpeedDisplay
+from fittrackee.constants import (
+    ElevationDataSource,
+    ElevationProcessing,
+    PaceSpeedDisplay,
+)
 from fittrackee.equipments.models import Equipment
+from fittrackee.oauth2.models import OAuth2Token
 from fittrackee.reports.models import ReportActionAppeal
 from fittrackee.users.models import (
     MAX_BIO_LIMIT,
@@ -42,9 +47,40 @@ from ..mixins import (
 )
 from ..utils import jsonify_dict
 
+if TYPE_CHECKING:
+    from flask.testing import FlaskClient
+
+
 USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64; rv:98.0) Gecko/20100101 Firefox/98.0"
 )
+
+PREFERENCES_PAYLOAD = {
+    "analysis_visibility": "followers_only",
+    "calories_visibility": "followers_only",
+    "date_format": "yyyy-MM-dd",
+    "default_tile_provider": "osm",
+    "display_ascent": False,
+    "elevation_data_source": "open_elevation",
+    "elevation_processing": "flat_window",
+    "hide_profile_in_users_directory": False,
+    "hr_visibility": "followers_only",
+    "imperial_units": True,
+    "language": "en",
+    "manually_approves_followers": False,
+    "map_visibility": "private",
+    "media_visibility": "followers_only",
+    "process_only_missing_elevations": False,
+    "segments_creation_event": "none",
+    "split_workout_charts": True,
+    "start_elevation_at_zero": False,
+    "timezone": "America/New_York",
+    "use_dark_mode": True,
+    "use_raw_gpx_speed": True,
+    "weekm": True,
+    "workout_stats_from_file": True,
+    "workouts_visibility": "public",
+}
 
 
 class TestUserRegistration(ApiTestCaseMixin):
@@ -315,9 +351,9 @@ class TestUserRegistration(ApiTestCaseMixin):
         assert "auth_token" not in data
 
     def test_it_creates_inactive_user_with_default_values_when_minimal_data_are_provided(  # noqa
-        self, app: Flask
+        self, app_with_multiple_tile_servers_enabled: Flask
     ) -> None:
-        client = app.test_client()
+        client = app_with_multiple_tile_servers_enabled.test_client()
         username = self.random_string()
 
         client.post(
@@ -334,30 +370,43 @@ class TestUserRegistration(ApiTestCaseMixin):
         )
 
         new_user = User.query.filter_by(username=username).one()
-        assert new_user.date_format == "MM/dd/yyyy"
-        assert new_user.timezone == "Europe/Paris"
-        assert new_user.language == "en"
-        assert new_user.is_active is False
         assert new_user.role == UserRole.USER.value
-        # preferences
-        assert new_user.start_elevation_at_zero is True
-        assert new_user.use_raw_gpx_speed is False
+        assert new_user.is_active is False
+        # UI preferences
+        assert new_user.language == "en"
         assert new_user.use_dark_mode is False
+        assert new_user.timezone == "Europe/Paris"
+        assert new_user.date_format == "MM/dd/yyyy"
+        assert new_user.weekm is False
+        # Account preferences
         assert new_user.manually_approves_followers is True
         assert new_user.hide_profile_in_users_directory is True
-        assert new_user.workouts_visibility == VisibilityLevel.PRIVATE
-        assert new_user.map_visibility == VisibilityLevel.PRIVATE
-        assert new_user.analysis_visibility == VisibilityLevel.PRIVATE
-        assert new_user.notification_preferences is None
-        assert new_user.hr_visibility == VisibilityLevel.PRIVATE
-        assert new_user.segments_creation_event == "only_manual"
-        assert new_user.split_workout_charts is True
-        assert new_user.messages_preferences is None
+        # Workouts preferences
         assert (
-            new_user.missing_elevations_processing == ElevationDataSource.FILE
+            new_user.default_tile_provider
+            == app_with_multiple_tile_servers_enabled.config[
+                "default_tile_provider"
+            ]
         )
-        assert new_user.calories_visibility == VisibilityLevel.PRIVATE
+        assert new_user.imperial_units is False
+        assert new_user.display_ascent is True
+        assert new_user.split_workout_charts is True
+        assert new_user.start_elevation_at_zero is True
+        assert new_user.workout_stats_from_file is False
+        assert new_user.use_raw_gpx_speed is False
+        assert new_user.elevation_data_source == ElevationDataSource.FILE
+        assert new_user.elevation_processing == ElevationProcessing.NONE
+        assert new_user.process_only_missing_elevations is True
+        assert new_user.workouts_visibility == VisibilityLevel.PRIVATE
         assert new_user.media_visibility == VisibilityLevel.PRIVATE
+        assert new_user.analysis_visibility == VisibilityLevel.PRIVATE
+        assert new_user.map_visibility == VisibilityLevel.PRIVATE
+        assert new_user.hr_visibility == VisibilityLevel.PRIVATE
+        assert new_user.calories_visibility == VisibilityLevel.PRIVATE
+        assert new_user.segments_creation_event == "only_manual"
+        # Message and notifications preferences preferences
+        assert new_user.messages_preferences is None
+        assert new_user.notification_preferences is None
 
     @pytest.mark.parametrize(
         "input_timezone,expected_timezone",
@@ -722,8 +771,8 @@ class TestUserLogin(ApiTestCaseMixin):
         access_token_cookie, csrf_access_token = self.get_response_tokens(
             response, ["access_token_cookie", "csrf_access_token"]
         )
-        assert access_token_cookie is not None
-        assert csrf_access_token is not None
+        assert access_token_cookie != ""
+        assert csrf_access_token != ""
 
 
 class TestUserProfile(ApiTestCaseMixin, TokenMixin):
@@ -1183,6 +1232,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
             app_wo_email_activation, user_1.email
         )
         new_email = "new.email@example.com"
+        current_token_version = user_1.token_version
 
         response = client.patch(
             "/api/auth/profile/edit/account",
@@ -1200,6 +1250,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
         assert user_1.email == new_email
         assert user_1.email_to_confirm is None
         assert user_1.confirmation_token is None
+        assert user_1.token_version == current_token_version
 
     def test_it_calls_send_email_for_current_and_new_email_when_new_email_provided(  # noqa
         self,
@@ -1298,6 +1349,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
             app, user_1.email
         )
         current_hashed_password = user_1.password
+        current_token_version = user_1.token_version
 
         response = client.patch(
             "/api/auth/profile/edit/account",
@@ -1317,6 +1369,36 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
         assert data["status"] == "success"
         assert data["message"] == "user account updated"
         assert current_hashed_password != user_1.password
+        assert user_1.token_version == current_token_version + 1
+
+    def test_it_revokes_oauth2_tokens_on_password_update(
+        self, app: Flask, user_1: User, auth_send_email_mock: MagicMock
+    ) -> None:
+        (
+            client,
+            oauth_client,
+            _,
+            auth_token,
+        ) = self.create_oauth2_client_and_issue_token(app, user_1)
+
+        response = client.patch(
+            "/api/auth/profile/edit/account",
+            content_type="application/json",
+            data=json.dumps(
+                dict(
+                    email=user_1.email,
+                    password="12345678",
+                    new_password=self.random_string(),
+                )
+            ),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        token = OAuth2Token.query.filter_by(
+            client_id=oauth_client.client_id
+        ).one()
+        assert token.access_token_revoked_at != 0
 
     def test_it_updates_password_when_user_is_suspended(
         self,
@@ -1547,9 +1629,13 @@ class TestUserPreferencesUpdate(ApiTestCaseMixin):
 
         self.assert_400(response)
 
-    def test_it_returns_error_if_fields_are_missing(
-        self, app: Flask, user_1: User
+    @pytest.mark.parametrize("missing_key", [*PREFERENCES_PAYLOAD.keys()])
+    def test_it_returns_error_if_a_key_is_missing(
+        self, app: Flask, user_1: User, missing_key: str
     ) -> None:
+        payload = {**PREFERENCES_PAYLOAD}
+        del payload[missing_key]
+
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )
@@ -1557,22 +1643,14 @@ class TestUserPreferencesUpdate(ApiTestCaseMixin):
         response = client.post(
             "/api/auth/profile/edit/preferences",
             content_type="application/json",
-            data=json.dumps(dict(weekm=True)),
+            json=payload,
             headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
 
-    @pytest.mark.parametrize(
-        "input_language,expected_language",
-        [("en", "en"), ("fr", "fr"), ("invalid", "en"), (None, "en")],
-    )
     def test_it_updates_user_preferences(
-        self,
-        app_with_open_elevation_url: Flask,
-        user_1: User,
-        input_language: Optional[str],
-        expected_language: str,
+        self, app_with_open_elevation_url: Flask, user_1: User
     ) -> None:
         client, auth_token = self.get_test_client_and_auth_token(
             app_with_open_elevation_url, user_1.email
@@ -1581,56 +1659,115 @@ class TestUserPreferencesUpdate(ApiTestCaseMixin):
         response = client.post(
             "/api/auth/profile/edit/preferences",
             content_type="application/json",
-            data=json.dumps(
-                dict(
-                    timezone="America/New_York",
-                    weekm=True,
-                    language=input_language,
-                    imperial_units=True,
-                    display_ascent=False,
-                    start_elevation_at_zero=False,
-                    use_dark_mode=True,
-                    use_raw_gpx_speed=True,
-                    date_format="yyyy-MM-dd",
-                    map_visibility="private",
-                    analysis_visibility="followers_only",
-                    workouts_visibility="public",
-                    manually_approves_followers=False,
-                    hide_profile_in_users_directory=False,
-                    hr_visibility="followers_only",
-                    segments_creation_event="none",
-                    split_workout_charts=True,
-                    missing_elevations_processing="open_elevation",
-                    calories_visibility="followers_only",
-                    media_visibility="followers_only",
-                )
-            ),
+            json=PREFERENCES_PAYLOAD,
             headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
+        db.session.refresh(user_1)
+        for key, value in PREFERENCES_PAYLOAD.items():
+            assert getattr(user_1, key) == value
         data = json.loads(response.data.decode())
         assert data["status"] == "success"
         assert data["message"] == "user preferences updated"
-        assert data["data"]["display_ascent"] is False
-        assert data["data"]["start_elevation_at_zero"] is False
-        assert data["data"]["use_raw_gpx_speed"] is True
-        assert data["data"]["imperial_units"] is True
-        assert data["data"]["language"] == expected_language
-        assert data["data"]["timezone"] == "America/New_York"
-        assert data["data"]["date_format"] == "yyyy-MM-dd"
-        assert data["data"]["weekm"] is True
-        assert data["data"]["use_dark_mode"] is True
-        assert data["data"]["manually_approves_followers"] is False
-        assert data["data"]["hide_profile_in_users_directory"] is False
-        assert data["data"]["hr_visibility"] == VisibilityLevel.FOLLOWERS
-        assert data["data"]["segments_creation_event"] == "none"
-        assert data["data"]["split_workout_charts"] is True
-        assert (
-            data["data"]["missing_elevations_processing"] == "open_elevation"
+        assert data["data"] == jsonify_dict(
+            user_1.serialize(current_user=user_1, light=False)
         )
-        assert data["data"]["calories_visibility"] == VisibilityLevel.FOLLOWERS
-        assert data["data"]["media_visibility"] == VisibilityLevel.FOLLOWERS
+
+    @pytest.mark.parametrize(
+        "input_language,expected_language",
+        [("en", "en"), ("fr", "fr"), ("invalid", "en"), (None, "en")],
+    )
+    def test_it_updates_language_preference(
+        self,
+        app_with_open_elevation_url: Flask,
+        user_1: User,
+        input_language: Optional[str],
+        expected_language: str,
+    ) -> None:
+        payload = {
+            **PREFERENCES_PAYLOAD,
+            "language": input_language,
+        }
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_open_elevation_url, user_1.email
+        )
+
+        response = client.post(
+            "/api/auth/profile/edit/preferences",
+            content_type="application/json",
+            json=payload,
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        db.session.refresh(user_1)
+        assert user_1.language == expected_language
+        data = json.loads(response.data.decode())
+        assert data["data"]["language"] == expected_language
+
+    def test_it_updates_user_preferences_with_deprecated_key(
+        self, app_with_open_elevation_url: Flask, user_1: User
+    ) -> None:
+        payload = {
+            **PREFERENCES_PAYLOAD,
+            "missing_elevations_processing": "open_elevation",
+        }
+        del payload["elevation_data_source"]
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_open_elevation_url, user_1.email
+        )
+
+        with patch("fittrackee.users.auth.appLog") as logger_mock:
+            response = client.post(
+                "/api/auth/profile/edit/preferences",
+                content_type="application/json",
+                json=payload,
+                headers={"X-CSRF-TOKEN": auth_token},
+            )
+
+        assert response.status_code == 200
+        db.session.refresh(user_1)
+        assert (
+            user_1.elevation_data_source
+            == ElevationDataSource.OPEN_ELEVATION.value
+        )
+        logger_mock.warning.assert_called_once_with(
+            "'missing_elevations_processing' is deprecated, "
+            "please use 'elevation_data_source' instead."
+        )
+
+    def test_it_updates_user_preferences_with_missing_elevations_processing_when_both_keys_are_provided(  # noqa
+        self, app_with_open_elevation_and_valhalla_url: Flask, user_1: User
+    ) -> None:
+        """
+        'missing_elevations_processing' is ignored
+        """
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_open_elevation_and_valhalla_url, user_1.email
+        )
+
+        response = client.post(
+            "/api/auth/profile/edit/preferences",
+            content_type="application/json",
+            json={
+                **PREFERENCES_PAYLOAD,
+                "missing_elevations_processing": "valhalla",
+            },
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        db.session.refresh(user_1)
+        assert user_1.elevation_data_source == (
+            ElevationDataSource.OPEN_ELEVATION.value
+        )
+        assert user_1.elevation_processing == (
+            ElevationProcessing.FLAT_WINDOW.value
+        )
+        data = json.loads(response.data.decode())
+        assert data["data"]["elevation_data_source"] == "open_elevation"
+        assert data["data"]["elevation_processing"] == "flat_window"
 
     @pytest.mark.parametrize(
         "input_map_visibility,input_analysis_visibility,"
@@ -1684,34 +1821,21 @@ class TestUserPreferencesUpdate(ApiTestCaseMixin):
         response = client.post(
             "/api/auth/profile/edit/preferences",
             content_type="application/json",
-            data=json.dumps(
-                dict(
-                    timezone="America/New_York",
-                    weekm=True,
-                    language="fr",
-                    imperial_units=True,
-                    display_ascent=True,
-                    date_format="MM/dd/yyyy",
-                    start_elevation_at_zero=False,
-                    use_raw_gpx_speed=False,
-                    manually_approves_followers=True,
-                    hide_profile_in_users_directory=True,
-                    use_dark_mode=None,
-                    map_visibility=input_map_visibility.value,
-                    analysis_visibility=input_analysis_visibility.value,
-                    workouts_visibility=input_workout_visibility.value,
-                    hr_visibility=input_workout_visibility.value,
-                    segments_creation_event="none",
-                    split_workout_charts=False,
-                    missing_elevations_processing="file",
-                    calories_visibility=VisibilityLevel.PRIVATE,
-                    media_visibility=VisibilityLevel.PRIVATE,
-                )
-            ),
+            json={
+                **PREFERENCES_PAYLOAD,
+                "map_visibility": input_map_visibility.value,
+                "analysis_visibility": input_analysis_visibility.value,
+                "workouts_visibility": input_workout_visibility.value,
+                "hr_visibility": input_workout_visibility.value,
+            },
             headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
+        db.session.refresh(user_1)
+        assert user_1.map_visibility == expected_map_visibility.value
+        assert user_1.analysis_visibility == expected_analysis_visibility.value
+        assert user_1.workouts_visibility == input_workout_visibility.value
         data = json.loads(response.data.decode())
         assert data["data"]["map_visibility"] == expected_map_visibility.value
         assert (
@@ -1764,34 +1888,18 @@ class TestUserPreferencesUpdate(ApiTestCaseMixin):
         response = client.post(
             "/api/auth/profile/edit/preferences",
             content_type="application/json",
-            data=json.dumps(
-                dict(
-                    timezone="America/New_York",
-                    weekm=True,
-                    language="fr",
-                    imperial_units=True,
-                    display_ascent=True,
-                    date_format="MM/dd/yyyy",
-                    start_elevation_at_zero=False,
-                    use_raw_gpx_speed=False,
-                    manually_approves_followers=True,
-                    hide_profile_in_users_directory=True,
-                    use_dark_mode=None,
-                    map_visibility=VisibilityLevel.PRIVATE,
-                    analysis_visibility=VisibilityLevel.PRIVATE,
-                    workouts_visibility=input_workout_visibility.value,
-                    hr_visibility=VisibilityLevel.PRIVATE,
-                    segments_creation_event="none",
-                    split_workout_charts=False,
-                    missing_elevations_processing="file",
-                    calories_visibility=VisibilityLevel.PRIVATE,
-                    media_visibility=input_media_visibility.value,
-                )
-            ),
+            json={
+                **PREFERENCES_PAYLOAD,
+                "workouts_visibility": input_workout_visibility.value,
+                "media_visibility": expected_media_visibility.value,
+            },
             headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
+        db.session.refresh(user_1)
+        assert user_1.media_visibility == expected_media_visibility.value
+        assert user_1.workouts_visibility == input_workout_visibility.value
         data = json.loads(response.data.decode())
         assert (
             data["data"]["workouts_visibility"]
@@ -1813,42 +1921,92 @@ class TestUserPreferencesUpdate(ApiTestCaseMixin):
         response = client.post(
             "/api/auth/profile/edit/preferences",
             content_type="application/json",
-            data=json.dumps(
-                dict(
-                    analysis_visibility=VisibilityLevel.PUBLIC.value,
-                    timezone="America/New_York",
-                    weekm=True,
-                    language="fr",
-                    imperial_units=True,
-                    display_ascent=True,
-                    date_format="MM/dd/yyyy",
-                    map_visibility=VisibilityLevel.PUBLIC.value,
-                    start_elevation_at_zero=False,
-                    use_raw_gpx_speed=False,
-                    workouts_visibility=VisibilityLevel.PUBLIC.value,
-                    manually_approves_followers=True,
-                    hide_profile_in_users_directory=True,
-                    use_dark_mode=None,
-                    hr_visibility=VisibilityLevel.PUBLIC.value,
-                    segments_creation_event="none",
-                    split_workout_charts=False,
-                    missing_elevations_processing="file",
-                    calories_visibility=VisibilityLevel.PRIVATE.value,
-                    media_visibility=VisibilityLevel.PRIVATE.value,
-                )
-            ),
+            json={
+                **PREFERENCES_PAYLOAD,
+                "analysis_visibility": VisibilityLevel.PUBLIC.value,
+                "map_visibility": VisibilityLevel.PUBLIC.value,
+                "workouts_visibility": VisibilityLevel.PUBLIC.value,
+            },
             headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
+        db.session.refresh(suspended_user)
+        assert suspended_user.map_visibility == VisibilityLevel.PUBLIC.value
+        assert suspended_user.analysis_visibility == (
+            VisibilityLevel.PUBLIC.value
+        )
+        assert suspended_user.workouts_visibility == (
+            VisibilityLevel.PUBLIC.value
+        )
+
+    def test_it_updates_default_tile_provider(
+        self,
+        app_with_multiple_tile_servers_enabled: Flask,
+        user_1: User,
+    ) -> None:
+        default_tile_provider = "cyclosm"
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_multiple_tile_servers_enabled, user_1.email
+        )
+
+        response = client.post(
+            "/api/auth/profile/edit/preferences",
+            content_type="application/json",
+            json={
+                **PREFERENCES_PAYLOAD,
+                "default_tile_provider": default_tile_provider,
+            },
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        db.session.refresh(user_1)
+        assert user_1.default_tile_provider == default_tile_provider
         data = json.loads(response.data.decode())
-        assert data["data"]["map_visibility"] == VisibilityLevel.PUBLIC.value
-        assert (
-            data["data"]["analysis_visibility"] == VisibilityLevel.PUBLIC.value
+        assert data["data"]["default_tile_provider"] == default_tile_provider
+
+    def test_it_returns_400_when_default_tile_provider_is_invalid(
+        self,
+        app_with_multiple_tile_servers_enabled: Flask,
+        user_1: User,
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_multiple_tile_servers_enabled, user_1.email
         )
-        assert (
-            data["data"]["workouts_visibility"] == VisibilityLevel.PUBLIC.value
+
+        response = client.post(
+            "/api/auth/profile/edit/preferences",
+            content_type="application/json",
+            json={
+                **PREFERENCES_PAYLOAD,
+                "default_tile_provider": "invalid",
+            },
+            headers={"X-CSRF-TOKEN": auth_token},
         )
+
+        self.assert_400(response, "tile provider 'invalid' does not exist")
+
+    def test_it_returns_400_when_default_tile_provider_is_not_enabled(
+        self,
+        app: Flask,
+        user_1: User,
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.post(
+            "/api/auth/profile/edit/preferences",
+            content_type="application/json",
+            json={
+                **PREFERENCES_PAYLOAD,
+                "default_tile_provider": "cyclosm",
+            },
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_400(response, "tile provider 'cyclosm' does not exist")
 
     def test_expected_scope_is_profile_write(
         self, app: Flask, user_1: User
@@ -2510,6 +2668,73 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
             "please use 'PATCH' instead."
         )
 
+    def test_it_updates_visibility_levels(
+        self, app: Flask, user_1: User, sport_1_cycling: Sport
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.patch(
+            "/api/auth/profile/edit/sports",
+            content_type="application/json",
+            data=json.dumps(
+                dict(
+                    sport_id=sport_1_cycling.id,
+                    workouts_visibility=VisibilityLevel.PUBLIC.value,
+                    analysis_visibility=VisibilityLevel.FOLLOWERS.value,
+                    map_visibility=VisibilityLevel.PRIVATE.value,
+                    media_visibility=VisibilityLevel.FOLLOWERS.value,
+                )
+            ),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        preference = UserSportPreference.query.filter_by(
+            sport_id=sport_1_cycling.id, user_id=user_1.id
+        ).one()
+        assert preference.workouts_visibility == VisibilityLevel.PUBLIC
+        assert preference.analysis_visibility == VisibilityLevel.FOLLOWERS
+        assert preference.map_visibility == VisibilityLevel.PRIVATE
+        assert preference.media_visibility == VisibilityLevel.FOLLOWERS
+        data = json.loads(response.data.decode())
+        assert data["status"] == "success"
+        assert data["message"] == "user sport preferences updated"
+
+    def test_it_updates_visibility_levels_with_valid_value(
+        self, app: Flask, user_1: User, sport_1_cycling: Sport
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.patch(
+            "/api/auth/profile/edit/sports",
+            content_type="application/json",
+            data=json.dumps(
+                dict(
+                    sport_id=sport_1_cycling.id,
+                    workouts_visibility=VisibilityLevel.FOLLOWERS.value,
+                    map_visibility=VisibilityLevel.PUBLIC.value,
+                )
+            ),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        preference = UserSportPreference.query.filter_by(
+            sport_id=sport_1_cycling.id, user_id=user_1.id
+        ).one()
+        assert preference.workouts_visibility == VisibilityLevel.FOLLOWERS
+        assert preference.analysis_visibility == VisibilityLevel.PRIVATE
+        # map_visibility can not be public when analysis_visibility is private
+        assert preference.map_visibility == VisibilityLevel.PRIVATE
+        assert preference.media_visibility == VisibilityLevel.PRIVATE
+        data = json.loads(response.data.decode())
+        assert data["status"] == "success"
+        assert data["message"] == "user sport preferences updated"
+
     def test_expected_scope_is_profile_write(
         self, app: Flask, user_1: User
     ) -> None:
@@ -3127,7 +3352,9 @@ class TestPasswordUpdate(ApiTestCaseMixin, TokenMixin):
     def test_it_returns_error_if_token_type_is_invalid(
         self, app: Flask, user_1: User
     ) -> None:
-        auth_token = get_user_token(user_1.id)
+        auth_token = get_user_token(
+            user_id=user_1.id, version=user_1.token_version
+        )
         client = app.test_client()
 
         response = client.post(
@@ -3231,6 +3458,55 @@ class TestPasswordUpdate(ApiTestCaseMixin, TokenMixin):
         data = json.loads(response.data.decode())
         assert data["status"] == "success"
         assert data["message"] == "password updated"
+
+    def test_it_updates_token_version(
+        self,
+        app: Flask,
+        user_1: User,
+        auth_send_email_mock: MagicMock,
+    ) -> None:
+        token = get_password_reset_token(user_1.id)
+        client = app.test_client()
+
+        response = client.post(
+            "/api/auth/password/update",
+            data=json.dumps(
+                dict(
+                    token=token,
+                    password=self.random_string(),
+                )
+            ),
+            content_type="application/json",
+        )
+
+        assert response.status_code == 200
+        assert user_1.token_version == 1
+
+    def test_it_revokes_oauth2_tokens_on_password_update(
+        self, app: Flask, user_1: User, auth_send_email_mock: MagicMock
+    ) -> None:
+        (
+            _,
+            oauth_client,
+            _,
+            _,
+        ) = self.create_oauth2_client_and_issue_token(app, user_1)
+        reset_password_token = get_password_reset_token(user_1.id)
+        client = app.test_client()
+        response = client.post(
+            "/api/auth/password/update",
+            json={
+                "token": reset_password_token,
+                "password": self.random_string(),
+            },
+            content_type="application/json",
+        )
+
+        assert response.status_code == 200
+        token = OAuth2Token.query.filter_by(
+            client_id=oauth_client.client_id
+        ).one()
+        assert token.access_token_revoked_at != 0
 
     def test_it_blacklists_reset_token(
         self,
@@ -3479,8 +3755,8 @@ class TestConfirmationAccount(ApiTestCaseMixin):
         access_token_cookie, csrf_access_token = self.get_response_tokens(
             response, ["access_token_cookie", "csrf_access_token"]
         )
-        assert access_token_cookie is not None
-        assert csrf_access_token is not None
+        assert access_token_cookie != ""
+        assert csrf_access_token != ""
 
 
 class TestResendAccountConfirmationEmail(ApiTestCaseMixin):
@@ -3709,6 +3985,22 @@ class TestUserLogout(ApiTestCaseMixin):
         assert token.jti == payload["jti"]
         assert token.expired_at == payload["exp"]
         assert token.blacklisted_on is not None
+
+    def test_cookies_are_unset(self, app: Flask, user_1: User) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.post(
+            "/api/auth/logout",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        access_token_cookie, csrf_access_token = self.get_response_tokens(
+            response, ["access_token_cookie", "csrf_access_token"]
+        )
+        assert access_token_cookie == ""
+        assert csrf_access_token == ""
 
 
 class TestUserPrivacyPolicyUpdate(ApiTestCaseMixin):
@@ -5269,4 +5561,134 @@ class TestUserMessagesPreferencesPost(ApiTestCaseMixin):
             endpoint=self.route,
             invalid_scope="profile:read",
             expected_endpoint_scope="profile:write",
+        )
+
+
+class TestApiTokensRefresh(ApiTestCaseMixin):
+    """
+    token lifespan: 60 min
+    token refresh: 30 min before expiration
+    """
+
+    route = "/api/auth/profile"
+
+    def assert_tokens_are_not_refreshed(
+        self,
+        client: "FlaskClient",
+        expected_access_token_cookie: str,
+        expected_csrf_access_token: str,
+    ) -> None:
+        access_token_cookie, csrf_access_token = self.get_client_tokens(
+            client, ["access_token_cookie", "csrf_access_token"]
+        )
+        assert access_token_cookie == expected_access_token_cookie
+        assert csrf_access_token == expected_csrf_access_token
+
+    def test_it_does_not_refresh_tokens_when_expiration_time_is_below_refresh_time(  # noqa
+        self, app: Flask, user_1: User
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        with travel(now - timedelta(minutes=28), tick=False):
+            (
+                client,
+                expected_access_token_cookie,
+                expected_csrf_access_token,
+            ) = self.get_test_client_and_tokens(app, user_1.email)
+
+        client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": expected_csrf_access_token},
+        )
+
+        self.assert_tokens_are_not_refreshed(
+            client, expected_access_token_cookie, expected_csrf_access_token
+        )
+
+    def test_it_refreshes_tokens_when_expiration_time_exceeds_refresh_time(
+        self, app: Flask, user_1: User
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        with travel(now - timedelta(minutes=31), tick=False):
+            (client, access_token_cookie, csrf_access_token) = (
+                self.get_test_client_and_tokens(app, user_1.email)
+            )
+
+        client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": csrf_access_token},
+        )
+
+        new_access_token_cookie, new_csrf_access_token = (
+            self.get_client_tokens(
+                client, ["access_token_cookie", "csrf_access_token"]
+            )
+        )
+        assert new_access_token_cookie != access_token_cookie
+        assert new_csrf_access_token != csrf_access_token
+
+    def test_it_does_not_refresh_tokens_when_token_expires(
+        self, app: Flask, user_1: User
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        with travel(now - timedelta(minutes=61), tick=False):
+            (
+                client,
+                expected_access_token_cookie,
+                expected_csrf_access_token,
+            ) = self.get_test_client_and_tokens(app, user_1.email)
+
+        client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": expected_csrf_access_token},
+        )
+
+        self.assert_tokens_are_not_refreshed(
+            client, expected_access_token_cookie, expected_csrf_access_token
+        )
+
+    def test_it_does_not_refresh_tokens_when_token_is_blacklisted(
+        self, app: Flask, user_1: User
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        with travel(now - timedelta(minutes=31), tick=False):
+            (
+                client,
+                expected_access_token_cookie,
+                expected_csrf_access_token,
+            ) = self.get_test_client_and_tokens(app, user_1.email)
+        payload = decode_token(expected_access_token_cookie)
+        db.session.add(
+            BlacklistedToken(jti=payload["jti"], expired_at=payload["exp"])
+        )
+        db.session.commit()
+
+        client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": expected_csrf_access_token},
+        )
+
+        self.assert_tokens_are_not_refreshed(
+            client, expected_access_token_cookie, expected_csrf_access_token
+        )
+
+    def test_it_does_not_refresh_tokens_when_token_version_mismatches(
+        self, app: Flask, user_1: User
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        with travel(now - timedelta(minutes=31), tick=False):
+            (
+                client,
+                expected_access_token_cookie,
+                expected_csrf_access_token,
+            ) = self.get_test_client_and_tokens(app, user_1.email)
+        user_1.token_version += 1
+        db.session.commit()
+
+        client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": expected_csrf_access_token},
+        )
+
+        self.assert_tokens_are_not_refreshed(
+            client, expected_access_token_cookie, expected_csrf_access_token
         )

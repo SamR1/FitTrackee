@@ -16,10 +16,12 @@ from flask import (
 )
 from sqlalchemy import asc, case, desc, distinct, exc, func, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.sql.expression import nulls_first, nulls_last, or_
 from werkzeug.exceptions import NotFound, RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
 from fittrackee import abortable, appLog, db, limiter
+from fittrackee.constants import DEFAULT_TILE_PROVIDER
 from fittrackee.equipments.exceptions import (
     InvalidEquipmentException,
     InvalidEquipmentsException,
@@ -54,9 +56,17 @@ from fittrackee.workouts.services.elevation.elevation_service import (
     ElevationService,
 )
 
-from ..constants import ElevationDataSource, PaceSpeedDisplay
+from ..constants import (
+    ElevationDataSource,
+    ElevationProcessing,
+    PaceSpeedDisplay,
+)
 from ..files import get_file_extension
 from .constants import (
+    DEFAULT_HEATMAP_ZOOM,
+    MAX_HEATMAP_CELLS,
+    MAX_HEATMAP_MERGES,
+    MAX_HEATMAP_ZOOM,
     SPORTS_WITHOUT_ELEVATION_DATA,
     WORKOUT_FILE_DETECTED_MIMETYPES,
     WORKOUT_FILE_MIMETYPES,
@@ -66,30 +76,42 @@ from .exceptions import (
     InvalidDurationException,
     InvalidRadiusException,
     InvalidVisibilityException,
+    WorkoutElevationException,
     WorkoutExceedingValueException,
     WorkoutException,
     WorkoutFileException,
     WorkoutGPXException,
     WorkoutRefreshException,
 )
-from .models import Sport, Workout, WorkoutLike, WorkoutSegment
+from .models import (
+    Sport,
+    Workout,
+    WorkoutHeatmapCell,
+    WorkoutLike,
+    WorkoutSegment,
+)
 from .services import (
     WorkoutCreationService,
     WorkoutsFromFileCreationService,
     WorkoutUpdateService,
 )
 from .services.workout_creation_service import WorkoutData
-from .services.workout_from_file.workout_gpx_service import remove_microseconds
 from .services.workouts_from_file_refresh_service import (
     WorkoutFromFileRefreshService,
 )
 from .utils.chart import get_chart_data
 from .utils.convert import convert_in_duration, convert_pace_in_duration
+from .utils.duration import remove_microseconds
 from .utils.geometry import (
     get_buffered_location,
     get_geojson_from_segments,
 )
 from .utils.gpx import generate_gpx
+from .utils.heatmap import (
+    get_cell_size,
+    get_cells_range,
+    get_cells_shift,
+)
 from .utils.sports import (
     get_elevation_data,
     get_pace,
@@ -353,6 +375,10 @@ def get_user_workouts_query(
     max_pace_to = params.get("max_pace_to")
     max_speed_from = params.get("max_speed_from")
     max_speed_to = params.get("max_speed_to")
+    ascent_from = params.get("ascent_from")
+    ascent_to = params.get("ascent_to")
+    descent_from = params.get("descent_from")
+    descent_to = params.get("descent_to")
     order_by = params.get("order_by", "workout_date")
     workout_column = getattr(
         Workout, "moving" if order_by == "duration" else order_by
@@ -448,6 +474,32 @@ def get_user_workouts_query(
         filters.append(Workout.max_speed >= float(max_speed_from))
     if max_speed_to:
         filters.append(Workout.max_speed <= float(max_speed_to))
+    if ascent_from:
+        filters.append(Workout.ascent >= float(ascent_from))
+    if ascent_to:
+        ascent_filter = Workout.ascent <= float(ascent_to)
+        if not ascent_from:
+            filters.append(
+                or_(
+                    ascent_filter,
+                    Workout.ascent == None,  # noqa
+                )
+            )
+        else:
+            filters.append(ascent_filter)
+    if descent_from:
+        filters.append(Workout.descent >= float(descent_from))
+    if descent_to:
+        descent_filter = Workout.descent <= float(descent_to)
+        if not descent_from:
+            filters.append(
+                or_(
+                    descent_filter,
+                    Workout.descent == None,  # noqa
+                )
+            )
+        else:
+            filters.append(descent_filter)
     if equipment_id == "none":
         workouts_query = workouts_query.outerjoin(WorkoutEquipment)
         filters.append(WorkoutEquipment.c.equipment_id == None)  # noqa
@@ -476,9 +528,17 @@ def get_user_workouts_query(
             Workout.workout_date, Workout.id
         )
 
-    workouts_query = workouts_query.order_by(
-        (asc(workout_column) if order == "asc" else desc(workout_column)),
-    )
+    if order_by in ["ascent", "descent"]:
+        order_by_column = (
+            nulls_first(asc(workout_column))
+            if order == "asc"
+            else nulls_last(desc(workout_column))
+        )
+    else:
+        order_by_column = (
+            asc(workout_column) if order == "asc" else desc(workout_column)
+        )
+    workouts_query = workouts_query.order_by(order_by_column)
     return workouts_query, page, per_page
 
 
@@ -665,7 +725,8 @@ def get_workouts(auth_user: User) -> Union[Dict, HttpResponse]:
     :query float max_speed_from: minimal max. speed
     :query float max_speed_to: maximal max. speed
     :query string order: sorting order: ``asc``, ``desc`` (default: ``desc``)
-    :query string order_by: sorting criteria: ``ave_speed``, ``distance``,
+    :query string order_by: sorting criteria: ``ascent``, ``ave_speed``,
+                            ``descent``, ``distance``,
                             ``duration``, ``workout_date`` (default:
                             ``workout_date``)
     :query string equipment_id: equipment id (if ``none``, only workouts
@@ -1383,6 +1444,222 @@ def get_workouts_for_global_map(auth_user: User) -> Union[Dict, HttpResponse]:
         return handle_error_and_return_response(e)
 
 
+def get_bounding_box(bbox_param: str) -> List[float]:
+    bbox = [float(coordinate) for coordinate in bbox_param.split(",")]
+    if len(bbox) != 4:
+        raise ValueError()
+    min_lng, min_lat, max_lng, max_lat = bbox
+    if (
+        not -180 <= min_lng <= 180
+        or not -180 <= max_lng <= 180
+        or not -90 <= min_lat <= 90
+        or not -90 <= max_lat <= 90
+        or min_lng > max_lng
+        or min_lat > max_lat
+    ):
+        raise ValueError()
+    return bbox
+
+
+@workouts_blueprint.route("/workouts/heatmap", methods=["GET"])
+@require_auth(scopes=["workouts:read"])
+def get_workouts_heatmap(auth_user: User) -> Union[Dict, HttpResponse]:
+    """
+    Get the heatmap cells for the authenticated user.
+
+    A cell is a square of the grid the tracks are stored on, given by its
+    indices and the number of distinct workouts crossing it, so that the
+    client can shade it depending on how much it is travelled.
+
+    Cells are merged to match the given zoom level, and merged further when a
+    dense view would return too many of them, so ``cell_size`` (in meters in
+    Web Mercator) may be coarser than the zoom level alone would give: it is
+    the size of the returned cells and the client displays them accordingly.
+
+    **Scope**: ``workouts:read``
+
+    **Example requests**:
+
+    - without parameters:
+
+    .. sourcecode:: http
+
+      GET /api/workouts/heatmap HTTP/1.1
+
+    - with some query parameters:
+
+    .. sourcecode:: http
+
+      GET /api/workouts/heatmap?zoom=12&sport_ids=1,2  HTTP/1.1
+
+    **Example responses**:
+
+    - returning at least one cell:
+
+    .. sourcecode:: http
+
+      HTTP/1.1 200 OK
+      Content-Type: application/json
+
+        {
+          "data": {
+            "cell_size": 9.554628535647035,
+            "cells": [
+              [8842190, 156543, 3]
+            ]
+          },
+          "status": "success"
+        }
+
+    - returning no cells
+
+    .. sourcecode:: http
+
+      HTTP/1.1 200 OK
+      Content-Type: application/json
+
+        {
+          "data": {
+            "cell_size": 1222.9924525628205,
+            "cells": []
+          },
+          "status": "success"
+        }
+
+    :query string from: start date (format: ``%Y-%m-%d``)
+    :query string to: end date (format: ``%Y-%m-%d``)
+    :query string sport_ids: ids of sports, separated by a comma
+    :query integer zoom: zoom level, used to merge cells (default: 10)
+    :query string bbox: only return cells intersecting this bounding box
+        (format: ``min_lng,min_lat,max_lng,max_lat``)
+
+    :reqheader Authorization: OAuth 2.0 Bearer Token
+
+    :statuscode 200: ``success``
+    :statuscode 400:
+        - ``invalid date format, expecting '%Y-%m-%d'``
+        - ``invalid sport_ids``
+        - ``invalid zoom``
+        - ``invalid bbox``
+    :statuscode 401:
+        - ``provide a valid auth token``
+        - ``signature expired, please log in again``
+        - ``invalid token, please log in again``
+    :statuscode 403:
+        - ``you do not have permissions, your account is suspended``
+    :statuscode 500: ``error, please try again or contact the administrator``
+
+    """
+    params = request.args.copy()
+
+    try:
+        date_from, date_to = get_datetime_from_request_args(params, auth_user)
+    except ValueError:
+        return InvalidPayloadErrorResponse(
+            "invalid date format, expecting '%Y-%m-%d'"
+        )
+
+    try:
+        sport_ids_str = params.get("sport_ids", "")
+        sport_ids = (
+            [int(sport_id) for sport_id in sport_ids_str.split(",")]
+            if sport_ids_str
+            else []
+        )
+    except ValueError:
+        return InvalidPayloadErrorResponse("invalid sport_ids")
+
+    try:
+        zoom = int(params.get("zoom", DEFAULT_HEATMAP_ZOOM))
+        if not 0 <= zoom <= MAX_HEATMAP_ZOOM:
+            raise ValueError()
+    except ValueError:
+        return InvalidPayloadErrorResponse("invalid zoom")
+
+    bbox_param = params.get("bbox")
+    try:
+        bbox = get_bounding_box(bbox_param) if bbox_param else None
+    except ValueError:
+        return InvalidPayloadErrorResponse("invalid bbox")
+
+    try:
+        filters = [
+            # on the cells, so that only this user's rows are scanned
+            WorkoutHeatmapCell.user_id == auth_user.id,
+            Workout.suspended_at == None,  # noqa
+        ]
+        if date_from:
+            filters.append(Workout.workout_date >= date_from)
+        if date_to:
+            filters.append(
+                Workout.workout_date < date_to + timedelta(seconds=1)
+            )
+        if sport_ids:
+            filters.append(Workout.sport_id.in_(sport_ids))
+
+        def get_cells_query(shift: int) -> "Query":
+            cell_filters = list(filters)
+            if bbox:
+                min_i, min_j, max_i, max_j = get_cells_range(bbox, shift)
+                # filtering on the stored indices keeps their index usable
+                cell_filters.extend(
+                    [
+                        WorkoutHeatmapCell.i.between(min_i, max_i),
+                        WorkoutHeatmapCell.j.between(min_j, max_j),
+                    ]
+                )
+            # counting the distinct workouts in a subquery, instead of with
+            # count(DISTINCT ...), lets postgres hash the groups: a wide view
+            # covers most of the table and sorting it spills to disk
+            workouts_cells = (
+                db.session.query(
+                    WorkoutHeatmapCell.workout_id,
+                    WorkoutHeatmapCell.i.op(">>")(shift).label("cell_i"),
+                    WorkoutHeatmapCell.j.op(">>")(shift).label("cell_j"),
+                )
+                .join(Workout, Workout.id == WorkoutHeatmapCell.workout_id)
+                .filter(*cell_filters)
+                .distinct()
+                .subquery()
+            )
+            return db.session.query(
+                workouts_cells.c.cell_i,
+                workouts_cells.c.cell_j,
+                func.count().label("workouts_count"),
+            ).group_by(workouts_cells.c.cell_i, workouts_cells.c.cell_j)
+
+        # returning every cell of a dense view would send megabytes, so the
+        # cells are merged further until they fit: a coarser heatmap is more
+        # useful than one missing its quieter paths
+        shift = get_cells_shift(zoom)
+        for _ in range(MAX_HEATMAP_MERGES):
+            cells = (
+                get_cells_query(shift)
+                .order_by(desc("workouts_count"))
+                # an extra row tells us whether the limit has been reached
+                .limit(MAX_HEATMAP_CELLS + 1)
+                .all()
+            )
+            if len(cells) <= MAX_HEATMAP_CELLS:
+                break
+            shift += 1
+
+        return {
+            "status": "success",
+            "data": {
+                "cells": [
+                    [cell.cell_i, cell.cell_j, cell.workouts_count]
+                    for cell in cells[:MAX_HEATMAP_CELLS]
+                ],
+                # cells are sent as indices rather than polygons: at this
+                # resolution a viewport holds thousands of them
+                "cell_size": get_cell_size(shift),
+            },
+        }
+    except Exception as e:
+        return handle_error_and_return_response(e)
+
+
 @workouts_blueprint.route(
     "/workouts/<string:workout_short_id>", methods=["GET"]
 )
@@ -1451,6 +1728,7 @@ def get_workout(
                 "records": [],
                 "segments": [],
                 "sport_id": 1,
+                "stats_from_file": false,
                 "suspended": false,
                 "suspended_at": null,
                 "title": "biking on sunday morning",
@@ -2095,7 +2373,9 @@ def get_map(
     "/workouts/map_tile/<s>/<z>/<x>/<y>.png", methods=["GET"]
 )
 @limiter.exempt
-def get_map_tile(s: str, z: str, x: str, y: str) -> Tuple[Response, int]:
+def get_map_tile(
+    s: str, z: str, x: str, y: str
+) -> Union[Tuple[Response, int], "HttpResponse"]:
     """
     Get map tile from tile server.
 
@@ -2120,7 +2400,20 @@ def get_map_tile(s: str, z: str, x: str, y: str) -> Tuple[Response, int]:
     Status codes are status codes returned by tile server
 
     """
-    url = current_app.config["TILE_SERVER"]["URL"].format(
+    default_tile_provider = current_app.config.get(
+        "default_tile_provider", DEFAULT_TILE_PROVIDER
+    )
+    params = request.args.copy()
+    tile_provider = params.get("tile_provider", default_tile_provider)
+
+    if tile_provider not in current_app.config["available_tile_providers"]:
+        return InvalidPayloadErrorResponse(
+            f"tile provider '{tile_provider}' is not available"
+        )
+
+    url = current_app.config["available_tile_providers"][
+        tile_provider
+    ].url.format(
         s=secure_filename(s),
         z=secure_filename(z),
         x=secure_filename(x),
@@ -2281,6 +2574,7 @@ def post_workout(auth_user: User) -> Union[Tuple[Dict, int], HttpResponse]:
                   }
                 ],
                 "sport_id": 4,
+                "stats_from_file": false,
                 "suspended": false,
                 "suspended_at": null,
                 "title": "VTT dans le Gard",
@@ -2579,6 +2873,7 @@ def post_workout_no_gpx(
                 ],
                 "segments": [],
                 "sport_id": 1,
+                "stats_from_file": false,
                 "suspended": false,
                 "suspended_at": null,
                 "title": null,
@@ -2825,6 +3120,7 @@ def update_workout(
                 ],
                 "segments": [],
                 "sport_id": 1,
+                "stats_from_file": false,
                 "suspended": false,
                 "suspended_at": null,
                 "title": null,
@@ -2865,10 +3161,13 @@ def update_workout(
         (only for workout without gpx)
     :<json integer duration: workout duration in seconds
         (only for workout without gpx)
-    :<json string elevation_data_source: source and method for elevations,
-              depending on application configuration
-              (``file``, ``open_elevation``, ``open_elevation_smooth``,
-              ``valhalla``)
+    :<json string elevation_data_source: elevation data source
+              depending on application configuration (``file``,
+              ``open_elevation````valhalla``). Must be provided with
+              'elevation_processing'
+    :<json string elevation_processing: method used when processing elevations
+              (``none``, ``flat_window``). Must be provided with
+              'elevation_data_source'.
     :<json array of strings equipment_ids:
         the id of the equipment to associate with this workout (any existing
         equipment for this workout will be replaced).
@@ -2907,6 +3206,7 @@ def update_workout(
         - ``one or more values, entered or calculated, exceed the limits``
         - ``'elevation_data_source' can not be provided for workout without file``
         - ``'<ELEVATION_DATA_SOURCE>' as elevation data source is not valid``
+        - ``'elevation_data_source' and 'elevation_processing' must be provided together``
         - ``up to 20 media attachments can be associated with a workout``
     :statuscode 401:
         - ``provide a valid auth token``
@@ -2926,6 +3226,17 @@ def update_workout(
             "'elevation_data_source' can not be provided "
             "for workout without file"
         )
+    if (
+        "elevation_data_source" in workout_data
+        and "elevation_processing" not in workout_data
+    ) or (
+        "elevation_processing" in workout_data
+        and "elevation_data_source" not in workout_data
+    ):
+        return InvalidPayloadErrorResponse(
+            "'elevation_data_source' and 'elevation_processing' must be "
+            "provided together"
+        )
 
     error_response = check_media_attachments(workout_data)
     if error_response:
@@ -2938,8 +3249,16 @@ def update_workout(
         service.update()
 
         if "elevation_data_source" in workout_data:
+            if workout_data["elevation_processing"] not in [
+                item.value for item in ElevationProcessing
+            ]:
+                return InvalidPayloadErrorResponse(
+                    f"'{workout_data['elevation_processing']}' as elevation "
+                    f"processing is not valid"
+                )
             elevation_service = ElevationService(
-                workout_data["elevation_data_source"]
+                workout_data["elevation_data_source"],
+                workout_data["elevation_processing"],
             )
             if (
                 workout_data["elevation_data_source"]
@@ -2947,7 +3266,8 @@ def update_workout(
                 and not elevation_service.elevation_service
             ):
                 return InvalidPayloadErrorResponse(
-                    f"'{workout_data['elevation_data_source']}' as elevation data source is not valid"
+                    f"'{workout_data['elevation_data_source']}' as elevation "
+                    f"data source is not valid"
                 )
             db.session.flush()
             refresh_service = WorkoutFromFileRefreshService(
@@ -2955,6 +3275,7 @@ def update_workout(
                 update_weather=False,
                 get_elevation_on_refresh=True,
                 change_elevation_source=workout_data["elevation_data_source"],
+                elevation_processing=workout_data["elevation_processing"],
             )
             refresh_service.refresh()
         elif (
@@ -2982,7 +3303,7 @@ def update_workout(
     except WorkoutExceedingValueException as e:
         appLog.error(e.detail)
         return ExceedingValueErrorResponse()
-    except InvalidEquipmentsException as e:
+    except (InvalidEquipmentsException, WorkoutElevationException) as e:
         return InvalidPayloadErrorResponse(str(e))
     except InvalidEquipmentException as e:
         return EquipmentInvalidPayloadErrorResponse(

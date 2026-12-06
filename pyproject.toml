@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "fittrackee"
-version = "1.3.9"
+version = "1.4.0b2"
 description = "Self-hosted outdoor workout/activity tracker"
 authors = ["SamR1"]
 license = "AGPL-3.0-only"
@@ -8,16 +8,16 @@ readme = "README.md"
 homepage = "https://codeberg.org/FitTrackee/FitTrackee"
 documentation = "https://docs.fittrackee.org"
 classifiers = [
-    "Development Status :: 5 - Production/Stable",
+    "Development Status :: 4 - Beta",
     "Environment :: Web Environment",
     "Framework :: Flask",
     "License :: OSI Approved :: GNU Affero General Public License v3",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Programming Language :: JavaScript"
 ]
 exclude = ["fittrackee/tests"]
@@ -31,7 +31,7 @@ Changelog = "https://docs.fittrackee.org/en/changelog.html"
 "Release Notes" = "https://codeberg.org/FitTrackee/FitTrackee/releases"
 
 [tool.poetry.dependencies]
-python = ">= 3.11, < 3.15"
+python = ">= 3.12, < 3.16"
 
 authlib = "1.9.10"
 babel = "2.19.0"
@@ -56,13 +56,13 @@ jsonschema = "4.26.0"
 lxml = "6.2.0"
 mistune = "3.4.0"
 nh3 = "0.3.8"
-numpy = "2.4.6"  # numpy 2.5+ requires python 3.12+
+numpy = "2.5.5"
 pandas = "3.1.1"
 pillow = "13.0.0"
 psycopg2-binary = "2.9.13"
 pyjwt = "2.15.1"
 python-magic = "0.4.27"
-pyproj = "3.7.2"
+pyproj = "3.8.0"
 pyopenssl = "26.4.0"
 pytz = "2026.6"
 shortuuid = "1.0.13"
@@ -85,7 +85,7 @@ pytest-xdist = {extras = ["psutil"], version = "3.8.0"}
 recommonmark = "0.7.1"
 ruff = "0.17.6"
 selenium = "4.54.0"
-sphinx = "9.0.4" # sphinx 9.1+ requires python 3.12+
+sphinx = "9.1.1" # sphinx 9.2+ requires python 3.13+
 sphinx-copybutton = "0.5.2"
 sphinx-intl = "2.4.0"
 sphinxcontrib-httpdomain = "2.2.1"

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-09-27 18:20+0200\n"
+"POT-Creation-Date: 2026-10-12 00:02+0200\n"
 "PO-Revision-Date: 2022-07-02 18:25+0200\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -574,10 +574,14 @@ msgid "Trail"
 msgstr "Trail"
 
 #: fittrackee/feeds/feeds/constants.py:32
+msgid "Triathlon"
+msgstr ""
+
+#: fittrackee/feeds/feeds/constants.py:33
 msgid "Walking"
 msgstr "Walking"
 
-#: fittrackee/feeds/feeds/constants.py:33
+#: fittrackee/feeds/feeds/constants.py:34
 msgid "Windsurfing"
 msgstr "Windsurfing"
 

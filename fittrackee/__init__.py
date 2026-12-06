@@ -1,7 +1,7 @@
 import logging
 import os
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from importlib import import_module, reload
 from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
 
@@ -20,8 +20,8 @@ from flask_babel import Babel
 from flask_bcrypt import Bcrypt
 from flask_jwt_extended import (
     JWTManager,
+    get_current_user,
     get_jwt,
-    get_jwt_identity,
     set_access_cookies,
 )
 from flask_limiter import Limiter
@@ -38,7 +38,7 @@ from fittrackee.emails.emails import EmailService
 from fittrackee.exceptions import EmailConfigException
 from fittrackee.request import CustomRequest
 
-VERSION = __version__ = "1.3.9"
+VERSION = __version__ = "1.4.0b2"
 DEFAULT_PRIVACY_POLICY_DATA = "2026-10-11 13:30:00"
 REDIS_URL = os.getenv("REDIS_URL", "redis://")
 API_RATE_LIMITS = os.environ.get("API_RATE_LIMITS")
@@ -287,15 +287,19 @@ def create_app(init_email: bool = True) -> Flask:
             )
             response.headers.add("Access-Control-Allow-Credentials", "true")
         try:
-            exp_timestamp = get_jwt()["exp"]
+            payload = get_jwt()
+            exp_timestamp = payload["exp"]
             now = datetime.now(timezone.utc)
-            delta = app.config["JWT_ACCESS_TOKEN_EXPIRES"] - timedelta(
-                minutes=5
-            )
-            target_timestamp = datetime.timestamp(now + delta)
+            token_refresh = app.config["JWT_ACCESS_TOKEN_REFRESH"]
+            target_timestamp = datetime.timestamp(now + token_refresh)
             if target_timestamp > exp_timestamp:
-                auth_user_id = get_jwt_identity()
-                auth_token = get_user_token(int(auth_user_id))
+                auth_user = get_current_user()
+                if payload.get("version") != auth_user.token_version:
+                    return response
+
+                auth_token = get_user_token(
+                    user_id=auth_user.id, version=auth_user.token_version
+                )
                 set_access_cookies(response, auth_token)
             return response
         except (RuntimeError, KeyError):
