@@ -1,5 +1,8 @@
 <template>
   <div id="workout-info">
+    <div v-if="workoutObject.statsFromFile !== undefined" class="data-origin">
+      {{ t(`workouts.STATS_FROM_FILE.${workoutObject.statsFromFile}`) }}
+    </div>
     <div class="workout-data" v-if="workoutObject.source !== null">
       <i class="fa fa-info-circle" aria-hidden="true" />
       <span class="label"> {{ $t('workouts.SOURCE') }} </span>:
@@ -250,7 +253,11 @@
         font-weight: bold;
       }
     }
-
+    .data-origin {
+      color: var(--text-info);
+      font-style: italic;
+      font-size: 0.9em;
+    }
     .spacer {
       flex-grow: 3;
     }

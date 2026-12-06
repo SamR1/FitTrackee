@@ -338,7 +338,7 @@
                     :value="level"
                     :key="level"
                   >
-                    {{ $t(`visibility_levels.LEVELS.${level}`) }}
+                    {{ capitalize($t(`visibility_levels.LEVELS.${level}`)) }}
                   </option>
                 </select>
               </div>
@@ -357,7 +357,7 @@
                     :value="level"
                     :key="level"
                   >
-                    {{ $t(`visibility_levels.LEVELS.${level}`) }}
+                    {{ capitalize($t(`visibility_levels.LEVELS.${level}`)) }}
                   </option>
                 </select>
               </div>
@@ -375,7 +375,7 @@
                     :value="level"
                     :key="level"
                   >
-                    {{ $t(`visibility_levels.LEVELS.${level}`) }}
+                    {{ capitalize($t(`visibility_levels.LEVELS.${level}`)) }}
                   </option>
                 </select>
               </div>
@@ -433,7 +433,7 @@
                     :value="level"
                     :key="level"
                   >
-                    {{ $t(`visibility_levels.LEVELS.${level}`) }}
+                    {{ capitalize($t(`visibility_levels.LEVELS.${level}`)) }}
                   </option>
                 </select>
               </div>
@@ -469,7 +469,15 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, onMounted, reactive, ref, toRefs, watch } from 'vue'
+  import {
+    capitalize,
+    computed,
+    onMounted,
+    reactive,
+    ref,
+    toRefs,
+    watch,
+  } from 'vue'
   import type { ComputedRef, Ref } from 'vue'
   import { useI18n } from 'vue-i18n'
   import { useRoute, useRouter } from 'vue-router'
@@ -898,6 +906,18 @@
         workoutForm.equipment_ids = newSport
           ? newSport.default_equipments.map((e) => e.id)
           : []
+        workoutForm.workoutVisibility = newSport?.workouts_visibility
+          ? newSport.workouts_visibility
+          : authUser.value.workouts_visibility
+        workoutForm.analysisVisibility = newSport?.analysis_visibility
+          ? newSport.analysis_visibility
+          : authUser.value.analysis_visibility
+        workoutForm.mapVisibility = newSport?.map_visibility
+          ? newSport.map_visibility
+          : authUser.value.map_visibility
+        workoutForm.mediaVisibility = newSport?.media_visibility
+          ? newSport.media_visibility
+          : authUser.value.media_visibility
       }
     }
   )
@@ -917,6 +937,7 @@
         workoutForm.workoutVisibility = newAuthUser.workouts_visibility
         workoutForm.analysisVisibility = newAuthUser.analysis_visibility
         workoutForm.mapVisibility = newAuthUser.map_visibility
+        workoutForm.mediaVisibility = newAuthUser.media_visibility
       }
     }
   )
@@ -965,9 +986,6 @@
 
             input {
               height: 20px;
-            }
-            label {
-              text-transform: lowercase;
             }
 
             .workout-date-duration {

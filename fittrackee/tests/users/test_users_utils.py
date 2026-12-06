@@ -27,6 +27,8 @@ from fittrackee.users.utils.tokens import (
     clean_blacklisted_tokens,
     decode_password_reset_token,
     get_password_reset_token,
+    get_token_lifespan,
+    get_token_refresh,
     get_user_token,
 )
 
@@ -191,17 +193,23 @@ class TestRegisterControls:
 class TestGetUserToken:
     def test_token_contains_user_id(self, app: Flask) -> None:
         user_id = 1
-        token = get_user_token(user_id=user_id)
+        token = get_user_token(user_id=user_id, version=1)
 
         decoded_token = decode_token(token)
         assert decoded_token["sub"] == str(user_id)
 
     def test_token_contains_auth_type(self, app: Flask) -> None:
-        user_id = 1
-        token = get_user_token(user_id=user_id)
+        token = get_user_token(user_id=1, version=1)
 
         decoded_token = decode_token(token)
         assert decoded_token["type"] == "auth"
+
+    def test_token_contains_version(self, app: Flask) -> None:
+        token_version = 10
+        token = get_user_token(user_id=1, version=token_version)
+
+        decoded_token = decode_token(token)
+        assert decoded_token["version"] == token_version
 
 
 class TestCheckAuthToken(ApiTestCaseMixin):
@@ -214,6 +222,20 @@ class TestCheckAuthToken(ApiTestCaseMixin):
         with (
             app.test_request_context(
                 headers={"Cookie": f"access_token_cookie={token}"}
+            ),
+            pytest.raises(InvalidJWT),
+        ):
+            check_auth_token(optional_auth_user=False)
+
+    def test_it_raises_error_when_token_version_is_invalid(
+        self, app: Flask, user_1: User
+    ) -> None:
+        _, auth_token, _ = self.get_test_client_and_tokens(app, user_1.email)
+        user_1.token_version += 1
+
+        with (
+            app.test_request_context(
+                headers={"Cookie": f"access_token_cookie={auth_token}"}
             ),
             pytest.raises(InvalidJWT),
         ):
@@ -291,7 +313,7 @@ class TestGetPasswordResetToken:
         )
 
 
-class TestDecodePassordTokenToken:
+class TestDecodePasswordToken:
     @staticmethod
     def generate_token(
         user_id: int, now: datetime, type_claim: str = "password_reset"
@@ -394,7 +416,7 @@ class TestDecodePassordTokenToken:
 class TestBlacklistedTokensCleanup:
     @staticmethod
     def blacklisted_token(expiration_days: Optional[int] = None) -> str:
-        token = get_user_token(user_id=random_int())
+        token = get_user_token(user_id=random_int(), version=1)
         payload = decode_token(token)
         blacklisted_token = BlacklistedToken(
             jti=payload["jti"],
@@ -455,3 +477,49 @@ class TestBlacklistedTokensCleanup:
         count = clean_blacklisted_tokens(days=5)
 
         assert count == 3
+
+
+class TestGetTokenLifespan:
+    @pytest.mark.parametrize(
+        "input_value,expected_value",
+        [
+            ("", 60),
+            ("0", 60),
+            ("15", 15),
+            ("60", 60),
+            ("1439", 1439),
+            ("1440", 1440),
+            ("1441", 1440),
+        ],
+    )
+    def test_it_returns_token_lifespan(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        input_value: str,
+        expected_value: int,
+    ) -> None:
+        monkeypatch.setenv("JWT_SESSION_DURATION", input_value)
+
+        assert get_token_lifespan() == expected_value
+
+
+class TestGetTokenRefresh:
+    @pytest.mark.parametrize(
+        "input_value,expected_value",
+        [
+            ("", 30),
+            ("0", 30),
+            ("15", 8),
+            ("60", 30),
+            ("1440", 720),
+        ],
+    )
+    def test_it_returns_token_lifespan(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        input_value: str,
+        expected_value: int,
+    ) -> None:
+        monkeypatch.setenv("JWT_SESSION_DURATION", input_value)
+
+        assert get_token_refresh(get_token_lifespan()) == expected_value

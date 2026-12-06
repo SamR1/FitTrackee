@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 import gpxpy
 import pytest
 
+from fittrackee.constants import ElevationProcessing
 from fittrackee.tests.workouts.mixins import (
     WorkoutFileMixin,
 )
@@ -18,7 +19,7 @@ if TYPE_CHECKING:
 
 class TestWorkoutKmlServiceParseFile(WorkoutFileMixin):
     def test_it_raises_error_when_kml_file_is_invalid(
-        self, app: "Flask", invalid_kml_file: str
+        self, app: "Flask", invalid_kml_file: str, sport_1_cycling: "Sport"
     ) -> None:
         with (
             pytest.raises(
@@ -28,6 +29,7 @@ class TestWorkoutKmlServiceParseFile(WorkoutFileMixin):
             WorkoutKmlService.parse_file(
                 self.get_file_content(invalid_kml_file),
                 segments_creation_event="none",
+                sport=sport_1_cycling,
             )
 
     def test_it_raises_error_when_kml_file_has_no_tracks(
@@ -43,6 +45,7 @@ class TestWorkoutKmlServiceParseFile(WorkoutFileMixin):
             WorkoutKmlService.parse_file(
                 self.get_file_content(kml_file_wo_tracks),
                 segments_creation_event="none",
+                sport=sport_1_cycling,
             )
 
     def test_it_raises_error_when_kml_file_has_folders(
@@ -58,6 +61,7 @@ class TestWorkoutKmlServiceParseFile(WorkoutFileMixin):
             WorkoutKmlService.parse_file(
                 self.get_file_content(kml_file_with_folders),
                 segments_creation_event="none",
+                sport=sport_1_cycling,
             )
 
     def test_it_returns_gpx_with_kml_2_2_with_one_track(
@@ -67,9 +71,10 @@ class TestWorkoutKmlServiceParseFile(WorkoutFileMixin):
         user_1: "User",
         kml_2_2_with_one_track: str,
     ) -> None:
-        gpx = WorkoutKmlService.parse_file(
+        gpx, sessions_stats = WorkoutKmlService.parse_file(
             self.get_file_content(kml_2_2_with_one_track),
             segments_creation_event="none",
+            sport=sport_1_cycling,
         )
 
         assert isinstance(gpx, gpxpy.gpx.GPX)
@@ -80,6 +85,7 @@ class TestWorkoutKmlServiceParseFile(WorkoutFileMixin):
         moving_data = gpx.get_moving_data()
         assert moving_data.moving_time == 250.0
         assert round(moving_data.moving_distance, 1) == 320.0
+        assert sessions_stats == []
 
     def test_it_returns_gpx_with_kml_2_2_with_two_tracks(
         self,
@@ -88,9 +94,10 @@ class TestWorkoutKmlServiceParseFile(WorkoutFileMixin):
         user_1: "User",
         kml_2_2_with_two_tracks: str,
     ) -> None:
-        gpx = WorkoutKmlService.parse_file(
+        gpx, _ = WorkoutKmlService.parse_file(
             self.get_file_content(kml_2_2_with_two_tracks),
             segments_creation_event="none",
+            sport=sport_1_cycling,
         )
 
         assert len(gpx.tracks) == 1
@@ -106,9 +113,10 @@ class TestWorkoutKmlServiceParseFile(WorkoutFileMixin):
         user_1: "User",
         kml_2_3_with_one_track: str,
     ) -> None:
-        gpx = WorkoutKmlService.parse_file(
+        gpx, _ = WorkoutKmlService.parse_file(
             self.get_file_content(kml_2_3_with_one_track),
             segments_creation_event="none",
+            sport=sport_1_cycling,
         )
 
         assert len(gpx.tracks) == 1
@@ -124,9 +132,10 @@ class TestWorkoutKmlServiceParseFile(WorkoutFileMixin):
         user_1: "User",
         kml_2_3_with_two_tracks: str,
     ) -> None:
-        gpx = WorkoutKmlService.parse_file(
+        gpx, _ = WorkoutKmlService.parse_file(
             self.get_file_content(kml_2_3_with_two_tracks),
             segments_creation_event="none",
+            sport=sport_1_cycling,
         )
 
         assert len(gpx.tracks) == 1
@@ -142,9 +151,10 @@ class TestWorkoutKmlServiceParseFile(WorkoutFileMixin):
         user_1: "User",
         kml_2_3_wo_name_and_description: str,
     ) -> None:
-        gpx = WorkoutKmlService.parse_file(
+        gpx, _ = WorkoutKmlService.parse_file(
             self.get_file_content(kml_2_3_wo_name_and_description),
             segments_creation_event="none",
+            sport=sport_1_cycling,
         )
 
         assert gpx.name is None
@@ -157,9 +167,10 @@ class TestWorkoutKmlServiceParseFile(WorkoutFileMixin):
         user_1: "User",
         kml_2_2_with_extended_data: str,
     ) -> None:
-        gpx = WorkoutKmlService.parse_file(
+        gpx, _ = WorkoutKmlService.parse_file(
             self.get_file_content(kml_2_2_with_extended_data),
             segments_creation_event="none",
+            sport=sport_1_cycling,
         )
 
         assert isinstance(gpx, gpxpy.gpx.GPX)
@@ -198,9 +209,10 @@ class TestWorkoutKmlServiceParseFile(WorkoutFileMixin):
         user_1: "User",
         kml_2_2_with_only_one_extended_data_type: str,
     ) -> None:
-        gpx = WorkoutKmlService.parse_file(
+        gpx, _ = WorkoutKmlService.parse_file(
             self.get_file_content(kml_2_2_with_only_one_extended_data_type),
             segments_creation_event="none",
+            sport=sport_1_cycling,
         )
 
         first_point = gpx.tracks[0].segments[0].points[0]
@@ -243,7 +255,11 @@ class TestWorkoutKmlServiceInstantiation(WorkoutFileMixin):
         assert service.workout is None
         assert service.is_creation is True
         assert service.get_weather is True
-        assert service.get_elevation_on_refresh is True
-        assert service.change_elevation_source is None
+        assert service.get_elevation_on_refresh is False
+        assert service.updated_elevation_data_source is None
+        assert service.elevation_processing == ElevationProcessing.NONE
+        assert service.update_existing_elevation is False
         # from WorkoutGpxService
         assert isinstance(service.gpx, gpxpy.gpx.GPX)
+        # used only in case of .fit file
+        assert service.all_data_from_file is False

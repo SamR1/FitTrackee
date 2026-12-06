@@ -1,7 +1,7 @@
 import os
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple, Union
 from uuid import UUID, uuid4
 
 from geoalchemy2 import Geometry, WKBElement
@@ -17,7 +17,11 @@ from sqlalchemy.sql.expression import nulls_last, text
 from sqlalchemy.types import JSON, Enum
 
 from fittrackee import BaseModel, appLog, db
-from fittrackee.constants import ElevationDataSource, PaceSpeedDisplay
+from fittrackee.constants import (
+    ElevationDataSource,
+    ElevationProcessing,
+    PaceSpeedDisplay,
+)
 from fittrackee.database import PSQL_INTEGER_LIMIT, TZDateTime
 from fittrackee.dates import aware_utc_now
 from fittrackee.equipments.models import WorkoutEquipment
@@ -32,7 +36,9 @@ from fittrackee.visibility_levels import (
 )
 
 from .constants import (
+    MULTI_ACTIVITIES_SPORTS,
     PACE_SPORTS,
+    TIMEDELTA_COLUMNS,
     WGS84_CRS,
 )
 from .exceptions import WorkoutForbiddenException
@@ -40,6 +46,7 @@ from .utils.convert import (
     convert_in_duration,
     convert_value_to_integer,
 )
+from .utils.segments import get_segments_stats
 from .utils.sports import (
     get_cadence,
     get_elevation_data,
@@ -50,6 +57,7 @@ from .utils.sports import (
 )
 
 if TYPE_CHECKING:
+    from sqlalchemy import Row
     from sqlalchemy.orm.attributes import AttributeEvent
 
     from fittrackee.comments.models import Comment
@@ -79,6 +87,7 @@ EMPTY_WORKOUT_VALUES: Dict = {
     "equipments": [],
     "records": [],
     "segments": [],
+    "multi_sports_stats": {},
     "weather_start": None,
     "weather_end": None,
     "notes": "",
@@ -229,6 +238,14 @@ class Sport(BaseModel):
             > 0
         )
 
+    @property
+    def sports(self) -> List["Sport"]:
+        if self.label not in MULTI_ACTIVITIES_SPORTS:
+            return []
+        return Sport.query.filter(
+            Sport.label.in_(MULTI_ACTIVITIES_SPORTS[self.label])
+        ).all()
+
     def serialize(
         self,
         *,
@@ -270,6 +287,27 @@ class Sport(BaseModel):
             []
             if sport_preferences is None
             else sport_preferences["default_equipments"]
+        )
+
+        serialized_sport["workouts_visibility"] = (
+            None
+            if sport_preferences is None
+            else sport_preferences["workouts_visibility"]
+        )
+        serialized_sport["media_visibility"] = (
+            None
+            if sport_preferences is None
+            else sport_preferences["media_visibility"]
+        )
+        serialized_sport["analysis_visibility"] = (
+            None
+            if sport_preferences is None
+            else sport_preferences["analysis_visibility"]
+        )
+        serialized_sport["map_visibility"] = (
+            None
+            if sport_preferences is None
+            else sport_preferences["map_visibility"]
         )
 
         return serialized_sport
@@ -392,6 +430,14 @@ class Workout(BaseModel):
         server_default="PRIVATE",
         nullable=False,
     )
+    workout_stats_from_file: Mapped[bool] = mapped_column(
+        server_default="False", nullable=False
+    )
+    elevation_processing: Mapped[ElevationProcessing] = mapped_column(
+        Enum(ElevationProcessing, name="elevation_processing"),
+        server_default="NONE",
+        nullable=False,
+    )
 
     user: Mapped["User"] = relationship(
         "User", lazy="select", single_parent=True
@@ -404,6 +450,7 @@ class Workout(BaseModel):
         lazy=True,
         cascade="all, delete",
         back_populates="workout",
+        order_by="WorkoutSegment.start_date.asc()",
     )
     records: Mapped[List["Record"]] = relationship(
         "Record",
@@ -540,6 +587,67 @@ class Workout(BaseModel):
                 .all()
             )
         return []
+
+    def get_serialized_segments(
+        self,
+        user: Optional["User"],
+        can_see_analysis_data: bool,
+        can_see_heart_rate: bool,
+        can_see_calories: bool,
+        sport_data_visibility: Optional["SportDisplayedData"] = None,
+    ) -> Tuple[List, Dict]:
+        if not can_see_analysis_data:
+            return [], {}
+
+        segments = []
+        multi_sports_totals = []
+        is_multi_activities_sport = self.sport.label in MULTI_ACTIVITIES_SPORTS
+
+        for number, segment in enumerate(self.segments, start=1):
+            segment_sport_data_visibility = None
+            if (
+                is_multi_activities_sport
+                and not segment.is_transition
+                and segment.sport
+            ):
+                segment_sport_data_visibility = get_sport_displayed_data(
+                    segment.sport, user
+                )
+
+            segment_data: Dict = {
+                **segment.serialize(
+                    user=user,
+                    can_see_heart_rate=can_see_heart_rate,
+                    can_see_calories=can_see_calories,
+                    sport_data_visibility=(
+                        segment_sport_data_visibility or sport_data_visibility
+                    ),
+                ),
+                "segment_number": number,
+            }
+            segments.append({**segment_data})
+
+            if is_multi_activities_sport:
+                # if workout is created from a file different then .fit,
+                # segments are not created in association with a sport or as
+                # transition => multi_sports_totals is an empty dict
+                if segment.is_transition or not segment.sport:
+                    continue
+                for key in TIMEDELTA_COLUMNS:
+                    segment_data[key] = getattr(segment, key)
+                multi_sports_totals.append(segment_data)
+
+        multi_sports_stats: Dict = {}
+        if is_multi_activities_sport:
+            multi_sports_stats = get_segments_stats(
+                multi_sports_totals,
+                user=user,
+                can_see_analysis_data=can_see_analysis_data,
+                can_see_heart_rate=can_see_heart_rate,
+                can_see_calories=can_see_calories,
+            )
+
+        return segments, multi_sports_stats
 
     def get_workout_data(
         self,
@@ -694,33 +802,29 @@ class Workout(BaseModel):
         if light:
             return workout_data
 
+        segments, multi_sports_stats = self.get_serialized_segments(
+            user,
+            can_see_analysis_data,
+            can_see_heart_rate,
+            can_see_calories,
+            sport_data_visibility,
+        )
+        return_weather = self.sport.label != "Cycling (Virtual)"
+
         return {
             **workout_data,
             "creation_date": self.creation_date,
             "modification_date": self.modification_date,
             "pauses": str(self.pauses) if self.pauses else None,
-            "segments": (
-                [
-                    {
-                        **segment.serialize(
-                            user=user,
-                            can_see_heart_rate=can_see_heart_rate,
-                            sport_data_visibility=sport_data_visibility,
-                        ),
-                        "segment_number": number,
-                    }
-                    for number, segment in enumerate(self.segments, start=1)
-                ]
-                if can_see_analysis_data
-                else []
-            ),
+            "segments": segments,
+            "multi_sports_stats": multi_sports_stats,
             "with_geometry": (
                 can_see_map_data
                 and len(self.segments) > 0
                 and self.segments[0].geom is not None
             ),
-            "weather_start": self.weather_start,
-            "weather_end": self.weather_end,
+            "weather_start": self.weather_start if return_weather else None,
+            "weather_end": self.weather_end if return_weather else None,
             "notes": (
                 self.notes if user and user.id == self.user_id else None
             ),
@@ -909,6 +1013,12 @@ class Workout(BaseModel):
                 if sport_data_visibility.display_elevation
                 else ElevationDataSource.FILE
             )
+            workout["elevation_processing"] = (
+                self.elevation_processing
+                if sport_data_visibility.display_elevation
+                else ElevationProcessing.NONE
+            )
+            workout["stats_from_file"] = self.workout_stats_from_file
 
         else:
             next_workout = None
@@ -1045,16 +1155,46 @@ def on_workout_delete(
         ).delete()
 
 
+def get_equipment_totals(
+    target: Workout, value: "Equipment"
+) -> Union[Tuple, "Row"]:
+    if (
+        target.sport.label == "Triathlon"
+        and value.equipment_type.label == "Bike"
+    ):
+        params = {"workout_id": target.id, "label": "Cycling (Sport)"}
+        sql = """
+               SELECT sum(workout_segments.distance),
+                      sum(workout_segments.duration),
+                      sum(workout_segments.moving)
+               FROM workout_segments
+               JOIN sports ON sports.id = workout_segments.sport_id
+               WHERE workout_segments.workout_id = :workout_id
+                 AND sports.label = :label
+               GROUP BY workout_segments.workout_id, 
+                        workout_segments.sport_id, 
+                        sports.id
+               """
+        return db.session.execute(text(sql), params).first() or (
+            0.0,
+            timedelta(),
+            timedelta(),
+        )
+    else:
+        return target.distance, target.duration, target.moving
+
+
 @listens_for(Workout.equipments, "append")
 def on_workout_equipments_append(
     target: Workout, value: "Equipment", initiator: "AttributeEvent"
 ) -> None:
-    value.total_distance = float(value.total_distance) + (
-        0.0 if target.distance is None else float(target.distance)
-    )
-    value.total_duration += target.duration
-    if target.moving:
-        value.total_moving += target.moving
+    totals = get_equipment_totals(target, value)
+    if totals[0]:
+        value.total_distance = float(value.total_distance) + float(totals[0])
+    if totals[1]:
+        value.total_duration += totals[1]
+    if totals[2]:
+        value.total_moving += totals[2]
     value.total_workouts += 1
 
 
@@ -1062,12 +1202,13 @@ def on_workout_equipments_append(
 def on_workout_equipments_remove(
     target: Workout, value: "Equipment", initiator: "AttributeEvent"
 ) -> None:
-    value.total_distance = float(value.total_distance) - (
-        0.0 if target.distance is None else float(target.distance)
-    )
-    value.total_duration -= target.duration
-    if target.moving:
-        value.total_moving -= target.moving
+    totals = get_equipment_totals(target, value)
+    if totals[0]:
+        value.total_distance = float(value.total_distance) - float(totals[0])
+    if totals[1]:
+        value.total_duration -= totals[1]
+    if totals[2]:
+        value.total_moving -= totals[2]
     value.total_workouts -= 1
 
 
@@ -1113,10 +1254,9 @@ class WorkoutSegment(BaseModel):
     ave_cadence: Mapped[Optional[int]] = mapped_column(nullable=True)  # rpm
     max_power: Mapped[Optional[int]] = mapped_column(nullable=True)  # W
     ave_power: Mapped[Optional[int]] = mapped_column(nullable=True)  # W
+    # geometry can be a LineString or a Point
     geom: Mapped["WKBElement"] = mapped_column(
-        Geometry(
-            geometry_type="LINESTRING", srid=WGS84_CRS, spatial_index=True
-        ),
+        Geometry(srid=WGS84_CRS, spatial_index=True),
         nullable=True,  # to handle pre-existing segments for now
     )
     points: Mapped[List[Dict]] = mapped_column(
@@ -1139,9 +1279,22 @@ class WorkoutSegment(BaseModel):
     best_pace: Mapped[Optional[timedelta]] = mapped_column(
         nullable=True
     )  # min/km
+    sport_id: Mapped[Optional[int]] = mapped_column(
+        db.ForeignKey("sports.id"), index=True, nullable=True
+    )
+    is_transition: Mapped[bool] = mapped_column(
+        server_default="false", nullable=False
+    )
+    calories: Mapped[Optional[int]] = mapped_column(nullable=True)  # kcal
+    segment_stats_from_file: Mapped[bool] = mapped_column(
+        server_default="False", nullable=False
+    )
 
     workout: Mapped["Workout"] = relationship(
         "Workout", lazy="joined", single_parent=True
+    )
+    sport: Mapped["Sport"] = relationship(
+        "Sport", lazy="joined", single_parent=True
     )
 
     def __str__(self) -> str:
@@ -1161,23 +1314,32 @@ class WorkoutSegment(BaseModel):
     def store_geometry(self, coordinates: List[List[float]]) -> None:
         self.geom = str(LineString(coordinates))  # type: ignore
 
+    def store_geometry_as_point(self, coordinates: List[float]) -> None:
+        # only for transition with one point to prevent error on UI
+        self.geom = str(Point(coordinates))  # type: ignore
+
     def serialize(
         self,
         *,
         user: Optional["User"] = None,
         can_see_heart_rate: bool = False,
+        can_see_calories: bool = False,
         sport_data_visibility: Optional["SportDisplayedData"] = None,
     ) -> Dict:
         """
         Segments are visible when user can see analysis data
+
+        'stats_from_file' is only visible to owner
         """
+        is_owner = user is not None and user.id == self.workout.user_id
         if sport_data_visibility is None:
             sport_data_visibility = get_sport_displayed_data(
-                self.workout.sport, user
+                self.sport or self.workout.sport, user
             )
-        return {
+        segment = {
             "workout_id": encode_uuid(self.workout_uuid),
             "segment_id": self.short_id,
+            "sport_id": self.sport_id,
             "duration": None if self.duration is None else str(self.duration),
             "pauses": str(self.pauses) if self.pauses else None,
             "moving": None if self.moving is None else str(self.moving),
@@ -1214,7 +1376,51 @@ class WorkoutSegment(BaseModel):
             "max_power": get_power(self.max_power, sport_data_visibility),
             "ave_pace": get_pace(self.ave_pace, sport_data_visibility),
             "best_pace": get_pace(self.best_pace, sport_data_visibility),
+            "calories": self.calories if can_see_calories else None,
+            "is_transition": self.is_transition,
         }
+        if is_owner:
+            segment["stats_from_file"] = self.segment_stats_from_file
+        return segment
+
+
+class WorkoutHeatmapCell(BaseModel):
+    """
+    Grid cells crossed by a workout, one row per cell. Intensity is not
+    stored: it is the number of distinct workouts sharing a cell, aggregated
+    when the heatmap is queried.
+    """
+
+    __tablename__ = "workout_heatmap_cells"
+    __table_args__ = (
+        # the heatmap of a user is read without touching the cells of the
+        # others, which a shared instance would otherwise have to scan
+        db.Index("workout_heatmap_cells_user_cell", "user_id", "i", "j"),
+    )
+
+    workout_id: Mapped[int] = mapped_column(
+        db.ForeignKey("workouts.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    i: Mapped[int] = mapped_column(primary_key=True)
+    j: Mapped[int] = mapped_column(primary_key=True)
+    # denormalized from the workout, which never changes owner
+    user_id: Mapped[int] = mapped_column(
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+    def __init__(self, workout_id: int, user_id: int, i: int, j: int) -> None:
+        self.workout_id = workout_id
+        self.user_id = user_id
+        self.i = i
+        self.j = j
+
+    def __str__(self) -> str:
+        return (
+            f"<WorkoutHeatmapCell ({self.i}, {self.j}) "
+            f"for workout '{self.workout_id}'>"
+        )
 
 
 class Record(BaseModel):
@@ -1301,6 +1507,33 @@ class Record(BaseModel):
             "workout_date": self.workout_date,
             "value": value,
         }
+
+
+@listens_for(WorkoutSegment, "after_insert")
+@listens_for(WorkoutSegment, "after_update")
+@listens_for(WorkoutSegment, "after_delete")
+def on_workout_segment_change(
+    mapper: Mapper, connection: Connection, segment: WorkoutSegment
+) -> None:
+    """
+    Keep the heatmap cells in sync with the segments geometry: segments are
+    replaced when a workout file is refreshed. Cells of deleted workouts are
+    removed by the foreign key constraint.
+    """
+    # several segments, from several workouts, may be flushed at once
+    session = object_session(segment)
+    if session is None:
+        return
+    pending: Set[int] = session.info.setdefault("heatmap_workout_ids", set())
+    pending.add(segment.workout_id)
+
+    @listens_for(db.Session, "after_flush_postexec", once=True)
+    def receive_after_flush_postexec(session: Session, context: Any) -> None:
+        from .services.heatmap_cells_service import HeatmapCellsService
+
+        workout_ids = session.info.pop("heatmap_workout_ids", set())
+        for workout_id in workout_ids:
+            HeatmapCellsService.refresh_cells(workout_id)
 
 
 @listens_for(Record, "after_delete")

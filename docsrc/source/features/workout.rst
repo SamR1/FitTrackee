@@ -48,9 +48,10 @@ The maximum file size and number can be modified by administrators.
 
   For extensions other than .gpx, files are converted to .gpx:
 
-  - .fit: generated .gpx file contains one track (``<trk>``). Depending on user preferences, a new segment (``<trkseg>``) can be created after pause events:
-     - all pause events,
-     - only manual pause event.
+  - | .fit: generated .gpx file contains one track (``<trk>``). Depending on user preferences, a new segment (``<trkseg>``) can be created after pause events:
+    |  - all pause events,
+    |  - only manual pause event.
+    | Pause events are ignored in case of `multi-activities sports <workout.html#multi-activities-sports>`__.
   - .kml: generated .gpx file contains one track (``<trk>``) corresponding to ``<MultiTrack>``, containing one segment (``<trkseg>``) per kml track (``<Track>``)
   - .tcx: generated .gpx file contains one track (``<trk>``) containing one segment (``<trkseg>``) per activity (``<Activity>``)
 
@@ -84,7 +85,7 @@ Users can create a workout without file by entering date, time, duration, distan
 Sports
 ======
 
-27 sports are available.
+30 sports are available.
 
 | Most icons for sports are made by `Freepik <https://www.freepik.com/>`__ from `Flaticon <https://www.flaticon.com/>`__.
 | Sports icons for Canoeing, Kayaking and Rowing are made by `@Von-Birne <https://github.com/Von-Birne>`__.
@@ -251,11 +252,47 @@ Winter sports and mountain sports
      - .. image:: ../_images/sports/snowshoes.png
      - Snowshoes
 
+Multi-activities sports
+~~~~~~~~~~~~~~~~~~~~~~~
+
+.. versionadded:: 0.8.7 Swimrun
+.. versionadded:: 1.4.0 Triathlon and multi-activities sports support
+
+.. cssclass:: sports-table
+.. list-table::
+   :header-rows: 1
+   :widths: 15 15 70
+
+   * - Id
+     - Icon
+     - Name
+   * - 18
+     - .. image:: ../_images/sports/swimrun.png
+     - Swimrun
+   * - 30
+     - .. image:: ../_images/sports/triathlon.png
+     - Triathlon
+
+When workouts are uploaded from a ``.fit`` file, segments are created for each activity based on ``Session`` data extracted from file.
+
+.. note::
+   Pause events are therefore ignored when creating segments in this case.
+
+Transitions are also created as segments.
+
+.. figure:: ../_images/multi-activities-segments.png
+   :alt: List of segments for multi-activities sports
+
+Statistics for each activity can also be displayed:
+
+.. figure:: ../_images/multi-activities-segments-stats.png
+   :alt: Table with statistics for Running and Open Water Swimming segment (Swimrun)
+
+Otherwise, for other file formats, workouts are displayed as a single activity with no difference between segments.
 
 Other sports
 ~~~~~~~~~~~~
 .. versionadded:: 0.7.19 Paragliding
-.. versionadded:: 0.8.7 Swimrun
 .. versionadded:: 1.2.0 Inline Skating
 
 .. cssclass:: sports-table
@@ -272,12 +309,6 @@ Other sports
    * - 15
      - .. image:: ../_images/sports/paragliding.png
      - Paragliding
-   * - 18
-     - .. image:: ../_images/sports/swimrun.png
-     - Swimrun
-
-.. note::
-  | Swimrun is displayed as a single activity with no difference between segments for now.
 
 Sports configuration
 --------------------
@@ -374,7 +405,7 @@ Visibility level can be set separately for workout data, analysis and map:
 
 In addition, the visibility level can be set for all workouts for heart rate (average and max values and values displayed in chart) and total calories (value displayed in the workout detail).
 
-Default visibility can be set in the `user preferences <account_and_preferences.html#preferences>`__.
+Default visibility can be set in the `user preferences <account_and_preferences.html#preferences>`__ and `sports preferences <account_and_preferences.html#sports-preferences>`__.
 
 .. note::
   | A workout with a file whose visibility for map and analysis data does not allow them to be viewed appears as a workout without a file.
@@ -392,12 +423,26 @@ Calculated data
 
   Related data are stored in database in metric system.
 
-Calculated values may differ from values calculated by the application or device that originally generated the files, in particular the maximum speed or the duration of pauses.
+By default, **FitTrackee** extracts points from files and calculates all statistics using `gpxpy <https://github.com/tkrajina/gpxpy>`_.
+
+This explains the differences between the statistics displayed by **FitTrackee** and those displayed by the app or device that originally recorded the file.
+These differences are particularly noticeable for the duration of pauses and the maximum speed.
 
 By default, extreme speed values (which may be related to GPS errors) are excluded, which also affects the maximum speed (and pace).
 
+Some `preferences <account_and_preferences.html#preferences>`__ allow to change the default behavior.
+
+Extracting statistics from the file
+-----------------------------------
+.. versionadded:: 1.4.0
+
+In case of ``.fit`` files **only**, if the `preference <account_and_preferences.html#preferences>`__ "Workout statistics" is set to "From file", the statistics are not calculated by **FitTrackee**, but extracted from the file (``Session`` data).
+
 .. note::
-  A user preference allows this behavior to be disabled (see `Account & preferences <account_and_preferences.html#preferences>`__).
+    | Statistics are always calculated for segments regardless of preferences, except in case of sports that combine multiple disciplines like **SwimRun** and **Triathlon**.
+    | For these sports, if the distance for the last segment is missing (which can happen with some Suunto smartwatches), the statistics are calculated for that segment and "data partially extracted from file" is displayed in the workout details.
+
+In addition, the preferences for the source and processing of elevation data are ignored.
 
 
 Stopped speed threshold
@@ -428,17 +473,20 @@ Elevation
 ---------
 .. versionchanged:: 1.0.6 elevation is not displayed for flatwater sports
 .. versionchanged:: 1.1.0 add missing elevation and elevation data source change
+.. versionchanged:: 1.4.0 allow smoothing to be applied regardless of elevation data source or missing elevation
 
 Elevation-related data for racket sports (Outdoor Tennis and Padel), flatwater sports (Canoeing, Kayaking, Rowing, Open Water Swimming, Rowing and Standup Paddleboarding) and Ice Skating are not displayed if the file contains elevation
 
-| If some elevation data are missing and an `elevation service <../installation/elevation.html>`__ is enabled by the administrators, the missing elevations can be retrieved on workout creation if the user preference is set.
+| If some elevation data are missing and an `elevation service <../installation/elevation.html>`__ is enabled by the administrators, the missing elevations can be retrieved on workout creation if the user `preference <account_and_preferences.html#preferences>`__ is set.
 | In this case, all elevations are updated.
+| This preference can also be applied to workouts for which no elevation data is missing.
 
 .. note::
 
     The elevation services that are enabled are displayed on the **About** page.
 
-Elevation data source can also be changed after creation.
+Elevation data source can also be changed after creation, and smoothing can be applied regardless of elevation data.
+
 
 Records
 -------
@@ -547,6 +595,7 @@ Map
 .. versionchanged:: 0.5.0 added full screen and reset control
 .. versionchanged:: 0.11.0 added heatmap for racket sports
 .. versionchanged:: 1.3.0 photos with coordinates are displayed on map
+.. versionchanged:: 1.4.0 added possibility to select a tile layer, when several tile provider are set
 
 | A map is displayed for workout with a file with the tile server set by the administrators (OpenStreetMap's standard tile layer by default).
 | Controls allow full screen view and position reset.
@@ -556,6 +605,12 @@ If workout is associated to photos and those photos have GPS coordinates, they a
 
 .. figure:: ../_images/map-with-photos.png
    :alt: Map with photos
+
+If several tile providers are set, the tile layer can be selected:
+
+.. figure:: ../_images/map-tile-layers-menu.png
+   :alt: Map menu displaying different tile layer
+
 
 
 Chart
@@ -688,9 +743,6 @@ The calculated data can be refreshed by clicking on **Refresh** button and weath
 .. figure:: ../_images/elevations-choices.png
    :alt: List of available elevation sources
 
-It is also possible to get the elevation again from the file:
-
-.. figure:: ../_images/elevations-choices-with-file.png
-   :alt: List of available elevation sources with file
+It is also possible to get the elevation again from the file.
 
 A workout can be deleted by clicking on the **Delete** button.

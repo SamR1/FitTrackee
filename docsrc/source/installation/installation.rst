@@ -126,16 +126,17 @@ Production environment
 ======================
 
 .. versionchanged:: 1.3.0 Node 20+ is now required on production
+.. versionchanged:: 1.4.0 Node 22+ is now required on production
 
 .. warning::
     | Note that FitTrackee is under heavy development, some features may be unstable.
 
--  Download the last release (for now, it is the release v1.3.9):
+-  Download the last release (for now, it is the release v1.4.0):
 
 .. code:: bash
 
-   $ wget https://codeberg.org/FitTrackee/FitTrackee/archive/v1.3.9.tar.gz
-   $ tar -xzf v1.3.9.tar.gz
+   $ wget https://codeberg.org/FitTrackee/FitTrackee/archive/v1.4.0.tar.gz
+   $ tar -xzf v1.4.0.tar.gz
    $ cd fittrackee
 
 -  Create **.env** from example and update it

@@ -11,10 +11,25 @@ from gpxpy.gpxfield import SimpleTZ
 from shapely import LineString, Point
 
 from fittrackee import db
-from fittrackee.constants import ElevationDataSource
+from fittrackee.constants import ElevationDataSource, ElevationProcessing
 from fittrackee.tests.fixtures.fixtures_workouts import (
+    FILE_FIRST_POINT,
+    FILE_FIRST_POINT_W_EXTENSIONS,
+    FILE_FIRST_POINT_WO_ELEVATION,
+    FILE_FIRST_SMOOTHED_POINT,
+    FILE_LAST_POINT,
+    FILE_LAST_POINT_WO_ELEVATION,
+    FILE_LAST_SMOOTHED_POINT,
+    OPEN_ELEVATION_FIRST_POINT,
+    OPEN_ELEVATION_LAST_POINT,
     OPEN_ELEVATION_RESPONSE,
+    OPEN_ELEVATION_SMOOTHED_FIRST_POINT,
+    OPEN_ELEVATION_SMOOTHED_LAST_POINT,
+    VALHALLA_FIRST_POINT,
+    VALHALLA_LAST_POINT,
     VALHALLA_RESPONSE,
+    VALHALLA_SMOOTHED_FIRST_POINT,
+    VALHALLA_SMOOTHED_LAST_POINT,
     VALHALLA_VALUES,
     segment_0_coordinates,
     segment_1_coordinates,
@@ -30,6 +45,7 @@ from fittrackee.tests.workouts.mixins import (
     WorkoutGpxInfoMixin,
 )
 from fittrackee.workouts.exceptions import (
+    WorkoutElevationException,
     WorkoutExceedingValueException,
     WorkoutException,
     WorkoutFileException,
@@ -60,7 +76,7 @@ if TYPE_CHECKING:
 
 class TestWorkoutGpxServiceParseFile(RandomMixin, WorkoutFileMixin):
     def test_it_raises_error_when_gpx_file_is_invalid(
-        self, app: "Flask", gpx_file_invalid_xml: str
+        self, app: "Flask", gpx_file_invalid_xml: str, sport_1_cycling: "Sport"
     ) -> None:
         with (
             pytest.raises(
@@ -70,6 +86,7 @@ class TestWorkoutGpxServiceParseFile(RandomMixin, WorkoutFileMixin):
             WorkoutGpxService.parse_file(
                 self.get_file_content(gpx_file_invalid_xml),
                 segments_creation_event="none",
+                sport=sport_1_cycling,
             )
 
     def test_it_raises_error_when_gpx_file_has_no_tracks(
@@ -85,82 +102,8 @@ class TestWorkoutGpxServiceParseFile(RandomMixin, WorkoutFileMixin):
             WorkoutGpxService.parse_file(
                 self.get_file_content(gpx_file_wo_track),
                 segments_creation_event="none",
+                sport=sport_1_cycling,
             )
-
-
-class TestWorkoutGpxServiceInstantiation(WorkoutFileMixin):
-    def test_it_instantiates_service(
-        self,
-        app: "Flask",
-        sport_1_cycling: "Sport",
-        user_1: "User",
-        gpx_file: str,
-    ) -> None:
-        service = WorkoutGpxService(
-            user_1,
-            self.get_file_content(gpx_file),
-            sport_1_cycling,
-            sport_1_cycling.stopped_speed_threshold,
-        )
-
-        # from BaseWorkoutWithSegmentsCreationService
-        assert service.auth_user == user_1
-        assert service.sport == sport_1_cycling
-        assert service.coordinates == []
-        assert (
-            service.stopped_speed_threshold
-            == sport_1_cycling.stopped_speed_threshold
-        )
-        assert service.workout_name is None
-        assert service.workout_description is None
-        assert service.start_point is None
-        assert service.end_point is None
-        assert service.workout is None
-        assert service.is_creation is True
-        assert service.get_weather is True
-        assert service.get_elevation_on_refresh is True
-        assert service.change_elevation_source is None
-        # from WorkoutGpxService
-        assert isinstance(service.gpx, gpxpy.gpx.GPX)
-
-    def test_it_instantiates_service_with_all_parameters(
-        self,
-        app: "Flask",
-        sport_1_cycling: "Sport",
-        user_1: "User",
-        gpx_file: str,
-        workout_cycling_user_1: "Workout",
-    ) -> None:
-        service = WorkoutGpxService(
-            user_1,
-            self.get_file_content(gpx_file),
-            sport_1_cycling,
-            sport_1_cycling.stopped_speed_threshold,
-            False,
-            True,
-            workout_cycling_user_1,
-            ElevationDataSource.FILE,
-        )
-
-        # from BaseWorkoutWithSegmentsCreationService
-        assert service.auth_user == user_1
-        assert service.sport == sport_1_cycling
-        assert service.coordinates == []
-        assert (
-            service.stopped_speed_threshold
-            == sport_1_cycling.stopped_speed_threshold
-        )
-        assert service.workout_name is None
-        assert service.workout_description is None
-        assert service.start_point is None
-        assert service.end_point is None
-        assert service.workout == workout_cycling_user_1
-        assert service.is_creation is False
-        assert service.get_weather is False
-        assert service.get_elevation_on_refresh is True
-        assert service.change_elevation_source is ElevationDataSource.FILE
-        # from WorkoutGpxService
-        assert isinstance(service.gpx, gpxpy.gpx.GPX)
 
 
 class TestWorkoutGpxServiceGetWeatherData:
@@ -294,9 +237,11 @@ class WorkoutGpxServiceProcessFileTestCase(
         assert workout.max_cadence is None
         assert workout.max_hr is None
         assert workout.elevation_data_source == ElevationDataSource.FILE
+        assert workout.elevation_processing == ElevationProcessing.NONE
         assert workout.source is None
         assert workout.ave_pace == timedelta(minutes=7, seconds=52)
         assert workout.best_pace == timedelta(minutes=4, seconds=20)
+        assert workout.workout_stats_from_file is False
         # workout segments
         workout_segments = WorkoutSegment.query.all()
         assert len(workout_segments) == 2
@@ -394,9 +339,11 @@ class WorkoutGpxServiceProcessFileTestCase(
             "ave_power": None,
             "ave_speed": 8.94,
             "best_pace": None,
+            "calories": None,
             "descent": 1.0,
             "distance": 0.025,
             "duration": "0:00:10",
+            "is_transition": False,
             "max_alt": 980.0,
             "max_cadence": None,
             "max_hr": None,
@@ -406,11 +353,12 @@ class WorkoutGpxServiceProcessFileTestCase(
             "moving": "0:00:10",
             "pauses": None,
             "segment_id": workout_segments[1].short_id,
+            "stats_from_file": False,
+            "sport_id": None,
             "workout_id": workout.short_id,
         }
 
-    @staticmethod
-    def assert_workout_without_elevation() -> None:
+    def assert_workout_without_elevation(self) -> "Workout":
         # workout
         workout = Workout.query.one()
         assert workout.duration == timedelta(minutes=4, seconds=10)
@@ -435,26 +383,105 @@ class WorkoutGpxServiceProcessFileTestCase(
         assert workout_segment.min_alt is None
         assert workout_segment.moving == timedelta(minutes=4, seconds=10)
         assert workout_segment.pauses == timedelta(seconds=0)
-        assert workout_segment.points[0] == {
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": None,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
-        assert workout_segment.points[-1] == {
-            "distance": 317.15294405358054,
-            "duration": 250,
-            "elevation": None,
-            "latitude": 44.67822,
-            "longitude": 6.07442,
-            "pace": 0.8530805687,
-            "speed": 4.22,
-            "time": "2018-03-13 12:48:55+00:00",
-        }
+        self.assert_elevation_from_file_without_elevation(workout)
+        return workout
+
+    @staticmethod
+    def assert_elevation_from_file_without_smoothing(
+        workout: Optional["Workout"] = None, with_extensions: bool = False
+    ) -> None:
+        if not workout:
+            workout = Workout.query.one()
+        assert workout.elevation_data_source == ElevationDataSource.FILE
+        assert workout.elevation_processing == ElevationProcessing.NONE
+        if with_extensions:
+            assert (
+                workout.segments[0].points[0] == FILE_FIRST_POINT_W_EXTENSIONS
+            )
+            assert (
+                workout.segments[0].points[-1] == FILE_FIRST_POINT_W_EXTENSIONS
+            )
+        else:
+            assert workout.segments[0].points[0] == FILE_FIRST_POINT
+            assert workout.segments[0].points[-1] == FILE_LAST_POINT
+
+    @staticmethod
+    def assert_elevation_from_file_without_elevation(
+        workout: Optional["Workout"] = None,
+    ) -> None:
+        if not workout:
+            workout = Workout.query.one()
+        assert workout.elevation_data_source == ElevationDataSource.FILE
+        assert workout.elevation_processing == ElevationProcessing.NONE
+        assert workout.segments[0].points[0] == FILE_FIRST_POINT_WO_ELEVATION
+        assert workout.segments[0].points[-1] == FILE_LAST_POINT_WO_ELEVATION
+
+    @staticmethod
+    def assert_elevation_from_file_with_smoothing(
+        workout: Optional["Workout"] = None,
+    ) -> None:
+        if not workout:
+            workout = Workout.query.one()
+        assert workout.elevation_data_source == ElevationDataSource.FILE
+        assert workout.elevation_processing == ElevationProcessing.FLAT_WINDOW
+        assert workout.segments[0].points[0] == FILE_FIRST_SMOOTHED_POINT
+        assert workout.segments[0].points[-1] == FILE_LAST_SMOOTHED_POINT
+
+    @staticmethod
+    def assert_elevation_from_openelevation_without_smoothing(
+        workout: Optional["Workout"] = None,
+    ) -> None:
+        if not workout:
+            workout = Workout.query.one()
+        assert workout.elevation_data_source == (
+            ElevationDataSource.OPEN_ELEVATION
+        )
+        assert workout.elevation_processing == ElevationProcessing.NONE
+        assert workout.segments[0].points[0] == OPEN_ELEVATION_FIRST_POINT
+        assert workout.segments[0].points[-1] == OPEN_ELEVATION_LAST_POINT
+
+    @staticmethod
+    def assert_elevation_from_openelevation_with_smoothing(
+        workout: Optional["Workout"] = None,
+    ) -> None:
+        if not workout:
+            workout = Workout.query.one()
+        assert workout.elevation_data_source == (
+            ElevationDataSource.OPEN_ELEVATION
+        )
+        assert workout.elevation_processing == (
+            ElevationProcessing.FLAT_WINDOW
+        )
+        assert (
+            workout.segments[0].points[0]
+            == OPEN_ELEVATION_SMOOTHED_FIRST_POINT
+        )
+        assert (
+            workout.segments[0].points[-1]
+            == OPEN_ELEVATION_SMOOTHED_LAST_POINT
+        )
+
+    @staticmethod
+    def assert_elevation_from_valhalla_without_smoothing(
+        workout: Optional["Workout"] = None,
+    ) -> None:
+        if not workout:
+            workout = Workout.query.one()
+        assert workout.elevation_data_source == ElevationDataSource.VALHALLA
+        assert workout.elevation_processing == ElevationProcessing.NONE
+        assert workout.segments[0].points[0] == VALHALLA_FIRST_POINT
+        assert workout.segments[0].points[-1] == VALHALLA_LAST_POINT
+
+    @staticmethod
+    def assert_elevation_from_valhalla_with_smoothing(
+        workout: Optional["Workout"] = None,
+    ) -> None:
+        if not workout:
+            workout = Workout.query.one()
+        assert workout.elevation_data_source == ElevationDataSource.VALHALLA
+        assert workout.elevation_processing == ElevationProcessing.FLAT_WINDOW
+        assert workout.segments[0].points[0] == VALHALLA_SMOOTHED_FIRST_POINT
+        assert workout.segments[0].points[-1] == VALHALLA_SMOOTHED_LAST_POINT
 
     def init_service_with_gpx(
         self,
@@ -465,6 +492,7 @@ class WorkoutGpxServiceProcessFileTestCase(
         get_elevation_on_refresh: Optional[bool] = None,
         workout: Optional["Workout"] = None,
         change_elevation_source: Optional["ElevationDataSource"] = None,
+        elevation_processing: Optional["ElevationProcessing"] = None,
     ) -> "WorkoutGpxService":
         return WorkoutGpxService(
             user,
@@ -479,11 +507,708 @@ class WorkoutGpxServiceProcessFileTestCase(
             ),
             workout=workout,
             change_elevation_source=change_elevation_source,
+            elevation_processing=elevation_processing,
         )
 
 
+class TestWorkoutGpxServiceInstantiationOnCreation(
+    WorkoutGpxServiceProcessFileTestCase
+):
+    def test_it_instantiates_service_with_default_values(
+        self,
+        app: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file: str,  # no missing elevation
+    ) -> None:
+        # with default preferences
+        user_1.elevation_data_source = ElevationDataSource.FILE
+        user_1.elevation_processing = ElevationProcessing.NONE
+        user_1.process_only_missing_elevations = True
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+        )
+
+        # from BaseWorkoutWithSegmentsCreationService
+        assert service.auth_user == user_1
+        assert service.sport == sport_1_cycling
+        assert service.coordinates == []
+        assert (
+            service.stopped_speed_threshold
+            == sport_1_cycling.stopped_speed_threshold
+        )
+        assert service.workout_name is None
+        assert service.workout_description is None
+        assert service.start_point is None
+        assert service.end_point is None
+        assert service.workout is None
+        assert service.is_creation is True
+        assert service.get_weather is True
+        # elevation from file, no processing
+        assert service.workout_has_missing_elevation is False
+        assert service.updated_elevation_data_source is None
+        assert service.elevation_processing == ElevationProcessing.NONE
+        assert service.get_elevation_on_refresh is False
+        assert service.reuse_existing_elevation is False
+        assert service.update_existing_elevation is False
+        assert service.elevation_service is None
+        # from WorkoutGpxService
+        assert isinstance(service.gpx, gpxpy.gpx.GPX)
+
+    def test_it_instantiates_service_according_to_user_preferences(
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file: str,  # no missing elevation
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = False
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+        )
+
+        # smoothed elevation from OpenElevation
+        assert service.get_elevation_on_refresh is False
+        assert (
+            service.updated_elevation_data_source
+            == ElevationDataSource.OPEN_ELEVATION
+        )
+        assert service.elevation_processing == ElevationProcessing.FLAT_WINDOW
+        assert service.reuse_existing_elevation is False
+        assert service.update_existing_elevation is False
+        assert service.workout_has_missing_elevation is False
+        assert isinstance(
+            service.elevation_service.elevation_service,  # type: ignore
+            OpenElevationService,
+        )
+
+    def test_it_instantiates_service_when_elevation_is_not_set(
+        self,
+        app: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file: str,  # no missing elevation
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = False
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+        )
+
+        # smoothed elevation from OpenElevation
+        assert service.get_elevation_on_refresh is False
+        assert service.updated_elevation_data_source is None
+        assert service.elevation_processing == ElevationProcessing.FLAT_WINDOW
+        assert service.reuse_existing_elevation is False
+        assert service.update_existing_elevation is False
+        assert service.workout_has_missing_elevation is False
+        assert service.elevation_service is None
+
+    def test_it_instantiates_service_when_preference_is_smoothing_only_missing_elevation(  # noqa
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file: str,  # no missing elevation
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = True
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+        )
+
+        # elevation from file, no processing
+        assert service.get_elevation_on_refresh is False
+        assert service.updated_elevation_data_source is None
+        assert service.elevation_processing == ElevationProcessing.NONE
+        assert service.reuse_existing_elevation is False
+        assert service.update_existing_elevation is False
+        assert service.workout_has_missing_elevation is False
+        assert service.elevation_service is None
+
+    @pytest.mark.parametrize(
+        "input_process_only_missing_elevations", [True, False]
+    )
+    def test_it_instantiates_service_when_gpx_has_missing_elevation_and_elevation_service_set(  # noqa
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file_without_elevation: str,
+        input_process_only_missing_elevations: bool,
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = (
+            input_process_only_missing_elevations
+        )
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file_without_elevation),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+        )
+
+        # smoothed elevation from OpenElevation
+        assert (
+            service.updated_elevation_data_source
+            == ElevationDataSource.OPEN_ELEVATION
+        )
+        assert service.elevation_processing == ElevationProcessing.FLAT_WINDOW
+        assert service.get_elevation_on_refresh is False
+        assert service.reuse_existing_elevation is False
+        assert service.update_existing_elevation is False
+        assert service.workout_has_missing_elevation is True
+        assert isinstance(
+            service.elevation_service.elevation_service,  # type: ignore
+            OpenElevationService,
+        )
+
+    def test_it_instantiates_service_when_elevation_is_missing_and_processing_is_smoothing(  # noqa
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file_without_elevation: str,
+    ) -> None:
+        """
+        since it is not possible to smooth elevation when data is missing,
+        workout elevation processing is 'none'
+        """
+        user_1.elevation_data_source = ElevationDataSource.FILE
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = True
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file_without_elevation),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+        )
+
+        assert service.updated_elevation_data_source is None
+        assert service.elevation_processing == ElevationProcessing.NONE
+        assert service.get_elevation_on_refresh is False
+        assert service.reuse_existing_elevation is False
+        assert service.update_existing_elevation is False
+        assert service.workout_has_missing_elevation is True
+        assert service.elevation_service is None
+
+
+class TestWorkoutGpxServiceInstantiationOnRefresh(
+    WorkoutGpxServiceProcessFileTestCase
+):
+    """
+    When the user clicks on Refresh button (no change on elevation data source
+    or processing)
+    """
+
+    def test_it_instantiates_service(
+        self,
+        app: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file_with_segments: str,
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_1_with_coordinates: "WorkoutSegment",
+    ) -> None:
+        # default user preferences
+        user_1.elevation_data_source = ElevationDataSource.FILE
+        user_1.elevation_processing = ElevationProcessing.NONE
+        user_1.process_only_missing_elevations = True
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file_with_segments),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+            get_elevation_on_refresh=False,
+            workout=workout_cycling_user_1_with_coordinates,
+        )
+
+        # from BaseWorkoutWithSegmentsCreationService
+        assert service.auth_user == user_1
+        assert service.sport == sport_1_cycling
+        assert service.coordinates == []
+        assert (
+            service.stopped_speed_threshold
+            == sport_1_cycling.stopped_speed_threshold
+        )
+        assert service.workout_name is None
+        assert service.workout_description is None
+        assert service.start_point is None
+        assert service.end_point is None
+        assert service.workout == workout_cycling_user_1_with_coordinates
+        assert service.is_creation is False
+        assert service.get_weather is True
+        assert service.get_elevation_on_refresh is False
+        assert service.updated_elevation_data_source is None
+        assert service.elevation_processing == ElevationProcessing.NONE
+        assert service.reuse_existing_elevation is False
+        assert service.update_existing_elevation is False
+        assert service.workout_has_missing_elevation is False
+        assert service.elevation_service is None
+        # from WorkoutGpxService
+        assert isinstance(service.gpx, gpxpy.gpx.GPX)
+        # used only in case of .fit file
+        assert service.all_data_from_file is False
+
+    def test_it_instantiates_service_when_gpx_has_missing_elevation_and_no_elevation_service_set(  # noqa
+        self,
+        app: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file_without_elevation: str,
+        workout_cycling_user_1_with_coordinates: "Workout",
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = True
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file_without_elevation),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+            get_elevation_on_refresh=False,
+            workout=workout_cycling_user_1_with_coordinates,
+        )
+
+        assert service.get_elevation_on_refresh is False
+        assert service.updated_elevation_data_source is None
+        assert service.elevation_processing == ElevationProcessing.NONE
+        assert service.reuse_existing_elevation is False
+        assert service.update_existing_elevation is False
+        assert service.workout_has_missing_elevation is True
+        assert service.elevation_service is None
+
+    def test_it_instantiates_service_when_gpx_has_missing_elevation_and_elevation_service_set(  # noqa
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file_without_elevation: str,
+        workout_cycling_user_1_with_coordinates: "Workout",
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = True
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file_without_elevation),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+            get_elevation_on_refresh=False,
+            workout=workout_cycling_user_1_with_coordinates,
+        )
+
+        assert service.updated_elevation_data_source is None
+        assert service.elevation_processing == ElevationProcessing.NONE
+        assert service.get_elevation_on_refresh is False
+        assert service.reuse_existing_elevation is False
+        assert service.update_existing_elevation is False
+        assert service.workout_has_missing_elevation is True
+        assert service.elevation_service is None
+
+    def test_get_weather_is_false_when_sport_is_virtual_cycling(
+        self,
+        app: "Flask",
+        sport_12_virtual_cycling: "Sport",
+        user_1: "User",
+        gpx_file_with_segments: str,
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_1_with_coordinates: "WorkoutSegment",
+    ) -> None:
+        # default user preferences
+        user_1.elevation_data_source = ElevationDataSource.FILE
+        user_1.elevation_processing = ElevationProcessing.NONE
+        user_1.process_only_missing_elevations = True
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file_with_segments),
+            sport_12_virtual_cycling,
+            sport_12_virtual_cycling.stopped_speed_threshold,
+            get_weather=True,
+            get_elevation_on_refresh=False,
+            workout=workout_cycling_user_1_with_coordinates,
+        )
+
+        # from BaseWorkoutWithSegmentsCreationService
+        assert service.auth_user == user_1
+        assert service.sport == sport_12_virtual_cycling
+        assert (
+            service.stopped_speed_threshold
+            == sport_12_virtual_cycling.stopped_speed_threshold
+        )
+        assert service.get_weather is False
+
+
+class TestWorkoutGpxServiceInstantiationOnRefreshForCLI(
+    WorkoutGpxServiceProcessFileTestCase
+):
+    """
+    in case of CLI command with option --with-elevation
+    """
+
+    def test_it_instantiates_service_when_mo_missing_elevation(
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file_with_segments: str,
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_1_with_coordinates: "WorkoutSegment",
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = True
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file_with_segments),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+            get_elevation_on_refresh=True,
+            workout=workout_cycling_user_1_with_coordinates,
+        )
+
+        assert service.get_elevation_on_refresh is True
+        assert service.updated_elevation_data_source is None
+        assert service.elevation_processing == ElevationProcessing.NONE
+        assert service.reuse_existing_elevation is True
+        assert service.update_existing_elevation is False
+        assert service.workout_has_missing_elevation is False
+        assert service.elevation_service is None
+
+    def test_it_instantiates_service_when_gpx_has_missing_elevation_and_no_elevation_service_set(  # noqa
+        self,
+        app: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file_without_elevation: str,
+        workout_cycling_user_1_with_coordinates: "Workout",
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = True
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file_without_elevation),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+            get_elevation_on_refresh=True,
+            workout=workout_cycling_user_1_with_coordinates,
+        )
+
+        assert service.get_elevation_on_refresh is True
+        assert service.updated_elevation_data_source is None
+        assert service.elevation_processing == ElevationProcessing.FLAT_WINDOW
+        assert service.reuse_existing_elevation is True
+        assert service.update_existing_elevation is False
+        assert service.workout_has_missing_elevation is True
+        assert service.elevation_service is None
+
+    def test_it_instantiates_service_when_gpx_has_missing_elevation_and_elevation_service_set(  # noqa
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file_without_elevation: str,
+        workout_cycling_user_1_with_coordinates: "Workout",
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = True
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file_without_elevation),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+            get_elevation_on_refresh=True,
+            workout=workout_cycling_user_1_with_coordinates,
+        )
+
+        assert (
+            service.updated_elevation_data_source
+            == ElevationDataSource.OPEN_ELEVATION
+        )
+        assert service.elevation_processing == ElevationProcessing.FLAT_WINDOW
+        assert service.get_elevation_on_refresh is True
+        assert service.reuse_existing_elevation is False
+        assert service.update_existing_elevation is False
+        assert service.workout_has_missing_elevation is True
+        assert isinstance(
+            service.elevation_service.elevation_service,  # type: ignore
+            OpenElevationService,
+        )
+
+
+class TestWorkoutGpxServiceInstantiationOnElevationUpdate(
+    WorkoutGpxServiceProcessFileTestCase
+):
+    """
+    when user changes elevation data source or processing on UI
+    """
+
+    def test_it_instantiates_service_when_elevation_data_from_file_is_smoothed(
+        self,
+        app: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file_with_segments: str,  # no missing elevation
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_1_with_coordinates: "WorkoutSegment",
+    ) -> None:
+        workout_cycling_user_1_with_coordinates.elevation_data_source = (
+            ElevationDataSource.FILE
+        )
+        workout_cycling_user_1_with_coordinates.elevation_processing = (
+            ElevationProcessing.NONE
+        )
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file_with_segments),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+            get_elevation_on_refresh=True,
+            workout=workout_cycling_user_1_with_coordinates,
+            change_elevation_source=ElevationDataSource.FILE,
+            elevation_processing=ElevationProcessing.FLAT_WINDOW,
+        )
+
+        assert service.get_elevation_on_refresh is True
+        assert service.updated_elevation_data_source is None
+        assert service.elevation_processing == ElevationProcessing.FLAT_WINDOW
+        assert service.reuse_existing_elevation is True
+        assert service.update_existing_elevation is True
+        assert service.workout_has_missing_elevation is False
+        assert service.elevation_service is None
+
+    def test_it_instantiates_service_when_only_elevation_data_source_is_changed(  # noqa
+        self,
+        app_with_open_elevation_and_valhalla_url: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file_with_segments: str,
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_1_with_coordinates: "WorkoutSegment",
+    ) -> None:
+        workout_cycling_user_1_with_coordinates.elevation_data_source = (
+            ElevationDataSource.FILE
+        )
+        workout_cycling_user_1_with_coordinates.elevation_processing = (
+            ElevationProcessing.NONE
+        )
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file_with_segments),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+            get_elevation_on_refresh=True,
+            workout=workout_cycling_user_1_with_coordinates,
+            change_elevation_source=ElevationDataSource.OPEN_ELEVATION,
+            elevation_processing=ElevationProcessing.NONE,
+        )
+
+        assert service.get_elevation_on_refresh is True
+        assert (
+            service.updated_elevation_data_source
+            == ElevationDataSource.OPEN_ELEVATION
+        )
+        assert service.elevation_processing == ElevationProcessing.NONE
+        assert service.reuse_existing_elevation is False
+        assert service.update_existing_elevation is True
+        assert service.workout_has_missing_elevation is False
+        assert isinstance(
+            service.elevation_service.elevation_service,  # type: ignore
+            OpenElevationService,
+        )
+
+    def test_it_instantiates_service_when_both_elevation_data_source_and_processing_are_changed(  # noqa
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file_with_segments: str,
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_1_with_coordinates: "WorkoutSegment",
+    ) -> None:
+        workout_cycling_user_1_with_coordinates.elevation_data_source = (
+            ElevationDataSource.FILE
+        )
+        workout_cycling_user_1_with_coordinates.elevation_processing = (
+            ElevationProcessing.NONE
+        )
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file_with_segments),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+            get_elevation_on_refresh=True,
+            workout=workout_cycling_user_1_with_coordinates,
+            change_elevation_source=ElevationDataSource.OPEN_ELEVATION,
+            elevation_processing=ElevationProcessing.FLAT_WINDOW,
+        )
+
+        assert (
+            service.updated_elevation_data_source
+            == ElevationDataSource.OPEN_ELEVATION
+        )
+        assert service.elevation_processing == ElevationProcessing.FLAT_WINDOW
+        assert service.get_elevation_on_refresh is True
+        assert service.reuse_existing_elevation is False
+        assert service.update_existing_elevation is True
+        assert service.workout_has_missing_elevation is False
+        assert isinstance(
+            service.elevation_service.elevation_service,  # type: ignore
+            OpenElevationService,
+        )
+
+    def test_it_instantiates_service_when_only_datasource_back_to_default(
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file_with_segments: str,
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_1_with_coordinates: "WorkoutSegment",
+    ) -> None:
+        workout_cycling_user_1_with_coordinates.elevation_data_source = (
+            ElevationDataSource.OPEN_ELEVATION
+        )
+        workout_cycling_user_1_with_coordinates.elevation_processing = (
+            ElevationProcessing.FLAT_WINDOW
+        )
+
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file_with_segments),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+            get_elevation_on_refresh=True,
+            workout=workout_cycling_user_1_with_coordinates,
+            change_elevation_source=ElevationDataSource.FILE,
+            elevation_processing=ElevationProcessing.FLAT_WINDOW,
+        )
+
+        assert (
+            service.updated_elevation_data_source == ElevationDataSource.FILE
+        )
+        assert service.elevation_processing == ElevationProcessing.FLAT_WINDOW
+        assert service.get_elevation_on_refresh is True
+        assert service.reuse_existing_elevation is False
+        assert service.update_existing_elevation is True
+        assert service.workout_has_missing_elevation is False
+        assert service.elevation_service is None
+
+    def test_it_instantiates_service_when_gpx_has_missing_elevation_and_elevation_data_source_is_changed(  # noqa
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file_without_elevation: str,
+        workout_cycling_user_1_with_coordinates: "Workout",
+    ) -> None:
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file_without_elevation),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+            get_elevation_on_refresh=True,
+            workout=workout_cycling_user_1_with_coordinates,
+            change_elevation_source=ElevationDataSource.OPEN_ELEVATION,
+            elevation_processing=ElevationProcessing.FLAT_WINDOW,
+        )
+
+        assert (
+            service.updated_elevation_data_source
+            == ElevationDataSource.OPEN_ELEVATION
+        )
+        assert service.elevation_processing == ElevationProcessing.FLAT_WINDOW
+        assert service.get_elevation_on_refresh is True
+        assert service.reuse_existing_elevation is False
+        assert service.update_existing_elevation is True
+        assert service.workout_has_missing_elevation is True
+        assert isinstance(
+            service.elevation_service.elevation_service,  # type: ignore
+            OpenElevationService,
+        )
+
+    def test_it_instantiates_service_when_getting_original_elevation_from_file(
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        gpx_file_with_segments: str,
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_1_with_coordinates: "WorkoutSegment",
+    ) -> None:
+        workout_cycling_user_1_with_coordinates.elevation_data_source = (
+            ElevationDataSource.OPEN_ELEVATION
+        )
+        workout_cycling_user_1_with_coordinates.elevation_processing = (
+            ElevationProcessing.FLAT_WINDOW
+        )
+        service = WorkoutGpxService(
+            user_1,
+            self.get_file_content(gpx_file_with_segments),
+            sport_1_cycling,
+            sport_1_cycling.stopped_speed_threshold,
+            get_elevation_on_refresh=True,
+            workout=workout_cycling_user_1_with_coordinates,
+            change_elevation_source=ElevationDataSource.FILE,
+            elevation_processing=ElevationProcessing.NONE,
+        )
+
+        assert (
+            service.updated_elevation_data_source == ElevationDataSource.FILE
+        )
+        assert service.elevation_processing == ElevationProcessing.NONE
+        assert service.get_elevation_on_refresh is True
+        assert service.reuse_existing_elevation is False
+        assert service.update_existing_elevation is True
+        assert service.workout_has_missing_elevation is False
+        assert service.elevation_service is None
+
+
 @pytest.mark.disable_autouse_update_records_patch
-class TestWorkoutGpxServiceProcessFileOnCreation(
+class TestWorkoutGpxServiceProcessFileOnCreationWithFileWithElevation(
     WorkoutGpxServiceProcessFileTestCase
 ):
     def test_it_raises_error_when_first_point_has_no_time(
@@ -574,13 +1299,19 @@ class TestWorkoutGpxServiceProcessFileOnCreation(
         ):
             service.process_workout()
 
+    @pytest.mark.parametrize("input_workout_stats_from_file", [True, False])
     def test_it_creates_workout_and_segment_when_gpx_file_has_one_segment(
         self,
         app: "Flask",
         sport_1_cycling: Sport,
         user_1: "User",
         gpx_file: str,
+        input_workout_stats_from_file: bool,
     ) -> None:
+        # This preference is only used for .fit
+        # Setting it to 'true' should not change the values
+        user_1.workout_stats_from_file = input_workout_stats_from_file
+
         service = self.init_service_with_gpx(user_1, sport_1_cycling, gpx_file)
 
         service.process_workout()
@@ -593,6 +1324,7 @@ class TestWorkoutGpxServiceProcessFileOnCreation(
             track_points_part_1_coordinates[0]
         )
         self.assert_workout(user_1, sport_1_cycling, workout)
+        self.assert_elevation_from_file_without_smoothing(workout)
         self.assert_workout_segment(workout)
         self.assert_workout_records(workout)
         assert workout.ave_cadence is None
@@ -606,26 +1338,66 @@ class TestWorkoutGpxServiceProcessFileOnCreation(
         )
         assert to_shape(workout_segment.geom) == LineString(coordinates)
         assert len(workout_segment.points) == len(coordinates)
-        assert workout_segment.points[0] == {
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": 998.0,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
-        assert workout_segment.points[-1] == {
-            "distance": 320.12787035769946,
-            "duration": 250,
-            "elevation": 975.0,
-            "latitude": 44.67822,
-            "longitude": 6.07442,
-            "pace": 0.831408776,
-            "speed": 4.33,
-            "time": "2018-03-13 12:48:55+00:00",
-        }
+
+    def test_it_creates_workout_with_smoothed_elevation(
+        self,
+        app: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file: str,
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.FILE
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = False
+        service = self.init_service_with_gpx(user_1, sport_1_cycling, gpx_file)
+
+        service.process_workout()
+        db.session.commit()
+
+        self.assert_elevation_from_file_with_smoothing()
+
+    def test_it_creates_workout_with_smoothed_elevation_when_file_contains_duplicated_point(  # noqa
+        self,
+        app: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file_with_duplicated_point: str,
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.FILE
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = False
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_with_duplicated_point
+        )
+
+        service.process_workout()
+        db.session.commit()
+
+        self.assert_elevation_from_file_with_smoothing()
+
+    def test_it_creates_workout_with_set_elevation_data_source(
+        self,
+        app_with_valhalla_url: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file: str,
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.VALHALLA
+        user_1.elevation_processing = ElevationProcessing.NONE
+        user_1.process_only_missing_elevations = False
+        service = self.init_service_with_gpx(user_1, sport_1_cycling, gpx_file)
+
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(VALHALLA_RESPONSE),
+            ),
+        ):
+            service.process_workout()
+        db.session.commit()
+
+        self.assert_elevation_from_valhalla_without_smoothing()
 
     def test_it_creates_workout_and_segment_when_gpx_file_has_offset(
         self,
@@ -648,6 +1420,7 @@ class TestWorkoutGpxServiceProcessFileOnCreation(
             track_points_part_1_coordinates[0]
         )
         self.assert_workout(user_1, sport_1_cycling, workout)
+        self.assert_elevation_from_file_without_smoothing(workout)
         self.assert_workout_segment(workout)
         self.assert_workout_records(workout)
         assert workout.ave_cadence is None
@@ -661,26 +1434,6 @@ class TestWorkoutGpxServiceProcessFileOnCreation(
         )
         assert to_shape(workout_segment.geom) == LineString(coordinates)
         assert len(workout_segment.points) == len(coordinates)
-        assert workout_segment.points[0] == {
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": 998.0,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
-        assert workout_segment.points[-1] == {
-            "distance": 320.12787035769946,
-            "duration": 250,
-            "elevation": 975.0,
-            "latitude": 44.67822,
-            "longitude": 6.07442,
-            "pace": 0.831408776,
-            "speed": 4.33,
-            "time": "2018-03-13 12:48:55+00:00",
-        }
 
     def test_it_creates_workout_and_segment_when_raw_speed_is_true(
         self,
@@ -797,104 +1550,20 @@ class TestWorkoutGpxServiceProcessFileOnCreation(
 
         get_elevations_mock.assert_not_called()
 
-    @pytest.mark.parametrize(
-        "input_missing_elevations_processing, expected_kwargs",
-        [
-            (ElevationDataSource.OPEN_ELEVATION, {"smooth": False}),
-            (
-                ElevationDataSource.OPEN_ELEVATION_SMOOTH,
-                {"smooth": True},
-            ),
-        ],
-    )
-    def test_it_calls_open_elevation_service_according_to_user_preferences(
+    def test_it_ignores_get_elevation_on_refresh(
         self,
         app_with_open_elevation_url: "Flask",
         sport_1_cycling: Sport,
         user_1: "User",
-        gpx_file_without_elevation: str,
-        input_missing_elevations_processing: "ElevationDataSource",
-        expected_kwargs: Dict,
+        gpx_file: str,
     ) -> None:
-        user_1.missing_elevations_processing = (
-            input_missing_elevations_processing
-        )
-        service = self.init_service_with_gpx(
-            user_1, sport_1_cycling, gpx_file_without_elevation
-        )
-
-        with (
-            patch.object(
-                OpenElevationService, "get_elevations", return_value=[]
-            ) as get_elevations_mock,
-        ):
-            service.process_workout()
-
-        get_elevations_mock.assert_called_once()
-        _, call_kwargs = get_elevations_mock.call_args
-        assert call_kwargs == expected_kwargs
-
-    def test_it_calls_valhalla_elevation_service_according_to_user_preferences(
-        self,
-        app_with_valhalla_url: "Flask",
-        sport_1_cycling: Sport,
-        user_1: "User",
-        gpx_file_without_elevation: str,
-    ) -> None:
-        user_1.missing_elevations_processing = ElevationDataSource.VALHALLA
-        service = self.init_service_with_gpx(
-            user_1, sport_1_cycling, gpx_file_without_elevation
-        )
-
-        with (
-            patch.object(
-                ValhallaElevationService, "get_elevations", return_value=[]
-            ) as get_elevations_mock,
-        ):
-            service.process_workout()
-
-        get_elevations_mock.assert_called_once()
-
-    def test_it_does_not_call_elevation_services_when_user_preferences_is_none(
-        self,
-        app_with_open_elevation_and_valhalla_url: "Flask",
-        sport_1_cycling: Sport,
-        user_1: "User",
-        gpx_file_without_elevation: str,
-    ) -> None:
-        user_1.missing_elevations_processing = ElevationDataSource.FILE
-        service = self.init_service_with_gpx(
-            user_1, sport_1_cycling, gpx_file_without_elevation
-        )
-
-        with (
-            patch.object(
-                OpenElevationService, "get_elevations"
-            ) as get_open_elevations_mock,
-            patch.object(
-                OpenElevationService, "get_elevations"
-            ) as get_valhalla_elevations_mock,
-        ):
-            service.process_workout()
-
-        get_open_elevations_mock.assert_not_called()
-        get_valhalla_elevations_mock.assert_not_called()
-
-    def test_it_ignores_update_elevation_value_on_refresh_value(
-        self,
-        app_with_open_elevation_url: "Flask",
-        sport_1_cycling: Sport,
-        user_1: "User",
-        gpx_file_without_elevation: str,
-    ) -> None:
-        user_1.missing_elevations_processing = (
-            ElevationDataSource.OPEN_ELEVATION
-        )
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.NONE
         service = self.init_service_with_gpx(
             user_1,
             sport_1_cycling,
-            gpx_file_without_elevation,
-            get_elevation_on_refresh=False,
+            gpx_file,
+            get_elevation_on_refresh=True,
         )
 
         with (
@@ -903,125 +1572,8 @@ class TestWorkoutGpxServiceProcessFileOnCreation(
             ) as get_elevations_mock,
         ):
             service.process_workout()
-
-        get_elevations_mock.assert_called_once()
-
-    def test_it_ignores_change_elevation_source(
-        self,
-        app_with_open_elevation_and_valhalla_url: "Flask",
-        sport_1_cycling: Sport,
-        user_1: "User",
-        gpx_file_without_elevation: str,
-    ) -> None:
-        user_1.missing_elevations_processing = (
-            ElevationDataSource.OPEN_ELEVATION_SMOOTH
-        )
-        service = self.init_service_with_gpx(
-            user_1,
-            sport_1_cycling,
-            gpx_file_without_elevation,
-            change_elevation_source=ElevationDataSource.VALHALLA,
-        )
-
-        with (
-            patch.object(
-                OpenElevationService, "get_elevations", return_value=[]
-            ) as get_open_elevations_mock,
-            patch.object(
-                ValhallaElevationService, "get_elevations", return_value=[]
-            ) as get_valhalla_elevations_mock,
-        ):
-            service.process_workout()
-
-        get_open_elevations_mock.assert_called_once()
-        get_valhalla_elevations_mock.assert_not_called()
-
-    def test_it_creates_workout_and_segment_without_elevation_when_gpx_file_has_no_elevation(  # noqa
-        self,
-        app: "Flask",
-        sport_1_cycling: Sport,
-        user_1: "User",
-        gpx_file_without_elevation: str,
-    ) -> None:
-        user_1.missing_elevations_processing = (
-            ElevationDataSource.OPEN_ELEVATION
-        )
-        # Open Elevation API URL is not set, no missing elevation are fetched
-        service = self.init_service_with_gpx(
-            user_1, sport_1_cycling, gpx_file_without_elevation
-        )
-
-        with patch.object(
-            OpenElevationService, "get_elevations"
-        ) as get_elevations_mock:
-            service.process_workout()
-            db.session.commit()
 
         get_elevations_mock.assert_not_called()
-        assert service.workout_description is None
-        assert service.workout_name == "just a workout"
-        # workout
-        workout = Workout.query.one()
-        assert to_shape(workout.start_point_geom) == Point(
-            track_points_part_1_coordinates[0]
-        )
-        assert workout.duration == timedelta(minutes=4, seconds=10)
-        assert workout.ascent is None
-        assert float(workout.ave_speed) == 4.57
-        assert workout.descent is None
-        assert float(workout.distance) == 0.317
-        assert workout.max_alt is None
-        assert float(workout.max_speed) == 5.1
-        assert workout.min_alt is None
-        assert workout.moving == timedelta(minutes=4, seconds=10)
-        assert workout.pauses == timedelta(seconds=0)
-        assert workout.ave_cadence is None
-        assert workout.ave_hr is None
-        assert workout.max_cadence is None
-        assert workout.max_hr is None
-        assert workout.elevation_data_source == ElevationDataSource.FILE
-        assert workout.source is None
-        # workout segment
-        workout_segment = WorkoutSegment.query.one()
-        assert workout_segment.duration == timedelta(minutes=4, seconds=10)
-        assert workout_segment.ascent is None
-        assert float(workout_segment.ave_speed) == 4.57
-        assert workout_segment.descent is None
-        assert float(workout_segment.distance) == 0.317
-        assert workout_segment.max_alt is None
-        assert float(workout_segment.max_speed) == 5.1
-        assert workout_segment.min_alt is None
-        assert workout_segment.moving == timedelta(minutes=4, seconds=10)
-        assert workout_segment.pauses == timedelta(seconds=0)
-        assert workout_segment.ave_cadence is None
-        assert workout_segment.ave_hr is None
-        assert workout_segment.max_cadence is None
-        assert workout_segment.max_hr is None
-        coordinates = (
-            track_points_part_1_coordinates + track_points_part_2_coordinates
-        )
-        assert to_shape(workout_segment.geom) == LineString(coordinates)
-        assert len(workout_segment.points) == len(coordinates)
-        assert workout_segment.points[0] == {
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": None,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
-        assert workout_segment.points[-1] == {
-            "distance": 317.15294405358054,
-            "duration": 250,
-            "elevation": None,
-            "latitude": 44.67822,
-            "longitude": 6.07442,
-            "pace": 0.8530805687,
-            "speed": 4.22,
-            "time": "2018-03-13 12:48:55+00:00",
-        }
 
     def test_it_creates_workout_and_segment_when_gpx_file_has_invalid_elevation(  # noqa
         self,
@@ -1039,6 +1591,8 @@ class TestWorkoutGpxServiceProcessFileOnCreation(
 
         workout = Workout.query.one()
         self.assert_workout(user_1, sport_1_cycling, workout)
+        assert workout.elevation_data_source == ElevationDataSource.FILE
+        assert workout.elevation_processing == ElevationProcessing.NONE
 
     def test_it_creates_workout_for_sport_without_elevation_when_file_contains_elevation(  # noqa
         self,
@@ -1047,9 +1601,8 @@ class TestWorkoutGpxServiceProcessFileOnCreation(
         user_1: "User",
         gpx_file: str,  # file w/ elevation
     ) -> None:
-        user_1.missing_elevations_processing = (
-            ElevationDataSource.OPEN_ELEVATION
-        )
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.NONE
         service = self.init_service_with_gpx(
             user_1, sport_5_outdoor_tennis, gpx_file
         )
@@ -1059,212 +1612,13 @@ class TestWorkoutGpxServiceProcessFileOnCreation(
                 requests,
                 "post",
                 return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
-            ),
+            ) as get_open_elevations_mock,
         ):
             service.process_workout()
         db.session.commit()
 
+        get_open_elevations_mock.assert_not_called()
         self.assert_workout_without_elevation()
-
-    def test_it_creates_workout_for_sport_without_elevation_when_file_does_not_contain_elevation(  # noqa
-        self,
-        app_with_open_elevation_url: "Flask",
-        sport_5_outdoor_tennis: Sport,
-        user_1: "User",
-        gpx_file_without_elevation: str,
-    ) -> None:
-        user_1.missing_elevations_processing = (
-            ElevationDataSource.OPEN_ELEVATION
-        )
-        service = self.init_service_with_gpx(
-            user_1, sport_5_outdoor_tennis, gpx_file_without_elevation
-        )
-
-        with patch.object(
-            requests,
-            "post",
-            return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
-        ) as requests_post_mock:
-            service.process_workout()
-        db.session.commit()
-
-        requests_post_mock.assert_not_called()
-        self.assert_workout_without_elevation()
-
-    def test_it_creates_workout_and_segment_when_gpx_file_has_no_elevation_and_open_elevation_api_is_set(  # noqa
-        self,
-        app_with_open_elevation_url: "Flask",
-        sport_1_cycling: Sport,
-        user_1: "User",
-        gpx_file_without_elevation: str,
-    ) -> None:
-        user_1.missing_elevations_processing = (
-            ElevationDataSource.OPEN_ELEVATION
-        )
-        service = self.init_service_with_gpx(
-            user_1, sport_1_cycling, gpx_file_without_elevation
-        )
-
-        with (
-            patch.object(
-                requests,
-                "post",
-                return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
-            ),
-        ):
-            service.process_workout()
-        db.session.commit()
-
-        workout = Workout.query.one()
-        assert workout.elevation_data_source == (
-            ElevationDataSource.OPEN_ELEVATION
-        )
-        self.assert_workout(user_1, sport_1_cycling, workout)
-        self.assert_workout_segment(workout)
-        self.assert_workout_records(workout)
-        workout_segment = workout.segments[0]
-        coordinates = (
-            track_points_part_1_coordinates + track_points_part_2_coordinates
-        )
-        assert len(workout_segment.points) == len(coordinates)
-        assert workout_segment.points[0] == {
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": 998.0,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
-        assert workout_segment.points[-1] == {
-            "distance": 320.12787035769946,
-            "duration": 250,
-            "elevation": 975.0,
-            "latitude": 44.67822,
-            "longitude": 6.07442,
-            "pace": 0.831408776,
-            "speed": 4.33,
-            "time": "2018-03-13 12:48:55+00:00",
-        }
-
-    def test_it_creates_workout_when_user_preference_is_open_elevation_smooth(
-        self,
-        app_with_open_elevation_url: "Flask",
-        sport_1_cycling: Sport,
-        user_1: "User",
-        gpx_file_without_elevation: str,
-    ) -> None:
-        user_1.missing_elevations_processing = (
-            ElevationDataSource.OPEN_ELEVATION_SMOOTH
-        )
-        service = self.init_service_with_gpx(
-            user_1, sport_1_cycling, gpx_file_without_elevation
-        )
-
-        with (
-            patch.object(
-                requests,
-                "post",
-                return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
-            ),
-        ):
-            service.process_workout()
-        db.session.commit()
-
-        workout = Workout.query.one()
-        assert workout.elevation_data_source == (
-            ElevationDataSource.OPEN_ELEVATION_SMOOTH
-        )
-
-    def test_it_creates_workout_when_user_preference_is_valhalla(
-        self,
-        app_with_valhalla_url: "Flask",
-        sport_1_cycling: Sport,
-        user_1: "User",
-        gpx_file_without_elevation: str,
-    ) -> None:
-        user_1.missing_elevations_processing = ElevationDataSource.VALHALLA
-        service = self.init_service_with_gpx(
-            user_1, sport_1_cycling, gpx_file_without_elevation
-        )
-
-        with (
-            patch.object(
-                requests,
-                "post",
-                return_value=self.get_response(VALHALLA_RESPONSE),
-            ),
-        ):
-            service.process_workout()
-        db.session.commit()
-
-        workout = Workout.query.one()
-        assert workout.elevation_data_source == ElevationDataSource.VALHALLA
-        assert workout.segments[0].points[0] == {
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": 1998.0,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
-
-    def test_it_creates_workout_and_segment_when_open_elevation_api_returns_empty_list(  # noqa
-        self,
-        app_with_open_elevation_url: "Flask",
-        sport_1_cycling: Sport,
-        user_1: "User",
-        gpx_file_without_elevation: str,
-    ) -> None:
-        user_1.missing_elevations_processing = (
-            ElevationDataSource.OPEN_ELEVATION
-        )
-        service = self.init_service_with_gpx(
-            user_1, sport_1_cycling, gpx_file_without_elevation
-        )
-
-        with (
-            patch.object(
-                OpenElevationService,
-                "get_elevations",
-                return_value=[],
-            ),
-        ):
-            service.process_workout()
-        db.session.commit()
-
-        self.assert_workout_without_elevation()
-
-    def test_it_calls_open_elevation_for_each_segment(
-        self,
-        app_with_open_elevation_url: "Flask",
-        sport_1_cycling: Sport,
-        user_1: "User",
-        gpx_file_with_3_segments: str,
-    ) -> None:
-        user_1.missing_elevations_processing = (
-            ElevationDataSource.OPEN_ELEVATION
-        )
-        regex = re.compile("<ele>(.*)</ele>")
-        gpx_file = regex.sub("", gpx_file_with_3_segments)
-        service = self.init_service_with_gpx(user_1, sport_1_cycling, gpx_file)
-
-        with (
-            patch.object(
-                OpenElevationService,
-                "get_elevations",
-                return_value=[],
-            ) as get_elevations_mock,
-        ):
-            service.process_workout()
-        db.session.commit()
-
-        workout = Workout.query.one()
-        assert len(workout.segments) == 3
-        assert get_elevations_mock.call_count == 3
 
     def test_it_creates_workout_and_segments_when_gpx_file_contains_3_segments(
         self,
@@ -1571,19 +1925,7 @@ class TestWorkoutGpxServiceProcessFileOnCreation(
         assert workout.max_hr == 92
         assert workout.max_power == 326
         assert workout.source == "Garmin Connect"
-        assert workout.segments[0].points[0] == {
-            "cadence": 0,
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": 998.0,
-            "heart_rate": 92,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "power": 0,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
+        assert workout.segments[0].points[0] == FILE_FIRST_POINT_W_EXTENSIONS
 
     def test_it_creates_workout_when_gpx_file_has_cadence_float_value(
         self,
@@ -1612,19 +1954,7 @@ class TestWorkoutGpxServiceProcessFileOnCreation(
         assert workout.max_hr == 92
         assert workout.max_power == 326
         assert workout.source == "Garmin Connect"
-        assert workout.segments[0].points[0] == {
-            "cadence": 0,
-            "distance": 0.0,
-            "duration": 0,
-            "heart_rate": 92,
-            "elevation": 998.0,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "power": 0,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
+        assert workout.segments[0].points[0] == FILE_FIRST_POINT_W_EXTENSIONS
 
     def test_it_creates_workout_when_gpx_file_has_cadence_zero_values(
         self,
@@ -1656,19 +1986,7 @@ class TestWorkoutGpxServiceProcessFileOnCreation(
         assert workout_segment.ave_hr == 85
         assert workout_segment.max_cadence is None
         assert workout_segment.max_hr == 92
-        assert workout.segments[0].points[0] == {
-            "cadence": 0,
-            "distance": 0.0,
-            "duration": 0,
-            "heart_rate": 92,
-            "elevation": 998.0,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "power": 0,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
+        assert workout.segments[0].points[0] == FILE_FIRST_POINT_W_EXTENSIONS
 
     def test_it_creates_workout_when_gpx_file_has_ns3_extensions(
         self,
@@ -1697,19 +2015,7 @@ class TestWorkoutGpxServiceProcessFileOnCreation(
         assert workout.max_hr == 92
         assert workout.max_power == 326
         assert workout.source == "Garmin Connect"
-        assert workout.segments[0].points[0] == {
-            "cadence": 0,
-            "distance": 0.0,
-            "duration": 0,
-            "heart_rate": 92,
-            "elevation": 998.0,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "power": 0,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
+        assert workout.segments[0].points[0] == FILE_FIRST_POINT_W_EXTENSIONS
 
     def test_it_creates_workout_when_gpx_file_has_calories(
         self,
@@ -1873,6 +2179,26 @@ class TestWorkoutGpxServiceProcessFileOnCreation(
 
         default_weather_service.assert_not_called()
 
+    def test_it_does_not_call_weather_service_when_sport_is_virtual_cycling(
+        self,
+        app: "Flask",
+        sport_12_virtual_cycling: Sport,
+        user_1: "User",
+        gpx_file_with_segments: str,
+        default_weather_service: MagicMock,
+    ) -> None:
+        service = self.init_service_with_gpx(
+            user_1,
+            sport_12_virtual_cycling,
+            gpx_file_with_segments,
+            get_weather=True,
+        )
+
+        service.process_workout()
+        db.session.commit()
+
+        default_weather_service.assert_not_called()
+
     def test_it_processes_file_when_file_contains_description(
         self,
         app: "Flask",
@@ -1909,9 +2235,375 @@ class TestWorkoutGpxServiceProcessFileOnCreation(
 
 
 @pytest.mark.disable_autouse_update_records_patch
-class TestWorkoutGpxServiceProcessFileOnRefresh(
+class TestWorkoutGpxServiceProcessFileOnCreationWithFileWithoutElevation(
     WorkoutGpxServiceProcessFileTestCase
 ):
+    def test_it_calls_open_elevation_service_according_to_user_preferences(
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file_without_elevation: str,
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_without_elevation
+        )
+
+        with (
+            patch.object(
+                OpenElevationService, "get_elevations", return_value=[]
+            ) as get_elevations_mock,
+        ):
+            service.process_workout()
+
+        get_elevations_mock.assert_called_once()
+        _, call_kwargs = get_elevations_mock.call_args
+        assert call_kwargs == {
+            "elevation_processing": ElevationProcessing.FLAT_WINDOW
+        }
+
+    def test_it_calls_valhalla_elevation_service_according_to_user_preferences(
+        self,
+        app_with_valhalla_url: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file_without_elevation: str,
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.VALHALLA
+        user_1.elevation_processing = ElevationProcessing.NONE
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_without_elevation
+        )
+
+        with (
+            patch.object(
+                ValhallaElevationService, "get_elevations", return_value=[]
+            ) as get_elevations_mock,
+        ):
+            service.process_workout()
+
+        get_elevations_mock.assert_called_once()
+        _, call_kwargs = get_elevations_mock.call_args
+        assert call_kwargs == {
+            "elevation_processing": ElevationProcessing.NONE
+        }
+
+    def test_it_does_not_call_elevation_services_when_user_preferences_is_file(
+        self,
+        app_with_open_elevation_and_valhalla_url: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file_without_elevation: str,
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.FILE
+        user_1.elevation_processing = ElevationProcessing.NONE
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_without_elevation
+        )
+
+        with (
+            patch.object(
+                OpenElevationService, "get_elevations"
+            ) as get_open_elevations_mock,
+            patch.object(
+                OpenElevationService, "get_elevations"
+            ) as get_valhalla_elevations_mock,
+        ):
+            service.process_workout()
+
+        get_open_elevations_mock.assert_not_called()
+        get_valhalla_elevations_mock.assert_not_called()
+
+    def test_it_creates_workout_and_segment_without_elevation_when_elevation_service_not_set(  # noqa
+        self,
+        app: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file_without_elevation: str,
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.NONE
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_without_elevation
+        )
+
+        with patch.object(
+            OpenElevationService, "get_elevations"
+        ) as get_elevations_mock:
+            service.process_workout()
+            db.session.commit()
+
+        get_elevations_mock.assert_not_called()
+        assert service.workout_description is None
+        assert service.workout_name == "just a workout"
+        # workout
+        workout = Workout.query.one()
+        self.assert_elevation_from_file_without_elevation(workout)
+        assert to_shape(workout.start_point_geom) == Point(
+            track_points_part_1_coordinates[0]
+        )
+        assert workout.duration == timedelta(minutes=4, seconds=10)
+        assert workout.ascent is None
+        assert float(workout.ave_speed) == 4.57
+        assert workout.descent is None
+        assert float(workout.distance) == 0.317
+        assert workout.max_alt is None
+        assert float(workout.max_speed) == 5.1
+        assert workout.min_alt is None
+        assert workout.moving == timedelta(minutes=4, seconds=10)
+        assert workout.pauses == timedelta(seconds=0)
+        assert workout.ave_cadence is None
+        assert workout.ave_hr is None
+        assert workout.max_cadence is None
+        assert workout.max_hr is None
+        assert workout.source is None
+        # workout segment
+        workout_segment = WorkoutSegment.query.one()
+        assert workout_segment.duration == timedelta(minutes=4, seconds=10)
+        assert workout_segment.ascent is None
+        assert float(workout_segment.ave_speed) == 4.57
+        assert workout_segment.descent is None
+        assert float(workout_segment.distance) == 0.317
+        assert workout_segment.max_alt is None
+        assert float(workout_segment.max_speed) == 5.1
+        assert workout_segment.min_alt is None
+        assert workout_segment.moving == timedelta(minutes=4, seconds=10)
+        assert workout_segment.pauses == timedelta(seconds=0)
+        assert workout_segment.ave_cadence is None
+        assert workout_segment.ave_hr is None
+        assert workout_segment.max_cadence is None
+        assert workout_segment.max_hr is None
+        coordinates = (
+            track_points_part_1_coordinates + track_points_part_2_coordinates
+        )
+        assert to_shape(workout_segment.geom) == LineString(coordinates)
+        assert len(workout_segment.points) == len(coordinates)
+
+    def test_it_creates_workout_for_sport_without_elevation_when_file_does_not_contain_elevation(  # noqa
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_5_outdoor_tennis: Sport,
+        user_1: "User",
+        gpx_file_without_elevation: str,
+    ) -> None:
+        """
+        elevation service and user preferences are set
+        """
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.NONE
+        user_1.process_only_missing_elevations = True
+        service = self.init_service_with_gpx(
+            user_1, sport_5_outdoor_tennis, gpx_file_without_elevation
+        )
+
+        with patch.object(
+            requests,
+            "post",
+            return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
+        ) as requests_post_mock:
+            service.process_workout()
+        db.session.commit()
+
+        requests_post_mock.assert_not_called()
+        self.assert_workout_without_elevation()
+
+    def test_it_creates_workout_and_segment_when_gpx_file_has_no_elevation_and_open_elevation_api_is_set(  # noqa
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file_without_elevation: str,
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.NONE
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_without_elevation
+        )
+
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
+            ),
+        ):
+            service.process_workout()
+        db.session.commit()
+
+        workout = Workout.query.one()
+        assert workout.elevation_data_source == (
+            ElevationDataSource.OPEN_ELEVATION
+        )
+        assert workout.elevation_processing == ElevationProcessing.NONE
+        assert float(workout.ascent) == 0.0  # type: ignore
+        assert float(workout.ave_speed) == 4.79  # type: ignore
+        assert float(workout.descent) == 25.0  # type: ignore
+        assert float(workout.distance) == 0.332  # type: ignore
+        assert workout.duration == timedelta(minutes=4, seconds=10)
+        assert float(workout.max_alt) == 994.0  # type: ignore
+        assert float(workout.max_speed) == 5.1  # type: ignore
+        assert float(workout.min_alt) == 969.0  # type: ignore
+        workout_segment = workout.segments[0]
+        coordinates = (
+            track_points_part_1_coordinates + track_points_part_2_coordinates
+        )
+        assert len(workout_segment.points) == len(coordinates)
+        assert workout_segment.points[0] == OPEN_ELEVATION_FIRST_POINT
+        assert workout_segment.points[-1] == OPEN_ELEVATION_LAST_POINT
+
+    def test_it_creates_workout_when_user_preference_is_open_elevation_and_procession_is_flat_window(  # noqa
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file_without_elevation: str,
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_without_elevation
+        )
+
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
+            ),
+        ):
+            service.process_workout()
+        db.session.commit()
+
+        workout = Workout.query.one()
+        assert workout.elevation_data_source == (
+            ElevationDataSource.OPEN_ELEVATION
+        )
+        assert workout.elevation_processing == (
+            ElevationProcessing.FLAT_WINDOW
+        )
+        assert (
+            workout.segments[0].points[0]
+            == OPEN_ELEVATION_SMOOTHED_FIRST_POINT
+        )
+        assert (
+            workout.segments[0].points[-1]
+            == OPEN_ELEVATION_SMOOTHED_LAST_POINT
+        )
+
+    def test_it_creates_workout_when_user_preference_is_valhalla(
+        self,
+        app_with_valhalla_url: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file_without_elevation: str,
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.VALHALLA
+        user_1.elevation_processing = ElevationProcessing.NONE
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_without_elevation
+        )
+
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(VALHALLA_RESPONSE),
+            ),
+        ):
+            service.process_workout()
+        db.session.commit()
+
+        workout = Workout.query.one()
+        assert workout.elevation_data_source == ElevationDataSource.VALHALLA
+        assert workout.elevation_processing == ElevationProcessing.NONE
+        assert workout.segments[0].points[0] == VALHALLA_FIRST_POINT
+        assert workout.segments[0].points[-1] == VALHALLA_LAST_POINT
+
+    def test_it_creates_workout_and_segment_when_open_elevation_api_returns_empty_list(  # noqa
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file_without_elevation: str,
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_without_elevation
+        )
+
+        with (
+            patch.object(
+                OpenElevationService,
+                "get_elevations",
+                return_value=[],
+            ),
+        ):
+            service.process_workout()
+        db.session.commit()
+
+        workout = self.assert_workout_without_elevation()
+        self.assert_elevation_from_file_without_elevation(workout)
+
+    def test_it_creates_workout_when_elevation_is_missing_and_preference_is_smooth_elevation_from_file(  # noqa
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file_without_elevation: str,
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.FILE
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_without_elevation
+        )
+
+        service.process_workout()
+        db.session.commit()
+
+        self.assert_workout_without_elevation()
+
+    def test_it_calls_open_elevation_for_each_segment(
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file_with_3_segments: str,
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.NONE
+        # remove elevation
+        regex = re.compile("<ele>(.*)</ele>")
+        gpx_file = regex.sub("", gpx_file_with_3_segments)
+        service = self.init_service_with_gpx(user_1, sport_1_cycling, gpx_file)
+
+        with (
+            patch.object(
+                OpenElevationService,
+                "get_elevations",
+                return_value=[],
+            ) as get_elevations_mock,
+        ):
+            service.process_workout()
+        db.session.commit()
+
+        workout = Workout.query.one()
+        assert len(workout.segments) == 3
+        assert get_elevations_mock.call_count == 3
+
+
+@pytest.mark.disable_autouse_update_records_patch
+class TestWorkoutGpxServiceProcessFileOnRefreshWithoutElevationParameters(
+    WorkoutGpxServiceProcessFileTestCase
+):
+    """
+    Test case when change_elevation_source and elevation_processing are
+    not provided
+    """
+
     def test_it_refreshes_workout(
         self,
         app: "Flask",
@@ -1920,6 +2612,10 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
         gpx_file_with_ns3_extensions: str,
         workout_cycling_user_1: "Workout",
     ) -> None:
+        """
+        no changes on elevation, since no elevations are missing and no
+        elevation service set
+        """
         service = self.init_service_with_gpx(
             user_1,
             sport_1_cycling,
@@ -1934,6 +2630,9 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
         assert workout_cycling_user_1.elevation_data_source == (
             ElevationDataSource.FILE
         )
+        assert workout_cycling_user_1.elevation_processing == (
+            ElevationProcessing.NONE
+        )
         self.assert_workout(
             user_1, sport_1_cycling, workout_cycling_user_1, assert_full=False
         )
@@ -1945,39 +2644,30 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
         assert workout_cycling_user_1.max_power == 326
         assert workout_cycling_user_1.source == "Garmin Connect"
         self.assert_workout_segment(workout_cycling_user_1)
-        assert workout_cycling_user_1.segments[0].points[0] == {
-            "cadence": 0,
-            "distance": 0.0,
-            "duration": 0,
-            "heart_rate": 92,
-            "elevation": 998.0,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "power": 0,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
+        assert (
+            workout_cycling_user_1.segments[0].points[0]
+            == FILE_FIRST_POINT_W_EXTENSIONS
+        )
 
-    def test_it_calls_elevation_service_when_get_elevation_on_refresh_is_true(
+    def test_it_calls_elevation_service_when_get_elevation_on_refresh_is_true_and_elevation_missing(  # noqa
         self,
         app_with_valhalla_url: "Flask",
         sport_1_cycling: Sport,
         user_1: "User",
         gpx_file_without_elevation: str,
-        workout_cycling_user_1_with_coordinates: "Workout",
-        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1: "Workout",
+        workout_cycling_user_1_segment: "WorkoutSegment",
     ) -> None:
-        user_1.missing_elevations_processing = ElevationDataSource.VALHALLA
-        workout_cycling_user_1_with_coordinates.elevation_data_source = (
-            ElevationDataSource.FILE
-        )
+        user_1.elevation_data_source = ElevationDataSource.VALHALLA
+        user_1.elevation_processing = ElevationProcessing.NONE
+        workout_cycling_user_1.elevation_data_source = ElevationDataSource.FILE
+        workout_cycling_user_1.elevation_processing = ElevationProcessing.NONE
         service = self.init_service_with_gpx(
             user_1,
             sport_1_cycling,
             gpx_file_without_elevation,
             get_elevation_on_refresh=True,
-            workout=workout_cycling_user_1_with_coordinates,
+            workout=workout_cycling_user_1,
         )
 
         with (
@@ -1990,14 +2680,9 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
             service.process_workout()
 
         requests_mock.assert_called_once()
-        db.session.refresh(workout_cycling_user_1_with_coordinates)
-        assert (
-            workout_cycling_user_1_with_coordinates.elevation_data_source
-            == user_1.missing_elevations_processing
-        )
-        new_segment = WorkoutSegment.query.one()
-        assert (
-            new_segment.points[0].get("elevation") == 1998.0  # value updated
+        db.session.refresh(workout_cycling_user_1)
+        self.assert_elevation_from_valhalla_without_smoothing(
+            workout_cycling_user_1
         )
 
     def test_it_does_not_call_elevation_service_when_get_elevation_on_refresh_is_false(  # noqa
@@ -2007,9 +2692,12 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
         user_1: "User",
         gpx_file_without_elevation: str,
         workout_cycling_user_1: "Workout",
+        workout_cycling_user_1_segment: "WorkoutSegment",
     ) -> None:
-        user_1.missing_elevations_processing = ElevationDataSource.VALHALLA
+        user_1.elevation_data_source = ElevationDataSource.VALHALLA
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
         workout_cycling_user_1.elevation_data_source = ElevationDataSource.FILE
+        workout_cycling_user_1.elevation_processing = ElevationProcessing.NONE
         service = self.init_service_with_gpx(
             user_1,
             sport_1_cycling,
@@ -2029,36 +2717,98 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
 
         requests_mock.assert_not_called()
         db.session.refresh(workout_cycling_user_1)
-        assert (
-            workout_cycling_user_1.elevation_data_source
-            == ElevationDataSource.FILE  # unchanged
-        )
-        assert (
-            workout_cycling_user_1.segments[0].points[0].get("elevation")
-            is None
+        self.assert_elevation_from_file_without_elevation(
+            workout_cycling_user_1
         )
 
-    def test_it_does_not_call_elevation_service_when_workout_missing_elevations_processing_is_unchanged(  # noqa
+    def test_it_does_not_call_elevation_service_when_workout_has_no_missing_elevation_anymore(  # noqa
         self,
         app_with_open_elevation_and_valhalla_url: "Flask",
         sport_1_cycling: Sport,
         user_1: "User",
         gpx_file_without_elevation: str,
-        workout_cycling_user_1_with_coordinates: "Workout",
-        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
     ) -> None:
-        user_1.missing_elevations_processing = (
-            ElevationDataSource.OPEN_ELEVATION_SMOOTH
+        # user preferences
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = False
+
+        # workout creation
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_without_elevation
         )
-        workout_cycling_user_1_with_coordinates.elevation_data_source = (
-            ElevationDataSource.OPEN_ELEVATION_SMOOTH
-        )
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
+            ) as requests_mock,
+        ):
+            workout = service.process_workout()
+        db.session.commit()
+
+        self.assert_elevation_from_openelevation_with_smoothing(workout)
+        requests_mock.assert_called()
+
+        # workout refresh
         service = self.init_service_with_gpx(
             user_1,
             sport_1_cycling,
             gpx_file_without_elevation,
             get_elevation_on_refresh=True,
-            workout=workout_cycling_user_1_with_coordinates,
+            workout=workout,
+        )
+        assert service.workout_has_missing_elevation is False
+        assert service.get_elevation_on_refresh is True
+        assert service.updated_elevation_data_source is None
+        assert service.elevation_processing == ElevationProcessing.FLAT_WINDOW
+        assert service.reuse_existing_elevation is True
+        assert service.update_existing_elevation is False
+        assert service.elevation_service is None
+
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
+            ) as requests_mock,
+        ):
+            service.process_workout()
+
+        requests_mock.assert_not_called()
+        db.session.refresh(workout)
+        self.assert_elevation_from_openelevation_with_smoothing(workout)
+
+    def test_it_does_not_calls_elevation_service_when_elevation_data_source_is_different(  # noqa
+        self,
+        app_with_open_elevation_and_valhalla_url: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file_without_elevation: str,
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = True
+        # workout creation
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_without_elevation
+        )
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
+            ),
+        ):
+            workout = service.process_workout()
+
+        user_1.elevation_data_source = ElevationDataSource.VALHALLA
+        service = self.init_service_with_gpx(
+            user_1,
+            sport_1_cycling,
+            gpx_file_without_elevation,
+            get_elevation_on_refresh=True,
+            workout=workout,
         )
 
         with (
@@ -2071,54 +2821,8 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
             service.process_workout()
 
         requests_mock.assert_not_called()
-        db.session.refresh(workout_cycling_user_1_with_coordinates)
-        assert (
-            workout_cycling_user_1_with_coordinates.elevation_data_source
-            == ElevationDataSource.OPEN_ELEVATION_SMOOTH  # unchanged
-        )
-        new_segment = WorkoutSegment.query.one()
-        assert (
-            new_segment.points[0].get("elevation") == 998.0  # value unchanged
-        )
-
-    def test_it_calls_elevation_service_when_elevation_data_source_is_different(  # noqa
-        self,
-        app_with_open_elevation_and_valhalla_url: "Flask",
-        sport_1_cycling: Sport,
-        user_1: "User",
-        gpx_file_without_elevation: str,
-        workout_cycling_user_1_with_coordinates: "Workout",
-        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
-    ) -> None:
-        user_1.missing_elevations_processing = ElevationDataSource.VALHALLA
-        workout_cycling_user_1_with_coordinates.elevation_data_source = (
-            ElevationDataSource.OPEN_ELEVATION_SMOOTH
-        )
-        service = self.init_service_with_gpx(
-            user_1,
-            sport_1_cycling,
-            gpx_file_without_elevation,
-            get_elevation_on_refresh=True,
-            workout=workout_cycling_user_1_with_coordinates,
-        )
-
-        with (
-            patch.object(
-                requests,
-                "post",
-                return_value=self.get_response(VALHALLA_RESPONSE),
-            ) as requests_mock,
-        ):
-            service.process_workout()
-
-        requests_mock.assert_called_once()
-        db.session.refresh(workout_cycling_user_1_with_coordinates)
-        assert (
-            workout_cycling_user_1_with_coordinates.elevation_data_source
-            == ElevationDataSource.VALHALLA
-        )
-        new_segment = WorkoutSegment.query.one()
-        assert new_segment.points[0].get("elevation") == 1998.0
+        db.session.refresh(workout)
+        self.assert_elevation_from_openelevation_with_smoothing()
 
     def test_it_does_not_remove_existing_elevation_when_elevation_service_is_disabled(  # noqa
         self,
@@ -2130,10 +2834,12 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
         workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
     ) -> None:
         # Elevation API URLs have been removed after workout creation
+        # Note: data from file w/o smoothing, only workout data source is
+        # changed for the test
         workout_cycling_user_1_with_coordinates.elevation_data_source = (
             ElevationDataSource.OPEN_ELEVATION
         )
-        user_1.missing_elevations_processing = ElevationDataSource.VALHALLA
+        user_1.elevation_data_source = ElevationDataSource.VALHALLA
         service = self.init_service_with_gpx(
             user_1,
             sport_1_cycling,
@@ -2152,38 +2858,46 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
             workout_cycling_user_1_with_coordinates.elevation_data_source
             == ElevationDataSource.OPEN_ELEVATION
         )
+        assert (
+            workout_cycling_user_1_with_coordinates.elevation_processing
+            == user_1.elevation_processing
+        )
         new_segment = WorkoutSegment.query.one()
-        assert new_segment.points[0] == {
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": 998,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
+        assert new_segment.points[0] == FILE_FIRST_POINT
 
     def test_it_does_not_remove_existing_elevation_when_preference_is_none(
         self,
-        app: "Flask",
+        app_with_valhalla_url: "Flask",
         sport_1_cycling: Sport,
         user_1: "User",
         gpx_file_without_elevation: str,
-        workout_cycling_user_1_with_coordinates: "Workout",
-        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
     ) -> None:
-        workout_cycling_user_1_with_coordinates.elevation_data_source = (
-            ElevationDataSource.VALHALLA
+        user_1.elevation_data_source = ElevationDataSource.VALHALLA
+        user_1.elevation_processing = ElevationProcessing.NONE
+        user_1.process_only_missing_elevations = True
+        # workout creation
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_without_elevation
         )
-        # user remove elevation service from preference
-        user_1.missing_elevations_processing = ElevationDataSource.FILE
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(VALHALLA_RESPONSE),
+            ),
+        ):
+            workout = service.process_workout()
+
+        # user updates preference
+        user_1.elevation_data_source = ElevationDataSource.FILE
+
+        # refresh workout
         service = self.init_service_with_gpx(
             user_1,
             sport_1_cycling,
             gpx_file_without_elevation,
             get_elevation_on_refresh=True,
-            workout=workout_cycling_user_1_with_coordinates,
+            workout=workout,
         )
 
         with (
@@ -2192,21 +2906,7 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
             service.process_workout()
 
         requests_mock.assert_not_called()
-        assert (
-            workout_cycling_user_1_with_coordinates.elevation_data_source
-            == ElevationDataSource.VALHALLA
-        )
-        new_segment = WorkoutSegment.query.one()
-        assert new_segment.points[0] == {
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": 998.0,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
+        self.assert_elevation_from_valhalla_without_smoothing()
 
     def test_it_does_not_remove_existing_elevation_when_get_elevation_on_refresh_is_false(  # noqa
         self,
@@ -2214,19 +2914,31 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
         sport_1_cycling: Sport,
         user_1: "User",
         gpx_file_without_elevation: str,
-        workout_cycling_user_1_with_coordinates: "Workout",
-        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
     ) -> None:
-        user_1.missing_elevations_processing = ElevationDataSource.VALHALLA
-        workout_cycling_user_1_with_coordinates.elevation_data_source = (
-            ElevationDataSource.VALHALLA
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        # workout creation
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_without_elevation
         )
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
+            ),
+        ):
+            workout = service.process_workout()
+
+        # user updates preference
+        user_1.elevation_data_source = ElevationDataSource.VALHALLA
+
+        # workout refresh
         service = self.init_service_with_gpx(
             user_1,
             sport_1_cycling,
             gpx_file_without_elevation,
             get_elevation_on_refresh=False,
-            workout=workout_cycling_user_1_with_coordinates,
+            workout=workout,
         )
 
         with (
@@ -2235,21 +2947,8 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
             service.process_workout()
 
         requests_mock.assert_not_called()
-        assert (
-            workout_cycling_user_1_with_coordinates.elevation_data_source
-            == ElevationDataSource.VALHALLA  # unchanged
-        )
-        new_segment = WorkoutSegment.query.one()
-        assert new_segment.points[0] == {
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": 998.0,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
+        db.session.refresh(workout)
+        self.assert_elevation_from_openelevation_without_smoothing(workout)
 
     def test_it_calls_elevations_when_missing_elevations_were_partially_updated(  # noqa
         self,
@@ -2262,7 +2961,9 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
         workout_cycling_user_1_segment_1_without_elevation: "WorkoutSegment",
     ) -> None:
         # due to rate limits issues, not all data could be collected
-        user_1.missing_elevations_processing = ElevationDataSource.VALHALLA
+        user_1.elevation_data_source = ElevationDataSource.VALHALLA
+        # Note: data from file w/o smoothing, only workout data source is
+        # changed for the test
         workout_cycling_user_1_with_coordinates.elevation_data_source = (
             ElevationDataSource.VALHALLA
         )
@@ -2291,21 +2992,16 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
             workout_cycling_user_1_with_coordinates.elevation_data_source
             == ElevationDataSource.VALHALLA
         )
+        assert (
+            workout_cycling_user_1_with_coordinates.elevation_processing
+            == user_1.elevation_processing
+        )
         new_segments = WorkoutSegment.query.all()
-        assert new_segments[0].points[0] == {
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": 1998.0,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
+        assert new_segments[0].points[0] == VALHALLA_FIRST_POINT
         assert new_segments[1].points[0] == {
             "distance": 0.0,
             "duration": 105,
-            "elevation": 1987.0,
+            "elevation": 989,
             "latitude": 44.67977,
             "longitude": 6.07364,
             "pace": None,
@@ -2321,7 +3017,7 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
         gpx_file_without_elevation: str,
         workout_cycling_user_1: "Workout",
     ) -> None:
-        user_1.missing_elevations_processing = ElevationDataSource.VALHALLA
+        user_1.elevation_data_source = ElevationDataSource.VALHALLA
         # This case should not happen
         workout_cycling_user_1.elevation_data_source = (
             ElevationDataSource.VALHALLA
@@ -2333,7 +3029,6 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
             get_elevation_on_refresh=True,
             workout=workout_cycling_user_1,
         )
-
         with (
             patch.object(
                 requests,
@@ -2344,83 +3039,265 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
             service.process_workout()
 
         requests_mock.assert_called_once()
-        assert (
-            workout_cycling_user_1.elevation_data_source
-            == ElevationDataSource.VALHALLA
+        db.session.refresh(workout_cycling_user_1)
+        self.assert_elevation_from_valhalla_without_smoothing(
+            workout_cycling_user_1
         )
-        new_segment = WorkoutSegment.query.one()
-        assert new_segment.points[0] == {
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": 1998.0,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
 
-    def test_it_ignores_invalid_change_elevation_source(
+    def test_it_does_not_smooth_elevations_again_when_elevations_are_already_smoothed(  # noqa
+        self,
+        app: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file: str,
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.FILE
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = False
+        # workout creation
+        service = self.init_service_with_gpx(user_1, sport_1_cycling, gpx_file)
+        workout = service.process_workout()
+
+        # workout refresh
+        service = self.init_service_with_gpx(
+            user_1,
+            sport_1_cycling,
+            gpx_file,
+            get_elevation_on_refresh=False,
+            workout=workout,
+        )
+        with (
+            patch.object(
+                WorkoutGpxService,
+                "get_smoothed_elevations_from_df",
+            ) as get_smoothed_elevations_from_df_mock,
+        ):
+            service.process_workout()
+
+        get_smoothed_elevations_from_df_mock.assert_not_called()
+        db.session.refresh(workout)
+        self.assert_elevation_from_file_with_smoothing()
+
+    def test_it_refreshes_workout_when_file_contains_offset(
         self,
         app_with_open_elevation_url: "Flask",
         sport_1_cycling: Sport,
         user_1: "User",
-        gpx_file: str,
-        workout_cycling_user_1_with_coordinates: "Workout",
-        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        gpx_file_with_offset: str,
     ) -> None:
-        # check on change_elevation_source is made before calling service
-        user_1.missing_elevations_processing = (
+        # user preferences
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = False
+
+        # create workout according to user preferences
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_with_offset
+        )
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
+            ),
+        ):
+            service.process_workout()
+        db.session.commit()
+        workout = Workout.query.one()
+
+        # refresh workout (no changed expected)
+        service = self.init_service_with_gpx(
+            user_1,
+            sport_1_cycling,
+            gpx_file_with_offset,
+            get_elevation_on_refresh=False,
+            workout=workout,
+        )
+
+        service.process_workout()
+
+        db.session.refresh(workout)
+        assert workout.elevation_data_source == (
             ElevationDataSource.OPEN_ELEVATION
         )
+        assert workout.elevation_processing == (
+            ElevationProcessing.FLAT_WINDOW
+        )
+        for obj in [workout, workout.segments[0]]:
+            assert float(obj.ascent) == 0.0  # type: ignore
+            assert float(obj.descent) == 17.0  # type: ignore
+            assert float(obj.distance) == 0.318  # type: ignore
+            assert float(obj.max_speed) == 5.11  # type: ignore
+        assert (
+            workout.segments[0].points[0]
+            == OPEN_ELEVATION_SMOOTHED_FIRST_POINT
+        )
+
+    def test_it_refreshes_with_multiple_refresh_and_preferences_changes(
+        self,
+        app_with_open_elevation_and_valhalla_url: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file: str,
+    ) -> None:
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = False
+
+        # workout creation
+        service = self.init_service_with_gpx(user_1, sport_1_cycling, gpx_file)
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
+            ),
+        ):
+            workout = service.process_workout()
+        db.session.commit()
+
+        # user updates preference
+        user_1.elevation_data_source = ElevationDataSource.FILE
+        user_1.elevation_processing = ElevationProcessing.NONE
+
+        # workout refresh
         service = self.init_service_with_gpx(
             user_1,
             sport_1_cycling,
             gpx_file,
             get_elevation_on_refresh=True,
-            workout=workout_cycling_user_1_with_coordinates,
-            change_elevation_source=ElevationDataSource.VALHALLA,
+            workout=workout,
         )
-
         with (
             patch.object(
-                OpenElevationService, "get_elevations", return_value=[]
-            ) as get_open_elevations_mock,
-            patch.object(
-                ValhallaElevationService,
-                "get_elevations",
-                return_value=VALHALLA_VALUES,
-            ) as get_valhalla_elevations_mock,
+                requests,
+                "post",
+                return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
+            ) as requests_mock,
         ):
             service.process_workout()
+        db.session.commit()
 
-        get_open_elevations_mock.assert_not_called()
-        get_valhalla_elevations_mock.assert_not_called()
-        assert (
-            workout_cycling_user_1_with_coordinates.elevation_data_source
-            == ElevationDataSource.FILE  # unchanged
+        requests_mock.assert_not_called()
+        self.assert_elevation_from_file_without_smoothing(workout)
+
+        # user updates preference
+        user_1.elevation_data_source = ElevationDataSource.VALHALLA
+        user_1.elevation_processing = ElevationProcessing.NONE
+
+        # workout refresh
+        service = self.init_service_with_gpx(
+            user_1,
+            sport_1_cycling,
+            gpx_file,
+            get_elevation_on_refresh=True,
+            workout=workout,
         )
-        new_segments = WorkoutSegment.query.all()
-        assert new_segments[0].points[0] == {
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": 998.0,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
-        assert new_segments[0].points[-1] == {
-            "distance": 320.12787035769946,
-            "duration": 250,
-            "elevation": 975.0,
-            "latitude": 44.67822,
-            "longitude": 6.07442,
-            "pace": 0.831408776,
-            "speed": 4.33,
-            "time": "2018-03-13 12:48:55+00:00",
-        }
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(VALHALLA_RESPONSE),
+            ) as requests_mock,
+        ):
+            service.process_workout()
+        db.session.commit()
+
+        requests_mock.assert_called()
+        db.session.refresh(workout)
+        self.assert_elevation_from_valhalla_without_smoothing(workout)
+
+        # user updates preference
+        user_1.elevation_data_source = ElevationDataSource.FILE
+        user_1.elevation_processing = ElevationProcessing.NONE
+        user_1.process_only_missing_elevations = True
+
+        # workout refresh
+        service = self.init_service_with_gpx(
+            user_1,
+            sport_1_cycling,
+            gpx_file,
+            get_elevation_on_refresh=True,
+            workout=workout,
+        )
+        service.process_workout()
+        db.session.commit()
+
+        requests_mock.assert_called()
+        db.session.refresh(workout)
+        # unchanged
+        self.assert_elevation_from_valhalla_without_smoothing(workout)
+
+
+@pytest.mark.disable_autouse_update_records_patch
+class TestWorkoutGpxServiceProcessFileOnRefreshWithElevationParameters(
+    WorkoutGpxServiceProcessFileTestCase
+):
+    def test_it_smooths_elevation_from_file(
+        self,
+        app: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file: str,
+    ) -> None:
+        # user preferences
+        user_1.elevation_data_source = ElevationDataSource.FILE
+        user_1.elevation_processing = ElevationProcessing.NONE
+        user_1.process_only_missing_elevations = False
+
+        # workout creation
+        service = self.init_service_with_gpx(user_1, sport_1_cycling, gpx_file)
+        workout = service.process_workout()
+
+        # user preferences changes
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+
+        # refresh with elevation parameters
+        service = self.init_service_with_gpx(
+            user_1,
+            sport_1_cycling,
+            gpx_file,
+            get_elevation_on_refresh=True,
+            workout=workout,
+            change_elevation_source=ElevationDataSource.FILE,
+            elevation_processing=ElevationProcessing.FLAT_WINDOW,
+        )
+        service.process_workout()
+
+        db.session.refresh(workout)
+        self.assert_elevation_from_file_with_smoothing(workout)
+
+    def test_it_restores_elevation_from_file(
+        self,
+        app: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file: str,
+    ) -> None:
+        # user preferences
+        user_1.elevation_data_source = ElevationDataSource.FILE
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = False
+
+        # workout creation
+        service = self.init_service_with_gpx(user_1, sport_1_cycling, gpx_file)
+        workout = service.process_workout()
+
+        # workout refresh with elevation parameters
+        service = self.init_service_with_gpx(
+            user_1,
+            sport_1_cycling,
+            gpx_file,
+            get_elevation_on_refresh=True,
+            workout=workout,
+            change_elevation_source=ElevationDataSource.FILE,
+            elevation_processing=ElevationProcessing.NONE,
+        )
+
+        service.process_workout()
+
+        db.session.refresh(workout)
+        self.assert_elevation_from_file_without_smoothing(workout)
 
     def test_it_overrides_user_preferences_when_change_elevation_source_is_provided(  # noqa
         self,
@@ -2428,21 +3305,30 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
         sport_1_cycling: Sport,
         user_1: "User",
         gpx_file: str,
-        workout_cycling_user_1_with_coordinates: "Workout",
-        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
     ) -> None:
-        user_1.missing_elevations_processing = (
-            ElevationDataSource.OPEN_ELEVATION
-        )
+        # user preferences
+        user_1.elevation_data_source = ElevationDataSource.FILE
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = False
+
+        # workout creation
+        service = self.init_service_with_gpx(user_1, sport_1_cycling, gpx_file)
+        workout = service.process_workout()
+
+        # user preferences changes
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.NONE
+
+        # workout refresh with elevation parameters
         service = self.init_service_with_gpx(
             user_1,
             sport_1_cycling,
             gpx_file,
             get_elevation_on_refresh=True,
-            workout=workout_cycling_user_1_with_coordinates,
+            workout=workout,
             change_elevation_source=ElevationDataSource.VALHALLA,
+            elevation_processing=ElevationProcessing.NONE,
         )
-
         with (
             patch.object(
                 OpenElevationService, "get_elevations", return_value=[]
@@ -2457,31 +3343,160 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
 
         get_open_elevations_mock.assert_not_called()
         get_valhalla_elevations_mock.assert_called_once()
-        assert (
-            workout_cycling_user_1_with_coordinates.elevation_data_source
-            == ElevationDataSource.VALHALLA
+        db.session.refresh(workout)
+        self.assert_elevation_from_valhalla_without_smoothing(workout)
+
+    def test_it_raises_error_when_no_elevation_to_smooth(
+        self,
+        app_with_valhalla_url: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file_without_elevation: str,
+    ) -> None:
+        # user preferences
+        user_1.elevation_data_source = ElevationDataSource.FILE
+        user_1.elevation_processing = ElevationProcessing.NONE
+        user_1.process_only_missing_elevations = True
+
+        # workout creation (non elevation data)
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_without_elevation
         )
-        new_segments = WorkoutSegment.query.all()
-        assert new_segments[0].points[0] == {
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": 1998.0,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
+        workout = service.process_workout()
+        db.session.commit()
+
+        # workout refresh with elevation parameters
+        service = self.init_service_with_gpx(
+            user_1,
+            sport_1_cycling,
+            gpx_file_without_elevation,
+            get_elevation_on_refresh=True,
+            workout=workout,
+            change_elevation_source=ElevationDataSource.FILE,
+            elevation_processing=ElevationProcessing.FLAT_WINDOW,
+        )
+
+        with pytest.raises(
+            WorkoutElevationException,
+            match="can not smooth elevation, some values are missing",
+        ):
+            service.process_workout()
+
+        db.session.refresh(workout)
+        self.assert_elevation_from_file_without_elevation(workout)
+
+    def test_it_raises_error_when_some_elevation_are_missing_in_file(
+        self,
+        app_with_valhalla_url: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file_with_missing_elevation: str,
+    ) -> None:
+        # user preferences
+        user_1.elevation_data_source = ElevationDataSource.VALHALLA
+        user_1.elevation_processing = ElevationProcessing.NONE
+        user_1.process_only_missing_elevations = False
+
+        # workout creation
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_with_missing_elevation
+        )
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(
+                    {
+                        "shape": VALHALLA_RESPONSE["shape"][:9],
+                        "height": VALHALLA_RESPONSE["height"][:9],
+                    }
+                ),
+            ),
+        ):
+            workout = service.process_workout()
+        db.session.commit()
+
+        # workout refresh with elevation parameters
+        service = self.init_service_with_gpx(
+            user_1,
+            sport_1_cycling,
+            gpx_file_with_missing_elevation,
+            get_elevation_on_refresh=True,
+            workout=workout,
+            change_elevation_source=ElevationDataSource.FILE,
+            elevation_processing=ElevationProcessing.FLAT_WINDOW,
+        )
+
+        with pytest.raises(
+            WorkoutElevationException,
+            match="can not smooth elevation, some values are missing",
+        ):
+            service.process_workout()
+
+        db.session.refresh(workout)
+        assert (
+            workout.elevation_data_source
+            == ElevationDataSource.VALHALLA  # unchanged
+        )
+        assert (
+            workout.elevation_processing
+            == ElevationProcessing.NONE  # unchanged
+        )
+        assert workout.segments[0].points[0] == VALHALLA_FIRST_POINT
+        assert workout.segments[0].points[-1] == {
+            "distance": 112.36646676145845,
+            "duration": 90,
+            "elevation": 990,
+            "latitude": 44.67995,
+            "longitude": 6.07358,
+            "pace": 0.701754386,
+            "speed": 5.13,
+            "time": "2018-03-13 12:46:15+00:00",
         }
-        assert new_segments[0].points[-1] == {
-            "distance": 320.12787035769946,
-            "duration": 250,
-            "elevation": 1975.0,
-            "latitude": 44.67822,
-            "longitude": 6.07442,
-            "pace": 0.831408776,
-            "speed": 4.33,
-            "time": "2018-03-13 12:48:55+00:00",
-        }
+
+    def test_it_raises_error_when_no_elevation_to_smooth_from_file(
+        self,
+        app_with_open_elevation_url: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file_without_elevation: str,
+    ) -> None:
+        # user preferences
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = False
+
+        # workout creation
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_without_elevation
+        )
+        with patch.object(
+            requests,
+            "post",
+            return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
+        ):
+            workout = service.process_workout()
+        db.session.commit()
+
+        # workout refresh with elevation parameters
+        service = self.init_service_with_gpx(
+            user_1,
+            sport_1_cycling,
+            gpx_file_without_elevation,
+            get_elevation_on_refresh=True,
+            workout=workout,
+            change_elevation_source=ElevationDataSource.FILE,
+            elevation_processing=ElevationProcessing.FLAT_WINDOW,
+        )
+
+        with pytest.raises(
+            WorkoutElevationException,
+            match="can not smooth elevation, some values are missing",
+        ):
+            service.process_workout()
+
+        db.session.refresh(workout)
+        self.assert_elevation_from_openelevation_with_smoothing(workout)
 
     def test_it_overrides_user_preferences_when_gpx_has_no_elevation(
         self,
@@ -2489,17 +3504,35 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
         sport_1_cycling: Sport,
         user_1: "User",
         gpx_file_without_elevation: str,
-        workout_cycling_user_1_with_coordinates: "Workout",
-        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
     ) -> None:
-        user_1.missing_elevations_processing = ElevationDataSource.FILE
+        # user preferences
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = True
+
+        # workout creation
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_without_elevation
+        )
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
+            ),
+        ):
+            workout = service.process_workout()
+        db.session.commit()
+
+        # workout refresh with elevation parameters
         service = self.init_service_with_gpx(
             user_1,
             sport_1_cycling,
             gpx_file_without_elevation,
             get_elevation_on_refresh=True,
-            workout=workout_cycling_user_1_with_coordinates,
+            workout=workout,
             change_elevation_source=ElevationDataSource.VALHALLA,
+            elevation_processing=ElevationProcessing.NONE,
         )
 
         with (
@@ -2516,31 +3549,8 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
 
         get_open_elevations_mock.assert_not_called()
         get_valhalla_elevations_mock.assert_called_once()
-        assert (
-            workout_cycling_user_1_with_coordinates.elevation_data_source
-            == ElevationDataSource.VALHALLA
-        )
-        new_segments = WorkoutSegment.query.all()
-        assert new_segments[0].points[0] == {
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": 1998.0,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
-        assert new_segments[0].points[-1] == {
-            "distance": 320.12787035769946,
-            "duration": 250,
-            "elevation": 1975.0,
-            "latitude": 44.67822,
-            "longitude": 6.07442,
-            "pace": 0.831408776,
-            "speed": 4.33,
-            "time": "2018-03-13 12:48:55+00:00",
-        }
+        db.session.refresh(workout)
+        self.assert_elevation_from_valhalla_without_smoothing()
 
     def test_it_gets_elevation_from_file_when_change_elevation_source_is_file(
         self,
@@ -2548,21 +3558,37 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
         sport_1_cycling: Sport,
         user_1: "User",
         gpx_file: str,
-        workout_cycling_user_1: "Workout",
     ) -> None:
-        user_1.missing_elevations_processing = (
-            ElevationDataSource.OPEN_ELEVATION
-        )
-        workout_cycling_user_1.elevation_data_source = (
-            ElevationDataSource.VALHALLA
-        )
+        # user preferences
+        user_1.elevation_data_source = ElevationDataSource.VALHALLA
+        user_1.elevation_processing = ElevationProcessing.NONE
+        user_1.process_only_missing_elevations = True
+
+        # workout creation
+        service = self.init_service_with_gpx(user_1, sport_1_cycling, gpx_file)
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
+            ),
+        ):
+            workout = service.process_workout()
+        db.session.commit()
+
+        # workout refresh with elevation parameters
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.NONE
+
+        # workout refresh with elevation parameters
         service = self.init_service_with_gpx(
             user_1,
             sport_1_cycling,
             gpx_file,
             get_elevation_on_refresh=True,
-            workout=workout_cycling_user_1,
+            workout=workout,
             change_elevation_source=ElevationDataSource.FILE,
+            elevation_processing=ElevationProcessing.NONE,
         )
 
         with (
@@ -2579,31 +3605,60 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
 
         get_open_elevations_mock.assert_not_called()
         get_valhalla_elevations_mock.assert_not_called()
-        assert (
-            workout_cycling_user_1.elevation_data_source
-            == ElevationDataSource.FILE
+        db.session.refresh(workout)
+        self.assert_elevation_from_file_without_smoothing(workout)
+
+    def test_it_updates_elevation_data_source_with_same_processing(
+        self,
+        app_with_open_elevation_and_valhalla_url: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file: str,
+    ) -> None:
+        # user preferences
+        user_1.elevation_data_source = ElevationDataSource.OPEN_ELEVATION
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = False
+
+        # workout creation
+        service = self.init_service_with_gpx(user_1, sport_1_cycling, gpx_file)
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
+            ),
+        ):
+            workout = service.process_workout()
+        db.session.commit()
+
+        # workout refresh with elevation parameters
+        service = self.init_service_with_gpx(
+            user_1,
+            sport_1_cycling,
+            gpx_file,
+            get_elevation_on_refresh=True,
+            workout=workout,
+            change_elevation_source=ElevationDataSource.VALHALLA,
+            elevation_processing=ElevationProcessing.FLAT_WINDOW,
         )
-        new_segments = WorkoutSegment.query.all()
-        assert new_segments[0].points[0] == {
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": 998.0,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "speed": 0.0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
-        assert new_segments[0].points[-1] == {
-            "distance": 320.12787035769946,
-            "duration": 250,
-            "elevation": 975.0,
-            "latitude": 44.67822,
-            "longitude": 6.07442,
-            "pace": 0.831408776,
-            "speed": 4.33,
-            "time": "2018-03-13 12:48:55+00:00",
-        }
+
+        with (
+            patch.object(
+                OpenElevationService, "get_elevations", return_value=[]
+            ) as get_open_elevations_mock,
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(VALHALLA_RESPONSE),
+            ) as get_valhalla_elevations_mock,
+        ):
+            service.process_workout()
+
+        get_open_elevations_mock.assert_not_called()
+        get_valhalla_elevations_mock.assert_called_once()
+        db.session.refresh(workout)
+        self.assert_elevation_from_valhalla_with_smoothing(workout)
 
     @pytest.mark.parametrize(
         "input_elevation_data_source",
@@ -2615,22 +3670,47 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
         sport_1_cycling: Sport,
         user_1: "User",
         gpx_file_with_segments: str,
-        workout_cycling_user_1_with_coordinates: "Workout",
-        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
-        workout_cycling_user_1_segment_1_with_coordinates: "WorkoutSegment",
         input_elevation_data_source: "ElevationDataSource",
     ) -> None:
-        workout_cycling_user_1_with_coordinates.elevation_data_source = (
-            input_elevation_data_source
+        # user preferences
+        user_1.elevation_data_source = input_elevation_data_source
+        user_1.elevation_processing = ElevationProcessing.NONE
+        user_1.process_only_missing_elevations = False
+
+        # workout creation
+        service = self.init_service_with_gpx(
+            user_1, sport_1_cycling, gpx_file_with_segments
         )
+        with (
+            patch.object(
+                requests,
+                "post",
+                side_effect=[
+                    self.get_response(
+                        {
+                            "results": OPEN_ELEVATION_RESPONSE["results"][:9],
+                        }
+                    ),
+                    self.get_response(
+                        {
+                            "results": OPEN_ELEVATION_RESPONSE["results"][9:],
+                        }
+                    ),
+                ],
+            ),
+        ):
+            workout = service.process_workout()
         db.session.commit()
+
+        # workout refresh with elevation parameters
         service = self.init_service_with_gpx(
             user_1,
             sport_1_cycling,
             gpx_file_with_segments,
             get_elevation_on_refresh=True,
-            workout=workout_cycling_user_1_with_coordinates,
+            workout=workout,
             change_elevation_source=ElevationDataSource.VALHALLA,
+            elevation_processing=ElevationProcessing.NONE,
         )
 
         with (
@@ -2648,64 +3728,14 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
 
         get_open_elevations_mock.assert_not_called()
         assert valhalla_requests_mock.call_count == 1
-        db.session.refresh(workout_cycling_user_1_with_coordinates)
-        assert (
-            workout_cycling_user_1_with_coordinates.elevation_data_source
-            == input_elevation_data_source
-        )
+        db.session.refresh(workout)
+        assert workout.elevation_data_source == input_elevation_data_source
+        assert workout.elevation_processing == user_1.elevation_processing
         segments = WorkoutSegment.query.all()
-        assert segments[0].points[0] == {
-            "cadence": 0,
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": 998.0,
-            "heart_rate": 92,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "power": 0,
-            "speed": 0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
-        assert segments[0].points[-1] == {
-            "cadence": 53,
-            "distance": 113.32529632259636,
-            "duration": 90,
-            "elevation": 987.0,
-            "heart_rate": 86,
-            "latitude": 44.67995,
-            "longitude": 6.07358,
-            "pace": 0.6857142857,
-            "power": 243,
-            "speed": 5.25,
-            "time": "2018-03-13 12:46:15+00:00",
-        }
-        assert segments[1].points[0] == {
-            "cadence": 56,
-            "distance": 0.0,
-            "duration": 105,
-            "elevation": 987.0,
-            "heart_rate": 88,
-            "latitude": 44.67977,
-            "longitude": 6.07364,
-            "pace": None,
-            "power": 267,
-            "speed": 0,
-            "time": "2018-03-13 12:46:30+00:00",
-        }
-        assert segments[1].points[-1] == {
-            "cadence": 50,
-            "distance": 186.2099364366852,
-            "duration": 250,
-            "elevation": 975.0,
-            "heart_rate": 81,
-            "latitude": 44.67822,
-            "longitude": 6.07442,
-            "pace": 0.831408776,
-            "power": 218,
-            "speed": 4.33,
-            "time": "2018-03-13 12:48:55+00:00",
-        }
+        assert segments[0].points[0]["elevation"] is not None
+        assert segments[0].points[-1]["elevation"] is not None
+        assert segments[-1].points[0]["elevation"] is not None
+        assert segments[-1].points[-1]["elevation"] is not None
 
     def test_it_raises_error_when_elevation_service_returns_error(
         self,
@@ -2724,6 +3754,7 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
             get_elevation_on_refresh=True,
             workout=workout_cycling_user_1_with_coordinates,
             change_elevation_source=ElevationDataSource.VALHALLA,
+            elevation_processing=ElevationProcessing.NONE,
         )
 
         with (
@@ -2750,20 +3781,12 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
             workout_cycling_user_1_with_coordinates.elevation_data_source
             == ElevationDataSource.FILE
         )
+        assert (
+            workout_cycling_user_1_with_coordinates.elevation_processing
+            == user_1.elevation_processing
+        )
         segments = WorkoutSegment.query.all()
-        assert segments[0].points[0] == {
-            "cadence": 0,
-            "distance": 0.0,
-            "duration": 0,
-            "elevation": 998.0,
-            "heart_rate": 92,
-            "latitude": 44.68095,
-            "longitude": 6.07367,
-            "pace": None,
-            "power": 0,
-            "speed": 0,
-            "time": "2018-03-13 12:44:45+00:00",
-        }
+        assert segments[0].points[0] == FILE_FIRST_POINT_W_EXTENSIONS
         assert segments[0].points[-1] == {
             "cadence": 53,
             "distance": 113.32529632259636,
@@ -2803,3 +3826,91 @@ class TestWorkoutGpxServiceProcessFileOnRefresh(
             "speed": 4.33,
             "time": "2018-03-13 12:48:55+00:00",
         }
+
+    def test_it_refreshes_when_changing_source_and_processing_multiple_times(
+        self,
+        app_with_open_elevation_and_valhalla_url: "Flask",
+        sport_1_cycling: Sport,
+        user_1: "User",
+        gpx_file: str,
+    ) -> None:
+        # 1. workout creation
+        service = self.init_service_with_gpx(user_1, sport_1_cycling, gpx_file)
+        service.process_workout()
+        db.session.commit()
+
+        workout = Workout.query.one()
+        self.assert_elevation_from_file_without_smoothing(workout)
+
+        # 2. change data source to OpenElevation data and smoothed elevation
+        service = self.init_service_with_gpx(
+            user_1,
+            sport_1_cycling,
+            gpx_file,
+            get_elevation_on_refresh=True,
+            workout=workout,
+            change_elevation_source=ElevationDataSource.OPEN_ELEVATION,
+            elevation_processing=ElevationProcessing.FLAT_WINDOW,
+        )
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
+            ) as requests_mock,
+        ):
+            service.process_workout()
+        db.session.commit()
+
+        requests_mock.assert_called_once()
+        db.session.refresh(workout)
+        self.assert_elevation_from_openelevation_with_smoothing(workout)
+
+        # 3. change only data source to file data (elevation data are still
+        # smoothed)
+        service = self.init_service_with_gpx(
+            user_1,
+            sport_1_cycling,
+            gpx_file,
+            get_elevation_on_refresh=True,
+            workout=workout,
+            change_elevation_source=ElevationDataSource.FILE,
+            elevation_processing=ElevationProcessing.FLAT_WINDOW,
+        )
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(OPEN_ELEVATION_RESPONSE),
+            ) as requests_mock,
+        ):
+            service.process_workout()
+        db.session.commit()
+
+        requests_mock.assert_not_called()
+        db.session.refresh(workout)
+        self.assert_elevation_from_file_with_smoothing(workout)
+
+        # 4. change both processing and datasource
+        service = self.init_service_with_gpx(
+            user_1,
+            sport_1_cycling,
+            gpx_file,
+            get_elevation_on_refresh=True,
+            workout=workout,
+            change_elevation_source=ElevationDataSource.VALHALLA,
+            elevation_processing=ElevationProcessing.NONE,
+        )
+        with (
+            patch.object(
+                requests,
+                "post",
+                return_value=self.get_response(VALHALLA_RESPONSE),
+            ) as requests_mock,
+        ):
+            service.process_workout()
+        db.session.commit()
+
+        requests_mock.assert_called_once()
+        db.session.refresh(workout)
+        self.assert_elevation_from_valhalla_without_smoothing(workout)

@@ -62,6 +62,36 @@ deployment method.
 
     :default: 1
 
+.. envvar:: CUSTOM_TILE_PROVIDER_ATTRIBUTION
+
+    .. versionadded:: 1.4.0
+
+    | Map attribution (if using a custom tile server), see `Map tile providers <map_tile_providers.html>`__.
+    | It replaces `MAP_ATTRIBUTION <environments_variables.html#envvar-MAP_ATTRIBUTION>`__ which has been deprecated since version 1.4.0.
+
+    :default: empty string
+
+
+.. envvar:: CUSTOM_TILE_PROVIDER_SUBDOMAINS
+
+    .. versionadded:: 1.4.0
+
+    | Some tile servers require a subdomain, see `Map tile providers <map_tile_providers.html>`__. The subdomain will be chosen randomly.
+    | For instance: "a,b,c" for OSM France.
+    | It replaces `STATICMAP_SUBDOMAINS <environments_variables.html#envvar-STATICMAP_SUBDOMAINS>`__ which has been deprecated since version 1.4.0.
+
+    :default: empty string
+
+.. envvar:: CUSTOM_TILE_PROVIDER_URL
+
+    .. versionadded:: 1.4.0
+
+    | Custom tile server URL (with api key if needed), see `Map tile providers <map_tile_providers.html>`__.
+    | Since **0.4.9**, it's also used to generate static maps (to keep default server, see `DEFAULT_STATICMAP <environments_variables.html#envvar-DEFAULT_STATICMAP>`__)
+    | It replaces `TILE_SERVER_URL <environments_variables.html#envvar-TILE_SERVER_URL>`__ which has been deprecated since version 1.4.0.
+
+    :default: empty string
+
 .. envvar:: DATABASE_DISABLE_POOLING
 
     .. versionadded:: 0.4.0
@@ -86,12 +116,12 @@ deployment method.
     .. versionadded:: 0.4.9
 
     | If ``True``, it keeps using **Static Map 3** default tile server to generate static maps (OSM tile server).
-    | Otherwise, it uses the tile server set in `TILE_SERVER_URL <environments_variables.html#envvar-TILE_SERVER_URL>`__.
+    | Otherwise, it uses the tile server set in `CUSTOM_TILE_PROVIDER_URL <environments_variables.html#envvar-CUSTOM_TILE_PROVIDER_URL>`__.
 
     .. versionchanged:: 0.6.10
 
     | This variable is now case-insensitive.
-    | If ``False``, depending on tile server, `subdomains <environments_variables.html#envvar-STATICMAP_SUBDOMAINS>`__ may be mandatory.
+    | If ``False``, depending on tile server, `subdomains <environments_variables.html#envvar-CUSTOM_TILE_PROVIDER_SUBDOMAINS>`__ may be mandatory.
 
     :default: ``False``
 
@@ -139,6 +169,20 @@ deployment method.
         This is a temporary flag. It will be removed in the next version, which will require all workouts to be updated.
 
 
+.. envvar:: ENABLE_HEATMAP
+
+    .. versionadded:: 1.4.0
+
+    | Enables the workouts heatmap on the global map.
+    | **Keep the value set to** ``False`` **until the heatmap cells have been calculated** (see `Workouts CLI command <../cli.html#ftcli-workouts-rebuild-heatmap>`__).
+    | This variable is case-insensitive.
+
+    :default: ``False``
+
+    .. warning::
+        This is a temporary flag. It will be removed in a future version, which will require the heatmap cells to be calculated.
+
+
 .. envvar:: FLASK_APP
 
     | Name of the module to import at flask run.
@@ -153,6 +197,40 @@ deployment method.
     | To disable logging to file, set ``GUNICORN_LOG`` to ``-``, see `Gunicorn documentation <https://gunicorn.org/reference/settings/#errorlog>`__.
 
 
+.. envvar:: HEATMAP_BASE_ZOOM
+
+    .. versionadded:: 1.4.0
+
+    Zoom level the workouts heatmap cells are stored at, between 20 and 24.
+    Each level doubles the detail and roughly doubles the number of stored
+    cells, so raising it trades space for precision. The finest cells mostly
+    resolve the GPS noise.
+
+    Approximate database size (table and indexes) per 1,000 km of tracks:
+
+    .. cssclass:: table-bordered
+    .. list-table::
+       :widths: 20 20 30
+       :header-rows: 1
+
+       * - Zoom
+         - Cell size
+         - Size per 1,000 km
+       * - ``20``
+         - 38 m
+         - 2 MB
+       * - ``22``
+         - 9.6 m
+         - 9 MB
+       * - ``24``
+         - 2.4 m
+         - 41 MB
+
+    After changing it, the cells must be recomputed with
+    ``ftcli workouts rebuild_heatmap``.
+
+    :default: ``20`` (cells of about 38 m)
+
 .. envvar:: JWT_SECRET_KEY
 
     .. versionadded:: 1.3.6
@@ -165,6 +243,15 @@ deployment method.
         | A warning is displayed in logs when the key is too short.
 
     :default: ``APP_SECRET_KEY`` value
+
+.. envvar:: JWT_SESSION_DURATION
+
+    .. versionadded:: 1.4.0
+
+    | Session duration in minutes (for authentication tokens). The maximum duration is 1 day (1440 minutes).
+    | Note that tokens are automatically renewed from halfway through their lifespan. If the user is no longer active before their access token expires, it will not be renewed.
+
+    :default: 60
 
 .. envvar:: HOST
 
@@ -186,10 +273,15 @@ deployment method.
 
     .. versionadded:: 0.4.0
 
-    Map attribution (if using another tile server), see `Map tile server <map_tile_server.html>`__.
+    Map attribution (if using a custom tile server), see `Map tile providers <map_tile_providers.html>`__.
 
-    :default: ``&copy; <a href="http://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors``
+    .. versionchanged:: 1.4.0
 
+    :default: empty string
+
+    .. warning::
+
+        This variable is deprecated and will be removed in a next version. Please use `CUSTOM_TILE_PROVIDER_ATTRIBUTION <environments_variables.html#envvar-CUSTOM_TILE_PROVIDER_ATTRIBUTION>`__ instead.
 
 .. envvar:: NOMINATIM_URL
 
@@ -236,6 +328,14 @@ deployment method.
     .. note::
         | Some SMTP providers (like GMail) may ignore the sender email and use the email address associated with the SMTP account instead. For Gmail, the workaround is to create an alias.
 
+
+.. envvar:: STADIAMAPS_API_KEY
+
+    .. versionadded:: 1.14.0
+
+    API key for `Stadia Maps <https://stadiamaps.com/>`__ tile provider.
+
+
 .. envvar:: STATICMAP_CACHE_DIR
 
     .. versionadded:: 0.10.0
@@ -252,11 +352,16 @@ deployment method.
 
     .. versionadded:: 0.6.10
 
-    | Some tile servers require a subdomain, see `Map tile server <map_tile_server.html>`__.
+    | Some tile servers require a subdomain, see `Map tile providers <map_tile_providers.html>`__.
     | For instance: "a,b,c" for OSM France.
 
     :default: empty string
 
+    .. versionchanged:: 1.4.0
+
+    .. warning::
+
+        This variable is deprecated and will be removed in a next version. Please use `CUSTOM_TILE_PROVIDER_SUBDOMAINS <environments_variables.html#envvar-CUSTOM_TILE_PROVIDER_SUBDOMAINS>`__ instead.
 
 .. envvar:: TASKS_TIME_LIMIT
 
@@ -267,19 +372,31 @@ deployment method.
     :default: 1800
 
 
+.. envvar:: THUNDERFOREST_API_KEY
+
+    .. versionadded:: 1.14.0
+
+    API key for `Thunderforest <https://www.thunderforest.com/>`__ tile provider.
+
+
 .. envvar:: TILE_SERVER_URL
 
     .. versionadded:: 0.4.0
 
-    | Tile server URL (with api key if needed), see `Map tile server <map_tile_server.html>`__.
+    | Custom tile server URL (with api key if needed), see `Map tile providers <map_tile_providers.html>`__.
     | Since **0.4.9**, it's also used to generate static maps (to keep default server, see `DEFAULT_STATICMAP <environments_variables.html#envvar-DEFAULT_STATICMAP>`__)
 
     .. versionchanged:: 0.7.23
 
     | The default URL is updated: **OpenStreetMap**'s tile server no longer requires subdomains.
 
-    :default: ``https://tile.openstreetmap.org/{z}/{x}/{y}.png``
+    .. versionchanged:: 1.4.0
 
+    :default: empty string
+
+    .. warning::
+
+        This variable is deprecated and will be removed in a next version. Please use `CUSTOM_TILE_PROVIDER_URL <environments_variables.html#envvar-CUSTOM_TILE_PROVIDER_URL>`__ instead.
 
 .. envvar:: UI_URL
 

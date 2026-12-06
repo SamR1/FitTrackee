@@ -193,6 +193,7 @@ Can be used if redis is not set (no dramatiq workers running).
 .. versionadded:: 0.6.5
 .. versionchanged:: 0.9.0  Add ``--set-role`` option. ``--set-admin`` is now deprecated.
 .. versionchanged:: 1.0.0  Remove ``--set-admin`` option.
+.. versionchanged:: 1.4.0  Sessions invalidation on password update
 
 Modify a user account (role, active status, email and password).
 
@@ -210,7 +211,7 @@ Modify a user account (role, active status, email and password).
    * - ``--activate``
      - Activate user account.
    * - ``--reset-password``
-     - Reset user password (a new password will be displayed).
+     - Reset user password and revoke all user current sessions (a new password will be displayed).
    * - ``--update-email TEXT``
      - New user email.
 
@@ -254,6 +255,25 @@ Can be used if redis is not set (no dramatiq workers running).
      - Description
    * - ``--max INTEGER``
      - Maximum number of workouts archive to process.
+
+
+``ftcli workouts rebuild_heatmap``
+""""""""""""""""""""""""""""""""""
+.. versionadded:: 1.4.0
+
+Recompute the heatmap cells of all workouts.
+
+Can be used after changing `HEATMAP_BASE_ZOOM <installation/environments_variables.html#envvar-HEATMAP_BASE_ZOOM>`__, or to fill the cells of an instance with too many workouts to do it on startup.
+
+.. cssclass:: table-bordered
+.. list-table::
+   :widths: 25 50
+   :header-rows: 1
+
+   * - Options
+     - Description
+   * - ``--verbose``, ``-v``
+     - Enable verbose output log (default: disabled).
 
 
 ``ftcli workouts refresh``
