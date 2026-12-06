@@ -42,6 +42,11 @@ if TYPE_CHECKING:
     from fittrackee.visibility_levels import VisibilityLevel
     from fittrackee.workouts.models import Workout
 
+EXCEEDING_SIZE_ERROR = (
+    "at least one file in zip archive exceeds size limit, "
+    "please check the archive"
+)
+
 
 @dataclass
 class WorkoutsData:
@@ -385,13 +390,18 @@ class WorkoutsFromFileCreationService(AbstractWorkoutsCreationService):
                     if self._is_workout_file(zip_info.filename):
                         if zip_info.file_size > max_file_size:
                             raise WorkoutFileException(
-                                "fail",
-                                (
-                                    "at least one file in zip archive "
-                                    "exceeds size limit, "
-                                    "please check the archive"
-                                ),
+                                "fail", EXCEEDING_SIZE_ERROR
                             )
+
+                        with zip_ref.open(
+                            zip_info.filename, mode="r"
+                        ) as filehandle:
+                            read_data = filehandle.read(max_file_size + 1)
+                            if len(read_data) > max_file_size:
+                                raise WorkoutFileException(
+                                    "fail", EXCEEDING_SIZE_ERROR
+                                )
+
                         files_to_process.append(zip_info.filename)
 
                         if (
