@@ -1,11 +1,13 @@
 import os
 import zipfile
 from typing import TYPE_CHECKING
+from unittest.mock import patch
 
 import gpxpy
 import pytest
 
 from fittrackee.constants import ElevationProcessing
+from fittrackee.exceptions import FileException
 from fittrackee.tests.workouts.mixins import WorkoutFileMixin
 from fittrackee.workouts.exceptions import WorkoutFileException
 from fittrackee.workouts.services import WorkoutKmzService
@@ -29,13 +31,86 @@ class TestWorkoutKmzServiceParseFile(WorkoutFileMixin):
     def test_it_raises_error_when_file_is_not_kmz(
         self, app: "Flask", invalid_kml_file: str, sport_1_cycling: "Sport"
     ) -> None:
+        workout_file = self.get_kmz_file_content(app, file_name="gpx_test.zip")
+
         with (
             pytest.raises(
                 WorkoutFileException, match="error when parsing kmz file"
             ),
         ):
             WorkoutKmzService.parse_file(
-                self.get_kmz_file_content(app, file_name="gpx_test.zip"),
+                workout_file,
+                segments_creation_event="none",
+                sport=sport_1_cycling,
+            )
+
+    def test_it_raises_error_when_doc_file_size_metadata_exceeds_size_limit(
+        self,
+        app_with_max_file_size: "Flask",
+        user_1: "User",
+        sport_1_cycling: "Sport",
+    ) -> None:
+        workout_file = self.get_kmz_file_content(
+            app_with_max_file_size, file_name="example.kmz"
+        )
+
+        with pytest.raises(
+            WorkoutFileException,
+            match=r"doc.kml in kmz file exceeds size limit",
+        ):
+            WorkoutKmzService.parse_file(
+                workout_file,
+                segments_creation_event="none",
+                sport=sport_1_cycling,
+            )
+
+    def test_it_raises_error_when_doc_file_real_size_exceeds_size_limit(
+        self,
+        app: "Flask",
+        user_1: "User",
+        sport_1_cycling: "Sport",
+        kml_2_2_with_extended_data: str,
+    ) -> None:
+        workout_file = self.get_kmz_file_content(app, file_name="example.kmz")
+
+        with (
+            patch.object(
+                zipfile.ZipExtFile,
+                "read",
+                return_value=(kml_2_2_with_extended_data * 130),
+            ),
+            pytest.raises(
+                WorkoutFileException,
+                match=r"doc.kml in kmz file exceeds size limit",
+            ),
+        ):
+            WorkoutKmzService.parse_file(
+                workout_file,
+                segments_creation_event="none",
+                sport=sport_1_cycling,
+            )
+
+    def test_it_raises_error_when_check_mime_type_raises_error(
+        self,
+        app: "Flask",
+        user_1: "User",
+        sport_1_cycling: "Sport",
+    ) -> None:
+        workout_file = self.get_kmz_file_content(app, file_name="example.kmz")
+
+        with (
+            patch(
+                "fittrackee.workouts.services.workout_from_file."
+                "workout_kmz_service.check_mime_type",
+                side_effect=FileException("invalid file"),
+            ),
+            pytest.raises(
+                FileException,
+                match="invalid file",
+            ),
+        ):
+            WorkoutKmzService.parse_file(
+                workout_file,
                 segments_creation_event="none",
                 sport=sport_1_cycling,
             )

@@ -202,6 +202,28 @@ class TestWorkoutKmlServiceParseFile(WorkoutFileMixin):
         assert last_point_cad.tag == "{gpxtpx}power"
         assert last_point_cad.text == "90"
 
+    def test_it_returns_gpx_with_kml_2_2_with_only_one_extended_data_type(
+        self,
+        app: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        kml_2_2_with_only_one_extended_data_type: str,
+    ) -> None:
+        gpx, _ = WorkoutKmlService.parse_file(
+            self.get_file_content(kml_2_2_with_only_one_extended_data_type),
+            segments_creation_event="none",
+            sport=sport_1_cycling,
+        )
+
+        first_point = gpx.tracks[0].segments[0].points[0]
+        first_point_hr = first_point.extensions[0][0]
+        assert first_point_hr.tag == "{gpxtpx}hr"
+        assert first_point_hr.text == "92"
+        last_point = gpx.tracks[0].segments[0].points[-1]
+        last_point_hr = last_point.extensions[0][0]
+        assert last_point_hr.tag == "{gpxtpx}hr"
+        assert last_point_hr.text == "81"
+
 
 class TestWorkoutKmlServiceInstantiation(WorkoutFileMixin):
     def test_it_instantiates_service(

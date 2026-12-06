@@ -33,6 +33,48 @@ Thanks to the contributors:
 And thanks to the beta-testers for feedback.
 
 
+## Version 1.3.9 (2026/12/06)
+
+This version includes security fixes, thanks to the reporters.
+
+### Security
+
+* [PR#1264](https://codeberg.org/FitTrackee/FitTrackee/pulls/1264) - do not return suspended workout in RSS/Atom feeds (thanks to [@Jostar2](https://github.com/Jostar2) for the report)
+* [PR#1265](https://codeberg.org/FitTrackee/FitTrackee/pulls/1265) - add additional checks on archives (kmz, zip) 
+
+### Bugs Fixed
+
+* [PR#1266](https://codeberg.org/FitTrackee/FitTrackee/pulls/1266) - fix KML file parsing when file contains only one type of extended data
+
+### Translations
+
+* [PR#1254](https://codeberg.org/FitTrackee/FitTrackee/pulls/1254) - Translations update from Hosted Weblate (Basque)
+* [ad89894](https://codeberg.org/FitTrackee/FitTrackee/commit/ad898942a71902b273b15e5d4939c1956c14ec8d) - fix fr translations
+
+Translation status for languages available on the interface:
+- Basque: 100%
+- Bulgarian: 50%
+- Catalan: 57%
+- Chinese (Simplified): 99%
+- Croatian: 100%
+- Czech: 48%
+- Dutch: 99%
+- English: 100%
+- French: 100%
+- Galician: 100%
+- German: 100%
+- Italian: 99%
+- Kabyle: 5%
+- Norwegian Bokmål: 42%
+- Polish: 99%
+- Portuguese: 50%
+- Russian: 94%
+- Spanish: 66%
+- Turkish: 100%
+
+Thanks to the contributors:
+- aisaivia
+
 ## Version 1.3.8 (2026/11/01)
 
 ### Bugs Fixed

@@ -35,6 +35,7 @@ def generate_feed(
             Workout.query.filter(
                 Workout.user_id == user.id,
                 Workout.workout_visibility == VisibilityLevel.PUBLIC.value,
+                Workout.suspended_at == None,  # noqa
             )
             .order_by(Workout.workout_date.desc())
             .limit(FEED_ITEMS_LIMIT)

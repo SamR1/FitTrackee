@@ -104,7 +104,7 @@ export const languageLabels: Record<TLanguage, string> = {
   de: 'Deutsch', // German
   en: 'English',
   es: 'Español (66%)', // Spanish
-  eu: 'Euskara (96%)', // Basque
+  eu: 'Euskara', // Basque
   fr: 'Français', // French
   gl: 'Galego', // Galician
   hr: 'Hrvatski', // Croatian
