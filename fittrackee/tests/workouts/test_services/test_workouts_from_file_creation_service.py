@@ -1394,6 +1394,36 @@ class TestWorkoutsFromFileCreationServiceGetFilesFromArchive(
         ):
             service.get_files_from_archive()
 
+    def test_it_raises_error_when_file_real_size_exceeds_size_limit(
+        self,
+        app: "Flask",
+        user_1: "User",
+        sport_1_cycling: "Sport",
+        gpx_file: str,
+    ) -> None:
+        service = self.get_service(
+            app,
+            user_1,
+            sport_1_cycling,
+            "tests/files/gpx_test.zip",
+        )
+
+        with (
+            patch.object(
+                zipfile.ZipExtFile,
+                "read",
+                side_effect=[gpx_file, gpx_file * 265, gpx_file],
+            ),
+            pytest.raises(
+                WorkoutFileException,
+                match=(
+                    "at least one file in zip archive exceeds size limit, "
+                    "please check the archive"
+                ),
+            ),
+        ):
+            service.get_files_from_archive()
+
     def test_it_returns_files_list(
         self,
         app: "Flask",
