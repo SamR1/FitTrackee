@@ -51,9 +51,7 @@
     "CHANGE_SOURCE": "Zmień źródło danych wysokościowych",
     "LABEL": "Dane wys. pobrane z",
     "file": "Z pliku",
-    "none": "Brak (dane wys. z pliku)",
     "open_elevation": "OpenElevation (dane surowe)",
-    "open_elevation_smooth": "OpenElevation (dane wygładzone)",
     "valhalla": "Valhalla"
   },
   "END": "koniec",

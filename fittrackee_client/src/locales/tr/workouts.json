@@ -51,9 +51,7 @@
     "CHANGE_SOURCE": "Yükseklik verisi kaynağını değiştir",
     "LABEL": "Yükseklik verilerinin güncellendiği kaynak",
     "file": "Dosyadan",
-    "none": "Yok (yükseklik verileri dosyadan)",
     "open_elevation": "OpenElevation (ham veri)",
-    "open_elevation_smooth": "OpenElevation (yumuşatılmış veri)",
     "valhalla": "Valhalla"
   },
   "END": "bitiş",
