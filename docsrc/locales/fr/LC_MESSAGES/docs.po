@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FitTrackee 0.7.18\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-06 23:41+0100\n"
+"POT-Creation-Date: 2026-12-07 00:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: fr\n"
@@ -4283,8 +4283,7 @@ msgstr ""
 
 #: ../source/changelog.md:18
 msgid "This release note includes the changes from the beta versions."
-msgstr ""
-"Cette note de version comprend les changements des versions bêta."
+msgstr "Cette note de version comprend les changements des versions bêta."
 
 #: ../source/changelog.md:20
 msgid "Details"
@@ -20307,7 +20306,18 @@ msgstr ""
 "`STADIAMAPS_API_KEY <environments_variables.html#envvar-"
 "STADIAMAPS_API_KEY>`__)."
 
-#: ../source/installation/upgrade.rst:321
+#: ../source/installation/upgrade.rst:323
+msgid ""
+"To prevent a custom tile provider from being stored to the database in "
+"this case (``app_config.default_tile_provider = 'custom'``), remove the "
+"variables before updating FitTrackee and running the application."
+msgstr ""
+"Pour éviter qu'un serveur de tuiles personnalisé ne soit enregistré dans "
+"la base de données (``app_config.default_tile_provider = 'custom'``) dans"
+" ce cas, supprimez les variables avant de mettre à jour FitTrackee et de "
+"lancer l'application."
+
+#: ../source/installation/upgrade.rst:325
 msgid ""
 "If the server is not listed, the variables beginning with "
 "`CUSTOM_TILE_PROVIDER_ <environments_variables.html#envvar-"

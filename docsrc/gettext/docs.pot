@@ -9,7 +9,7 @@ msgstr ""
 "Project-Id-Version: FitTrackee 1.4.0\n"
 "\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 23:41+0100\n"
+"POT-Creation-Date: 2026-12-07 00:52+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17175,7 +17175,11 @@ msgstr ""
 msgid "If a server was configured and it matches one of the preconfigured servers (see the `list <map_tile_providers.html>`__), the variables can be removed. In the case of **Thunderforest** and **Stadia Maps** tile servers, the corresponding API key must be set (`THUNDERFOREST_API_KEY <environments_variables.html#envvar-THUNDERFOREST_API_KEY>`__ and/or `STADIAMAPS_API_KEY <environments_variables.html#envvar-STADIAMAPS_API_KEY>`__)."
 msgstr ""
 
-#: ../source/installation/upgrade.rst:321
+#: ../source/installation/upgrade.rst:323
+msgid "To prevent a custom tile provider from being stored to the database in this case (``app_config.default_tile_provider = 'custom'``), remove the variables before updating FitTrackee and running the application."
+msgstr ""
+
+#: ../source/installation/upgrade.rst:325
 msgid "If the server is not listed, the variables beginning with `CUSTOM_TILE_PROVIDER_ <environments_variables.html#envvar-CUSTOM_TILE_PROVIDER_ATTRIBUTION>`__ must be set in place of the previous ones, which are now deprecated and will be removed in a future version."
 msgstr ""
 

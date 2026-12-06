@@ -318,4 +318,8 @@ Depending on the existing configuration prior to the upgrade, several options ar
 
 - If no server was configured, no changes are necessary. The **OpenStreetMap** tile server will continue to be used.
 - If a server was configured and it matches one of the preconfigured servers (see the `list <map_tile_providers.html>`__), the variables can be removed. In the case of **Thunderforest** and **Stadia Maps** tile servers, the corresponding API key must be set (`THUNDERFOREST_API_KEY <environments_variables.html#envvar-THUNDERFOREST_API_KEY>`__ and/or `STADIAMAPS_API_KEY <environments_variables.html#envvar-STADIAMAPS_API_KEY>`__).
+
+  .. warning::
+    To prevent a custom tile provider from being stored to the database in this case (``app_config.default_tile_provider = 'custom'``), remove the variables before updating FitTrackee and running the application.
+
 - If the server is not listed, the variables beginning with `CUSTOM_TILE_PROVIDER_ <environments_variables.html#envvar-CUSTOM_TILE_PROVIDER_ATTRIBUTION>`__ must be set in place of the previous ones, which are now deprecated and will be removed in a future version.
