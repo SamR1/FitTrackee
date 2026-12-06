@@ -80,6 +80,8 @@ class WorkoutKmlService(WorkoutGpxService):
                 .get("SchemaData", {})
                 .get("gx:SimpleArrayData", [])
             )
+            if isinstance(extended_data, dict):
+                extended_data = [extended_data]
             for data in extended_data:
                 if data["@name"] == "heartrate":
                     heart_rates = data["gx:value"]

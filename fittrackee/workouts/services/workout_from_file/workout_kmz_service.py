@@ -1,11 +1,18 @@
 import zipfile
 from typing import IO, TYPE_CHECKING
 
+from flask import current_app
+
+from fittrackee.files import check_mime_type
+from fittrackee.workouts.constants import WORKOUT_FILE_DETECTED_MIMETYPES
+
 from ...exceptions import WorkoutFileException
 from .workout_kml_service import WorkoutKmlService
 
 if TYPE_CHECKING:
     import gpxpy.gpx
+
+EXCEEDING_SIZE_ERROR = "doc.kml in kmz file exceeds size limit"
 
 
 class WorkoutKmzService(WorkoutKmlService):
@@ -30,10 +37,29 @@ class WorkoutKmzService(WorkoutKmlService):
             return super().parse_file(workout_file, segments_creation_event)
 
         with zipfile.ZipFile(workout_file, "r") as kmz_ref:
-            try:
-                kml_content = kmz_ref.open("doc.kml")
-            except KeyError as e:
+            docs = [
+                info
+                for info in kmz_ref.infolist()
+                if info.filename == "doc.kml"
+            ]
+            if len(docs) != 1:
                 raise WorkoutFileException(
                     "error", "error when parsing kmz file"
-                ) from e
+                )
+
+            max_size = current_app.config["max_single_file_size"]
+            doc = docs[0]
+            if doc.file_size > max_size:
+                raise WorkoutFileException("error", EXCEEDING_SIZE_ERROR)
+
+            kml_content = kmz_ref.open("doc.kml")
+            read_data = kml_content.read(max_size + 1)
+            if len(read_data) > max_size:
+                raise WorkoutFileException("error", EXCEEDING_SIZE_ERROR)
+
+            kml_content.seek(0)
+            check_mime_type(
+                "kml", kml_content, WORKOUT_FILE_DETECTED_MIMETYPES
+            )
+
         return super().parse_file(kml_content, segments_creation_event)
