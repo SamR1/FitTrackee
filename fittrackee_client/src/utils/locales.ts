@@ -96,32 +96,32 @@ export const localeFromLanguage: Record<TLanguage, Locale> = {
 
 export const languageLabels: Record<TLanguage, string> = {
   // be: 'Беларуская мова', // Belarusian
-  bg: 'български (50%)', // Bulgarian
+  bg: 'български (48%)', // Bulgarian
   // bn: 'বাংলা',  // Bengali
-  ca: 'Català (57%)', // Catalan
-  cs: 'Česky (48%)', // Czech
+  ca: 'Català (55%)', // Catalan
+  cs: 'Česky (47%)', // Czech
   // da: 'Dansk', // Danish
-  de: 'Deutsch', // German
+  de: 'Deutsch (94%)', // German
   en: 'English',
-  es: 'Español (66%)', // Spanish
-  eu: 'Euskara', // Basque
+  es: 'Español (64%)', // Spanish
+  eu: 'Euskara (96%)', // Basque
   fr: 'Français', // French
-  gl: 'Galego', // Galician
-  hr: 'Hrvatski', // Croatian
-  it: 'Italiano (99%)', // Italian
+  gl: 'Galego (96%)', // Galician
+  hr: 'Hrvatski (96%)', // Croatian
+  it: 'Italiano (95%)', // Italian
   // lt: 'Lietuvių kalba', // Lithuanian
-  nl: 'Nederlands (99%)', // Dutch
-  nb: 'Norsk bokmål (42%)', // Norwegian Bokmål
-  pl: 'Polski (99%)', // Polish
-  pt: 'Português (50%)', // Portuguese
-  ru: 'Русский (94%)', // Russian
+  nl: 'Nederlands (95%)', // Dutch
+  nb: 'Norsk bokmål (40%)', // Norwegian Bokmål
+  pl: 'Polski (95%)', // Polish
+  pt: 'Português (48%)', // Portuguese
+  ru: 'Русский (90%)', // Russian
   // sl: 'Slovenščina', // Slovenian
   // sv: 'Svenska', // Swedish
   // fi: 'Suomi', // Finnish
   kab: 'Taqbaylit (5%)', // Kabyle
-  tr: 'Türkçe', // Turkish
+  tr: 'Türkçe (94%)', // Turkish
   // ta: 'தமிழ்', // Tamil
-  zh_Hans: '中文（简体）(99%)', // Chinese (Simplified Han script)
+  zh_Hans: '中文（简体）(94%)', // Chinese (Simplified Han script)
 }
 
 export const availableLanguages = Object.keys(languageLabels).map((l) => {
