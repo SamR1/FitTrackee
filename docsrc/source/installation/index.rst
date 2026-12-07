@@ -70,7 +70,7 @@ Prerequisites
 
     - `Docker <https://docs.docker.com/get-started/>`__ and `Docker Compose <https://docs.docker.com/compose/>`__ v2.30+
 
-  - for production:
+  - in production:
 
     - SSL certificate (required for cookie-based authentication)
 
