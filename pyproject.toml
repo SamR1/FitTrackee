@@ -8,7 +8,7 @@ readme = "README.md"
 homepage = "https://codeberg.org/FitTrackee/FitTrackee"
 documentation = "https://docs.fittrackee.org"
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Web Environment",
     "Framework :: Flask",
     "License :: OSI Approved :: GNU Affero General Public License v3",
