@@ -2,6 +2,8 @@
   "ERROR": {
     "<time> is missing in gpx file": "<time> gedeelte ontbreekt in het .gpx bestand.",
     "Error when updating elevation data source": "Error bij het updaten van hoogtedatabron",
+    "IMAGE_PIXELS_SIZE_ERROR": "Beeld grootte ({filePixels} pixels) overschrijdt de maximum limiet ({maxPixels} pixels).",
+    "INVALID_REDIRECT_URI_SCHEME": "Ongeldig redirect URL schema",
     "Network Error": "Netwerkfout.",
     "UNKNOWN": "Fout. Probeer opnieuw of contacteer de administrator.",
     "a maximum of 5 pieces of Misc equipment can be added": "Maximum 5 stuks \"Overige\" materialen kunnen worden toegevoegd.",
@@ -11,6 +13,7 @@
     "comment already suspended": "De reactie is reeds geblokkeerd, gelieve de pagina te vernieuwen.",
     "comment has been reactivated after appeal": "De reactie is geheractiveerd na beroep.",
     "completed request already exists": "Er bestaat al een voltooide export aanvraag.",
+    "default tile provider cannot be disabled, please set another provider as default first": "De standaard tegel aanbieder kan niet uitgeschakeld worden, gelieve eerst een andere aanbieder als standaard te zetten.",
     "email: valid email must be provided": "Email: een geldige email is vereist.",
     "equipment already exists with the same label": "Materiaal met hetzelfde label bestaat al.",
     "equipment type is inactive": "Materiaaltype is inactief.",
