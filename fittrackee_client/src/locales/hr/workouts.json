@@ -47,9 +47,16 @@
   "DURATION": "vrijeme",
   "EDIT_WORKOUT": "Uredi aktivnost",
   "ELEVATION": "elevacija",
+  "ELEVATION_DATA_PROCESSING": {
+    "LABEL": "Obrada podataka o visini",
+    "PROCESSING_WORKOUT": "obrada aktivnosti…",
+    "flat_window": "izglađeni podaci",
+    "none": "ništa"
+  },
   "ELEVATION_DATA_SOURCE": {
     "CHANGE_SOURCE": "Promijeni izvor podataka o elevaciji",
     "LABEL": "Podatci elevacije ažurirani sa",
+    "MODAL_LABEL": "Ažuriraj podatke o visini",
     "file": "Iz datoteke",
     "open_elevation": "OpenElevation",
     "valhalla": "Valhalla"
@@ -161,9 +168,15 @@
   "SPEED": "brzina",
   "SPEED_INSTEAD_OF_PACE": "brzina umjesto tempa",
   "SPORT": "sport | sportovi",
+  "SPORTS_STATS": "Sportska statistika",
   "START": "polazna točka",
   "START_AND_FINISH": "polazna točka i odredište",
   "START_ELEVATION_AT_ZERO": "započni elevacijsku os na nuli",
+  "STATS_FROM_FILE": {
+    "false": "izračunati podaci",
+    "partial": "podaci djelomično izvučeni iz datoteke",
+    "true": "podaci izvađeni iz datoteke"
+  },
   "SUPPORTED_FILE_EXTENSIONS": "podržane ekstenzije",
   "SUSPENDED_BY_ADMIN": "Aktivnost je suspendirana od strane administratora.",
   "TITLE": "naslov",
@@ -176,6 +189,8 @@
   "TOTAL_DURATION": "ukupno vrijeme",
   "TOTAL_WORKOUTS_LIMIT_EXCEEDED": "broj aktivnosti je prekoračen, prikazuju se samo najnovije aktivnosti",
   "TOTAL_WORKOUTS_WITH_LOCATION": "ukupan broj aktivnosti sa lokacijom",
+  "TRANSITION": "prijelaz",
+  "TRANSITION_CAPITALIZED": "Prijelaz",
   "UNITS": {
     "bpm": {
       "LABEL": "kontrakcija u minuti",
