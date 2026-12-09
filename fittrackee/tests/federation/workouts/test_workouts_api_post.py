@@ -43,7 +43,7 @@ class TestFederationPostWorkoutWithoutGpx(ApiTestCaseMixin):
                     workout_visibility=VisibilityLevel.FOLLOWERS_AND_REMOTE.value,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         send_to_remote_inbox_mock.send.assert_not_called()
@@ -74,7 +74,7 @@ class TestFederationPostWorkoutWithoutGpx(ApiTestCaseMixin):
                     workout_visibility=VisibilityLevel.FOLLOWERS.value,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         send_to_remote_inbox_mock.send.assert_not_called()
@@ -107,7 +107,7 @@ class TestFederationPostWorkoutWithoutGpx(ApiTestCaseMixin):
                     workout_visibility=VisibilityLevel.PRIVATE.value,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         send_to_remote_inbox_mock.send.assert_not_called()
@@ -148,7 +148,7 @@ class TestFederationPostWorkoutWithoutGpx(ApiTestCaseMixin):
                     workout_visibility=workout_visibility.value,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         workout_activity, _ = user_1.workouts[0].get_activities(
@@ -194,7 +194,7 @@ class TestFederationPostWorkoutWithoutGpx(ApiTestCaseMixin):
                     workout_visibility=workout_visibility.value,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         _, note_activity = user_1.workouts[0].get_activities(
@@ -229,7 +229,7 @@ class TestFederationPostWorkoutWithoutGpx(ApiTestCaseMixin):
                     workout_visibility=VisibilityLevel.PUBLIC,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         workout = Workout.query.one()
@@ -269,10 +269,10 @@ class TestFederationPostWorkoutWithGpx(ApiTestCaseMixin):
                     f'"{VisibilityLevel.FOLLOWERS_AND_REMOTE.value}"}}'
                 ),
             ),
-            headers=dict(
-                content_type="multipart/form-data",
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={
+                "content_type": "multipart/form-data",
+                "X-CSRF-TOKEN": auth_token,
+            },
         )
 
         send_to_remote_inbox_mock.send.assert_not_called()
@@ -303,10 +303,10 @@ class TestFederationPostWorkoutWithGpx(ApiTestCaseMixin):
                     f'"{VisibilityLevel.FOLLOWERS.value}"}}'
                 ),
             ),
-            headers=dict(
-                content_type="multipart/form-data",
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={
+                "content_type": "multipart/form-data",
+                "X-CSRF-TOKEN": auth_token,
+            },
         )
 
         send_to_remote_inbox_mock.send.assert_not_called()
@@ -337,10 +337,10 @@ class TestFederationPostWorkoutWithGpx(ApiTestCaseMixin):
                     f'"{VisibilityLevel.PRIVATE.value}"}}'
                 ),
             ),
-            headers=dict(
-                content_type="multipart/form-data",
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={
+                "content_type": "multipart/form-data",
+                "X-CSRF-TOKEN": auth_token,
+            },
         )
 
         send_to_remote_inbox_mock.send.assert_not_called()
@@ -371,10 +371,10 @@ class TestFederationPostWorkoutWithGpx(ApiTestCaseMixin):
                     f'"{VisibilityLevel.FOLLOWERS_AND_REMOTE.value}"}}'
                 ),
             ),
-            headers=dict(
-                content_type="multipart/form-data",
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={
+                "content_type": "multipart/form-data",
+                "X-CSRF-TOKEN": auth_token,
+            },
         )
 
         workout_activity, _ = user_1.workouts[0].get_activities(
@@ -412,10 +412,10 @@ class TestFederationPostWorkoutWithGpx(ApiTestCaseMixin):
                     f'"{VisibilityLevel.FOLLOWERS_AND_REMOTE.value}"}}'
                 ),
             ),
-            headers=dict(
-                content_type="multipart/form-data",
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={
+                "content_type": "multipart/form-data",
+                "X-CSRF-TOKEN": auth_token,
+            },
         )
 
         _, note_activity = user_1.workouts[0].get_activities(
@@ -450,10 +450,10 @@ class TestFederationPostWorkoutWithGpx(ApiTestCaseMixin):
                     f'"{VisibilityLevel.FOLLOWERS_AND_REMOTE.value}"}}'
                 ),
             ),
-            headers=dict(
-                content_type="multipart/form-data",
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={
+                "content_type": "multipart/form-data",
+                "X-CSRF-TOKEN": auth_token,
+            },
         )
 
         workout = Workout.query.one()
@@ -497,10 +497,10 @@ class TestFederationPostWorkoutWithZipArchive(ApiTestCaseMixin):
                         f'"{VisibilityLevel.FOLLOWERS_AND_REMOTE.value}"}}'
                     ),
                 ),
-                headers=dict(
-                    content_type="multipart/form-data",
-                    Authorization=f"Bearer {auth_token}",
-                ),
+                headers={
+                    "content_type": "multipart/form-data",
+                    "X-CSRF-TOKEN": auth_token,
+                },
             )
 
             assert send_to_remote_inbox_mock.send.call_count == 3
@@ -551,10 +551,10 @@ class TestFederationPostWorkoutWithZipArchive(ApiTestCaseMixin):
                         f'"{VisibilityLevel.FOLLOWERS_AND_REMOTE.value}"}}'
                     ),
                 ),
-                headers=dict(
-                    content_type="multipart/form-data",
-                    Authorization=f"Bearer {auth_token}",
-                ),
+                headers={
+                    "content_type": "multipart/form-data",
+                    "X-CSRF-TOKEN": auth_token,
+                },
             )
 
             assert send_to_remote_inbox_mock.send.call_count == 3
@@ -611,10 +611,10 @@ class TestFederationPostWorkoutWithZipArchive(ApiTestCaseMixin):
                             f'"{VisibilityLevel.FOLLOWERS_AND_REMOTE.value}"}}'
                         ),
                     ),
-                    headers=dict(
-                        content_type="multipart/form-data",
-                        Authorization=f"Bearer {auth_token}",
-                    ),
+                    headers={
+                        "content_type": "multipart/form-data",
+                        "X-CSRF-TOKEN": auth_token,
+                    },
                 )
 
             assert (
@@ -655,10 +655,10 @@ class TestFederationPostWorkoutWithZipArchive(ApiTestCaseMixin):
                             f'"{VisibilityLevel.FOLLOWERS_AND_REMOTE.value}"}}'
                         ),
                     ),
-                    headers=dict(
-                        content_type="multipart/form-data",
-                        Authorization=f"Bearer {auth_token}",
-                    ),
+                    headers={
+                        "content_type": "multipart/form-data",
+                        "X-CSRF-TOKEN": auth_token,
+                    },
                 )
 
         workouts = Workout.query.order_by(Workout.workout_date.desc()).all()

@@ -52,9 +52,7 @@ class TestPostWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
                     text_visibility=VisibilityLevel.FOLLOWERS,
                 )
             ),
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -89,9 +87,7 @@ class TestPostWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
                     text_visibility=VisibilityLevel.FOLLOWERS_AND_REMOTE,
                 )
             ),
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -128,9 +124,7 @@ class TestPostWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
                     text_visibility=VisibilityLevel.FOLLOWERS_AND_REMOTE,
                 )
             ),
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 201
@@ -182,9 +176,7 @@ class TestPostWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
                     reply_to=comment.short_id,
                 )
             ),
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 201
@@ -227,9 +219,7 @@ class TestPostWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
                     text_visibility=input_workout_visibility,
                 )
             ),
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         send_to_remote_inbox_mock.send.assert_not_called()
@@ -260,9 +250,7 @@ class TestPostWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
                     text_visibility=VisibilityLevel.FOLLOWERS_AND_REMOTE,
                 )
             ),
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         send_to_remote_inbox_mock.send.assert_not_called()
@@ -298,9 +286,7 @@ class TestPostWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
                     text_visibility=VisibilityLevel.FOLLOWERS_AND_REMOTE,
                 )
             ),
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         note_activity = Comment.query.one().get_activity(
@@ -344,9 +330,7 @@ class TestPostWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
                     text_visibility=VisibilityLevel.FOLLOWERS_AND_REMOTE,
                 )
             ),
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         note_activity = Comment.query.one().get_activity(
@@ -390,9 +374,7 @@ class TestPostWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
                     text_visibility=VisibilityLevel.FOLLOWERS_AND_REMOTE,
                 )
             ),
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         note_activity = Comment.query.one().get_activity(
@@ -431,7 +413,7 @@ class TestPostWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
                     text_visibility=VisibilityLevel.PUBLIC,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         new_comment = Comment.query.filter_by(
@@ -471,9 +453,7 @@ class TestGetWorkoutCommentAsUser(
         response = client.get(
             f"/api/comments/{comment.short_id}",
             content_type="application/json",
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -510,9 +490,7 @@ class TestGetWorkoutCommentAsFollower(
         response = client.get(
             f"/api/comments/{comment.short_id}",
             content_type="application/json",
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -549,9 +527,7 @@ class TestGetWorkoutCommentAsRemoteFollower(
         response = client.get(
             f"/api/comments/{comment.short_id}",
             content_type="application/json",
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -585,9 +561,7 @@ class TestGetWorkoutCommentAsOwner(
         response = client.get(
             f"/api/comments/{comment.short_id}",
             content_type="application/json",
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -660,7 +634,7 @@ class TestGetWorkoutCommentWithReplies(
         response = client.get(
             f"/api/comments/{comment.short_id}",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -695,9 +669,7 @@ class TestGetWorkoutCommentsAsUser(GetWorkoutCommentsTestCase):
         response = client.get(
             f"/api/workouts/{workout_cycling_user_2.short_id}/comments",
             content_type="application/json",
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_comments_response(response, expected_comments=[])
@@ -731,9 +703,7 @@ class TestGetWorkoutCommentsAsFollower(GetWorkoutCommentsTestCase):
         response = client.get(
             f"/api/workouts/{workout_cycling_user_2.short_id}/comments",
             content_type="application/json",
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_comments_response(response, expected_comments=[])
@@ -772,9 +742,7 @@ class TestGetWorkoutCommentsAsFollower(GetWorkoutCommentsTestCase):
         response = client.get(
             f"/api/workouts/{workout_cycling_user_2.short_id}/comments",
             content_type="application/json",
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_comments_response(
@@ -808,9 +776,7 @@ class TestGetWorkoutCommentsAsOwner(GetWorkoutCommentsTestCase):
         response = client.get(
             f"/api/workouts/{workout_cycling_user_2.short_id}/comments",
             content_type="application/json",
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_comments_response(
@@ -983,7 +949,7 @@ class TestGetWorkoutComments(GetWorkoutCommentsTestCase):
 
         response = client.get(
             f"/api/workouts/{workout_cycling_user_2.short_id}/comments",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1029,9 +995,7 @@ class TestGetWorkoutCommentWithMention(
         response = client.get(
             f"/api/comments/{comment.short_id}",
             content_type="application/json",
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1071,7 +1035,7 @@ class TestGetWorkoutsCommentsWithReplies(
         response = client.get(
             f"/api/workouts/{workout_cycling_user_1.short_id}/comments",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1110,7 +1074,7 @@ class TestDeleteWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
 
         response = client.delete(
             f"/api/comments/{comment.short_id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -1146,7 +1110,7 @@ class TestDeleteWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
 
         client.delete(
             f"/api/comments/{comment.short_id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         send_to_remote_inbox_mock.send.assert_not_called()
@@ -1177,7 +1141,7 @@ class TestDeleteWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
 
         client.delete(
             f"/api/comments/{comment.short_id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         send_to_remote_inbox_mock.send.assert_not_called()
@@ -1213,7 +1177,7 @@ class TestDeleteWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
 
         client.delete(
             f"/api/comments/{comment.short_id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         send_to_remote_inbox_mock.send.assert_called_once_with(
@@ -1253,7 +1217,7 @@ class TestDeleteWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
 
         client.delete(
             f"/api/comments/{comment.short_id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         note_activity = comment.get_activity(activity_type="Delete")
@@ -1294,7 +1258,7 @@ class TestDeleteWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
 
         client.delete(
             f"/api/comments/{comment.short_id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         note_activity = comment.get_activity(activity_type="Delete")
@@ -1332,7 +1296,7 @@ class TestDeleteWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
 
         client.delete(
             f"/api/comments/{comment.short_id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert Mention.query.filter_by(comment_id=comment_id).all() == []
@@ -1369,7 +1333,7 @@ class TestPatchWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
             f"/api/comments/{comment.short_id}",
             content_type="application/json",
             data=json.dumps(dict(text=self.random_string())),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1411,7 +1375,7 @@ class TestPatchWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
             f"/api/comments/{comment.short_id}",
             content_type="application/json",
             data=json.dumps(dict(text=f"@{remote_user.fullname} bar")),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1458,7 +1422,7 @@ class TestPatchWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
             f"/api/comments/{comment.short_id}",
             content_type="application/json",
             data=json.dumps(dict(text=self.random_string())),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1502,7 +1466,7 @@ class TestPatchWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
             f"/api/comments/{comment.short_id}",
             content_type="application/json",
             data=json.dumps(dict(text=self.random_string())),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1545,7 +1509,7 @@ class TestPatchWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
             f"/api/comments/{comment.short_id}",
             content_type="application/json",
             data=json.dumps(dict(text=f"@{remote_user.fullname}")),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         new_comment = Comment.query.filter_by(
@@ -1593,7 +1557,7 @@ class TestPatchWorkoutComment(CommentMixin, ApiTestCaseMixin, BaseTestMixin):
             data=json.dumps(
                 dict(text=f"@{remote_user.fullname} @{remote_user_2.fullname}")
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         new_comment = Comment.query.filter_by(

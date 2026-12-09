@@ -6,6 +6,7 @@ from sqlalchemy import func
 
 from fittrackee import db
 from fittrackee.federation.utils.user import get_user_from_username
+from fittrackee.oauth2.models import OAuth2Token
 from fittrackee.reports.models import ReportAction
 from fittrackee.users.constants import (
     ADMINISTRATOR_NOTIFICATION_TYPES,
@@ -54,6 +55,8 @@ class UserManagerService:
     def _reset_user_password(user: User) -> str:
         new_password = secrets.token_urlsafe(30)
         user.password = user.generate_password_hash(new_password)
+        user.token_version += 1
+        OAuth2Token.revoke_all_clients_tokens_for_user(user.id)
         return new_password
 
     @staticmethod

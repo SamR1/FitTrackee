@@ -17,7 +17,7 @@ class TestGetAllStats(ApiTestCaseMixin):
 
         response = client.get(
             "/api/stats/all",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200

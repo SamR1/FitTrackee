@@ -22,7 +22,7 @@ class TestGetFollowRequestWithFederation(ApiTestCaseMixin):
         response = client.get(
             "/api/follow-requests",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -50,7 +50,7 @@ class TestGetFollowRequestWithFederation(ApiTestCaseMixin):
         response = client.get(
             "/api/follow-requests",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -138,7 +138,7 @@ class TestAcceptLocalFollowRequestWithFederation(FollowRequestTestCase):
         client.post(
             f"/api/follow-requests/{user_2.username}/accept",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         send_to_remote_inbox_mock.send.assert_not_called()
@@ -184,7 +184,7 @@ class TestAcceptRemoteFollowRequestWithFederation(
         client.post(
             f"/api/follow-requests/{remote_actor.fullname}/accept",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         follow_request = FollowRequest.query.filter_by(
@@ -275,7 +275,7 @@ class TestRejectLocalFollowRequestWithFederation(FollowRequestTestCase):
         client.post(
             f"/api/follow-requests/{user_2.username}/reject",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         send_to_remote_inbox_mock.send.assert_not_called()
@@ -321,7 +321,7 @@ class TestRejectRemoteFollowRequestWithFederation(
         client.post(
             f"/api/follow-requests/{remote_actor.fullname}/reject",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         follow_request = FollowRequest.query.filter_by(

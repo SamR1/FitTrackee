@@ -8,13 +8,15 @@ Account
 .. versionchanged:: 0.6.0 email change
 .. versionchanged:: 0.7.13 data export
 .. versionchanged:: 0.10.0 notification when data export is completed
+.. versionchanged:: 1.4.0 sessions invalidation on password update
 
 Users can create, update and deleted their account.
 
 .. figure:: ../_images/user-account-edition.png
    :alt: User account edition on FitTrackee
 
-They can reset his password, can change their email address and update their profile image.
+| They can reset his password, can change their email address and update their profile image.
+| On password update, all sessions are logged out and  if any third-party applications are configured, OAuth2 tokens are revoked.
 
 | They can also request the export of their data.
 | It generates a zip archive containing 2 ``json`` files (user info and workouts data) and all uploaded files.
@@ -39,6 +41,7 @@ Preferences
 .. versionchanged:: 0.11.0 preferred displayed for charts
 .. versionchanged:: 1.1.0 missing elevation processing
 .. versionchanged:: 1.3.0 added media visibility
+.. versionchanged:: 1.4.0 added workout statistics from ``.fit`` file and default tile provider, updated elevation processing
 
 .. figure:: ../_images/user-preferences.png
    :alt: User Preferences on FitTrackee
@@ -55,6 +58,7 @@ For account, it is possible to set:
 
 For workouts, it is possible to choose:
 
+- default tile provider
 - between metric system and imperial system for distance, elevation and speed display
 - to display or hide ascent records and total on Dashboard
 - the preferred display for workout chart:
@@ -62,20 +66,37 @@ For workouts, it is possible to choose:
   - all data on a single chart
   - each data displayed on a different chart
 
+- workout statistics (.fit files only):
+
+  - calculated (default)
+  - from file (preferences for calculating maximum speed and for the source and processing of elevation data will be ignored)
+
 - elevation chart axis start: zero or minimum altitude
 - to exclude extreme values (which may be GPS errors) when calculating the maximum speed (by default, extreme values are excluded)
 
   .. note::
     Changing this preference will only affect next file uploads.
 
-- missing elevation processing if an elevation service is set:
+- elevation source on creation if an elevation service is set:
 
-  - none
-  - OpenElevation (raw data)
-  - OpenElevation (smoothed data)
+  - none (elevation data from file)
+  - OpenElevation
   - Valhalla
 
+- smoothing elevation on creation:
+
+  - no processing
+  - smooth data
+
+- for the data source and processing, include only the workouts for which elevation data is missing:
+
+  - no (all workouts will be created based on elevation preferences)
+  - yes (only workouts for which elevation data is missing will be created based on elevation preferences)
+
 - default visibility for workout data, media (photos), analysis, map and heart rate.
+
+  .. note::
+    | These visibility settings can be customized for each sport in the sports preferences.
 
 The type of events that generate segment when uploading .fit files can also be set:
 
@@ -90,6 +111,7 @@ Sports preferences
 .. versionadded:: 0.5.0
 .. versionchanged:: 0.8.0 added default equipment
 .. versionchanged:: 1.1.0 added pace/speed display
+.. versionchanged:: 1.4.0 added visibility levels
 
 .. figure:: ../_images/sport-preference.png
    :alt: Sport Preferences on FitTrackee
@@ -105,6 +127,7 @@ The following sport preferences can be set:
   - pace
   - speed
   - pace and speed
+- set default visibility for workout data, media (photos), analysis and map.
 
   .. note::
     | If a sport is disabled by an administrator, it can not be enabled by a user. In this case, it will only appear in preferences if the user has workouts and only sport color can be changed.

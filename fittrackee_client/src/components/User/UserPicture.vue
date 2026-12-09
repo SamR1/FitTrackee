@@ -16,7 +16,6 @@
   import { computed, toRefs } from 'vue'
 
   import type { IUserLightProfile, IUserProfile } from '@/types/user'
-  import { getApiUrl } from '@/utils'
   import { getUserName } from '@/utils/user'
 
   interface Props {
@@ -27,7 +26,7 @@
 
   const authUserPictureUrl = computed(() =>
     props.user.picture
-      ? `${getApiUrl()}users/${getUserName(user.value)}/picture?${Date.now()}`
+      ? `/api/users/${getUserName(user.value)}/picture?${Date.now()}`
       : ''
   )
 </script>

@@ -26,7 +26,7 @@ class TestGetLocalUsers(ApiTestCaseMixin):
         response = client.get(
             "/api/users",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -60,7 +60,7 @@ class TestGetLocalUsers(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/users?q={input_username}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -91,7 +91,7 @@ class TestGetRemoteUsers(ApiTestCaseMixin):
         response = client.get(
             "/api/users/remote",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -114,7 +114,7 @@ class TestGetRemoteUsers(ApiTestCaseMixin):
             response = client.get(
                 f"/api/users/remote?q=@{remote_user.fullname}",
                 content_type="application/json",
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         assert response.status_code == 200
@@ -145,7 +145,7 @@ class TestGetRemoteUsers(ApiTestCaseMixin):
             client.get(
                 f"/api/users/remote?q=@{remote_user.fullname}",
                 content_type="application/json",
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         update_remote_user_mock.assert_called_with(remote_user.actor)
@@ -163,7 +163,7 @@ class TestGetRemoteUsers(ApiTestCaseMixin):
             client.get(
                 f"/api/users/remote?q={user_2.username}",
                 content_type="application/json",
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         update_remote_user_mock.assert_not_called()
@@ -191,7 +191,7 @@ class TestGetRemoteUsers(ApiTestCaseMixin):
             response = client.get(
                 f"/api/users/remote?q=@{random_actor.fullname}",
                 content_type="application/json",
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         assert response.status_code == 200
@@ -224,7 +224,7 @@ class TestGetRemoteUsers(ApiTestCaseMixin):
             response = client.get(
                 f"/api/users/remote?q=@{random_actor.fullname}",
                 content_type="application/json",
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         assert response.status_code == 200
@@ -251,7 +251,7 @@ class TestDeleteUser(ApiTestCaseMixin):
 
         client.delete(
             f"/api/users/{user_2.username}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert Actor.query.filter_by(id=actor_id).first() is None
@@ -273,7 +273,7 @@ class TestGetRemoteUser(ApiTestCaseMixin):
             response = client.get(
                 f"/api/users/@{random_actor.fullname}",
                 content_type="application/json",
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         self.assert_404_with_entity(response, "user")
@@ -290,7 +290,7 @@ class TestGetRemoteUser(ApiTestCaseMixin):
             response = client.get(
                 f"/api/users/@{remote_user.fullname}",
                 content_type="application/json",
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         assert response.status_code == 200
@@ -311,7 +311,7 @@ class TestGetRemoteUser(ApiTestCaseMixin):
             client.get(
                 f"/api/users/@{remote_user.fullname}",
                 content_type="application/json",
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         update_remote_user_mock.assert_called_with(remote_user.actor)
@@ -345,7 +345,7 @@ class TestUpdateUser(ApiTestCaseMixin):
             f"/api/users/{user_2.username}",
             content_type="application/json",
             data=json.dumps(dict(admin=True)),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -370,7 +370,7 @@ class TestUpdateUser(ApiTestCaseMixin):
             f"/api/users/@{remote_user.fullname}",
             content_type="application/json",
             data=json.dumps(dict(admin=True)),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)

@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Dict, Set
 from unittest.mock import Mock, patch
 
-import jwt
 import pytest
 from flask import Flask
 from jsonschema import ValidationError
@@ -13,7 +12,11 @@ from sqlalchemy.exc import IntegrityError
 from time_machine import travel
 
 from fittrackee import db
-from fittrackee.constants import ElevationDataSource, PaceSpeedDisplay
+from fittrackee.constants import (
+    ElevationDataSource,
+    ElevationProcessing,
+    PaceSpeedDisplay,
+)
 from fittrackee.equipments.models import Equipment
 from fittrackee.federation.exceptions import FederationDisabledException
 from fittrackee.files import get_absolute_file_path
@@ -36,13 +39,13 @@ from fittrackee.users.models import (
     UserTask,
 )
 from fittrackee.users.roles import UserRole
+from fittrackee.visibility_levels import VisibilityLevel
 from fittrackee.workouts.models import Sport, Workout
 
 from ..mixins import (
     EquipmentMixin,
     RandomMixin,
     ReportMixin,
-    TokenMixin,
     UserTaskMixin,
     WorkoutMixin,
 )
@@ -149,14 +152,46 @@ class UserModelAssertMixin:
         assert serialized_user["picture"] is False
 
     @staticmethod
-    def assert_workouts_keys_are_present(serialized_user: Dict) -> None:
-        assert "nb_sports" in serialized_user
-        assert "nb_workouts" in serialized_user
-        assert "records" in serialized_user
-        assert "sports_list" in serialized_user
-        assert "total_ascent" in serialized_user
-        assert "total_distance" in serialized_user
-        assert "total_duration" in serialized_user
+    def assert_workouts_keys_are_not_present(serialized_user: Dict) -> None:
+        assert "nb_sports" not in serialized_user
+        assert "records" not in serialized_user
+        assert "sports_list" not in serialized_user
+        assert "total_ascent" not in serialized_user
+        assert "total_distance" not in serialized_user
+        assert "total_duration" not in serialized_user
+
+    @staticmethod
+    def assert_preferences_keys_are_not_present(serialized_user: Dict) -> None:
+        # UI preferences
+        assert "language" not in serialized_user
+        assert "use_dark_mode" not in serialized_user
+        assert "timezone" not in serialized_user
+        assert "date_format" not in serialized_user
+        assert "weekm" not in serialized_user
+        # Account preferences
+        assert "manually_approves_followers" not in serialized_user
+        assert "hide_profile_in_users_directory" not in serialized_user
+        # Workouts preferences
+        assert "default_tile_provider" not in serialized_user
+        assert "imperial_units" not in serialized_user
+        assert "display_ascent" not in serialized_user
+        assert "split_workout_charts" not in serialized_user
+        assert "start_elevation_at_zero" not in serialized_user
+        assert "workout_stats_from_file" not in serialized_user
+        assert "use_raw_gpx_speed" not in serialized_user
+        assert "elevation_data_source" not in serialized_user
+        assert "elevation_processing" not in serialized_user
+        assert "process_only_missing_elevations" not in serialized_user
+        assert "workouts_visibility" not in serialized_user
+        assert "media_visibility" not in serialized_user
+        assert "analysis_visibility" not in serialized_user
+        assert "map_visibility" not in serialized_user
+        assert "hr_visibility" not in serialized_user
+        assert "calories_visibility" not in serialized_user
+        assert "segments_creation_event" not in serialized_user
+        # Message and notifications preferences preferences
+        assert "messages_preferences" not in serialized_user
+        assert "notification_preferences" not in serialized_user
 
 
 class TestUserSerializeAsAuthUser(UserModelAssertMixin):
@@ -181,28 +216,16 @@ class TestUserSerializeAsAuthUser(UserModelAssertMixin):
         self, app: Flask, user_1: User
     ) -> None:
         user_1.update_notification_preferences({"mention": True})
+
         serialized_user = user_1.serialize(current_user=user_1, light=False)
 
-        assert serialized_user["imperial_units"] == user_1.imperial_units
+        # UI preferences
         assert serialized_user["language"] == user_1.language
-        assert serialized_user["timezone"] == user_1.timezone
-        assert serialized_user["weekm"] == user_1.weekm
-        assert serialized_user["display_ascent"] == user_1.display_ascent
-        assert (
-            serialized_user["start_elevation_at_zero"]
-            == user_1.start_elevation_at_zero
-        )
-        assert serialized_user["use_raw_gpx_speed"] == user_1.use_raw_gpx_speed
         assert serialized_user["use_dark_mode"] == user_1.use_dark_mode
-        assert (
-            serialized_user["workouts_visibility"]
-            == user_1.workouts_visibility
-        )
-        assert (
-            serialized_user["analysis_visibility"]
-            == user_1.analysis_visibility
-        )
-        assert serialized_user["map_visibility"] == user_1.map_visibility
+        assert serialized_user["timezone"] == user_1.timezone
+        assert serialized_user["date_format"] == user_1.date_format
+        assert serialized_user["weekm"] == user_1.weekm
+        # Account preferences
         assert (
             serialized_user["manually_approves_followers"]
             == user_1.manually_approves_followers
@@ -211,24 +234,62 @@ class TestUserSerializeAsAuthUser(UserModelAssertMixin):
             serialized_user["hide_profile_in_users_directory"]
             == user_1.hide_profile_in_users_directory
         )
+        # Workouts preferences
         assert (
-            serialized_user["notification_preferences"]
-            == user_1.notification_preferences
+            serialized_user["default_tile_provider"]
+            == user_1.default_tile_provider
         )
-        assert serialized_user["hr_visibility"] == user_1.hr_visibility
-        assert (
-            serialized_user["segments_creation_event"]
-            == user_1.segments_creation_event
-        )
+        assert serialized_user["imperial_units"] == user_1.imperial_units
+        assert serialized_user["display_ascent"] == user_1.display_ascent
         assert (
             serialized_user["split_workout_charts"]
             == user_1.split_workout_charts
         )
-        assert serialized_user["messages_preferences"] == {}
-        assert serialized_user["missing_elevations_processing"] == "file"
+        assert (
+            serialized_user["start_elevation_at_zero"]
+            == user_1.start_elevation_at_zero
+        )
+        assert (
+            serialized_user["workout_stats_from_file"]
+            == user_1.workout_stats_from_file
+        )
+        assert serialized_user["use_raw_gpx_speed"] == user_1.use_raw_gpx_speed
+        assert (
+            serialized_user["elevation_data_source"]
+            == user_1.calculated_elevation_data_source
+        )
+        assert (
+            serialized_user["elevation_processing"]
+            == user_1.calculated_elevation_processing
+        )
+        assert (
+            serialized_user["process_only_missing_elevations"]
+            == user_1.calculated_process_only_missing_elevations
+        )
+        assert (
+            serialized_user["workouts_visibility"]
+            == user_1.workouts_visibility
+        )
+        assert serialized_user["media_visibility"] == user_1.media_visibility
+        assert (
+            serialized_user["analysis_visibility"]
+            == user_1.analysis_visibility
+        )
+        assert serialized_user["map_visibility"] == user_1.map_visibility
+        assert serialized_user["hr_visibility"] == user_1.hr_visibility
         assert (
             serialized_user["calories_visibility"]
             == user_1.calories_visibility
+        )
+        assert (
+            serialized_user["segments_creation_event"]
+            == user_1.segments_creation_event
+        )
+        # Message and notifications preferences preferences
+        assert serialized_user["messages_preferences"] == {}
+        assert (
+            serialized_user["notification_preferences"]
+            == user_1.notification_preferences
         )
 
     def test_it_returns_empty_dict_when_notification_preferences_are_none(
@@ -245,10 +306,28 @@ class TestUserSerializeAsAuthUser(UserModelAssertMixin):
 
         assert serialized_user["messages_preferences"] == {}
 
-    def test_it_returns_workouts_infos(self, app: Flask, user_1: User) -> None:
+    @pytest.mark.disable_autouse_update_records_patch
+    def test_it_returns_workouts_infos(
+        self,
+        app: Flask,
+        user_1: User,
+        sport_1_cycling: "Sport",
+        workout_cycling_user_1: "Workout",
+    ) -> None:
         serialized_user = user_1.serialize(current_user=user_1, light=False)
 
-        self.assert_workouts_keys_are_present(serialized_user)
+        assert serialized_user["nb_sports"] == 1
+        assert serialized_user["nb_workouts"] == 1
+        assert len(serialized_user["records"]) == 4
+        assert serialized_user["sports_list"] == [sport_1_cycling.id]
+        assert serialized_user["total_ascent"] == 0.0
+        assert (
+            serialized_user["total_distance"]
+            == workout_cycling_user_1.distance
+        )
+        assert serialized_user["total_duration"] == str(
+            workout_cycling_user_1.moving
+        )
 
     def test_it_returns_none_when_user_did_not_accept_default_privacy_policy(
         self, app: Flask, user_1: User
@@ -325,48 +404,149 @@ class TestUserSerializeAsAuthUser(UserModelAssertMixin):
         assert serialized_user["sanctions_count"] == 0
 
     @pytest.mark.parametrize(
-        "input_preference",
+        (
+            "input_elevation_data_source, input_elevation_processing,"
+            "input_process_only_missing_elevations,"
+            "expected_elevation_data_source, expected_elevation_processing,"
+            "expected_process_only_missing_elevations"
+        ),
         [
-            ElevationDataSource.OPEN_ELEVATION,
-            ElevationDataSource.OPEN_ELEVATION_SMOOTH,
-            ElevationDataSource.VALHALLA,
+            (
+                ElevationDataSource.OPEN_ELEVATION,
+                ElevationProcessing.FLAT_WINDOW,
+                True,
+                ElevationDataSource.OPEN_ELEVATION,
+                ElevationProcessing.FLAT_WINDOW,
+                True,
+            ),
+            (
+                ElevationDataSource.VALHALLA,
+                ElevationProcessing.NONE,
+                False,
+                ElevationDataSource.VALHALLA,
+                ElevationProcessing.NONE,
+                False,
+            ),
+            (
+                ElevationDataSource.FILE,
+                ElevationProcessing.NONE,
+                True,
+                ElevationDataSource.FILE,
+                ElevationProcessing.NONE,
+                True,
+            ),
+            (
+                ElevationDataSource.FILE,
+                ElevationProcessing.FLAT_WINDOW,
+                False,
+                ElevationDataSource.FILE,
+                ElevationProcessing.FLAT_WINDOW,
+                False,
+            ),
+            (
+                ElevationDataSource.FILE,
+                ElevationProcessing.FLAT_WINDOW,
+                True,
+                ElevationDataSource.FILE,
+                ElevationProcessing.NONE,
+                False,
+            ),
         ],
     )
-    def test_it_returns_missing_elevations_processing_as_none_when_no_elevation_service_set(  # noqa
-        self,
-        app: Flask,
-        user_1: User,
-        input_preference: "ElevationDataSource",
-    ) -> None:
-        user_1.missing_elevations_processing = input_preference
-        serialized_user = user_1.serialize(current_user=user_1, light=False)
-
-        assert (
-            serialized_user["missing_elevations_processing"]
-            == ElevationDataSource.FILE
-        )
-
-    @pytest.mark.parametrize(
-        "input_preference",
-        [
-            ElevationDataSource.OPEN_ELEVATION,
-            ElevationDataSource.OPEN_ELEVATION_SMOOTH,
-            ElevationDataSource.VALHALLA,
-        ],
-    )
-    def test_it_returns_missing_elevations_processing_when_elevation_service_set(  # noqa
+    def test_it_returns_elevation_preferences(
         self,
         app_with_open_elevation_and_valhalla_url: Flask,
         user_1: User,
-        input_preference: "ElevationDataSource",
+        input_elevation_data_source: "ElevationDataSource",
+        input_elevation_processing: "ElevationProcessing",
+        input_process_only_missing_elevations: bool,
+        expected_elevation_data_source: "ElevationDataSource",
+        expected_elevation_processing: "ElevationProcessing",
+        expected_process_only_missing_elevations: bool,
     ) -> None:
-        user_1.missing_elevations_processing = input_preference
+        user_1.elevation_data_source = input_elevation_data_source
+        user_1.elevation_processing = input_elevation_processing
+        user_1.process_only_missing_elevations = (
+            input_process_only_missing_elevations
+        )
+
+        # assert calculated values
+        assert user_1.calculated_elevation_data_source == (
+            expected_elevation_data_source
+        )
+        assert user_1.calculated_elevation_processing == (
+            expected_elevation_processing
+        )
+        assert user_1.calculated_process_only_missing_elevations == (
+            expected_process_only_missing_elevations
+        )
+
+        # serialized values
         serialized_user = user_1.serialize(current_user=user_1, light=False)
 
         assert (
-            serialized_user["missing_elevations_processing"]
-            == input_preference
+            serialized_user["elevation_data_source"]
+            == expected_elevation_data_source
         )
+        assert (
+            serialized_user["elevation_processing"]
+            == expected_elevation_processing
+        )
+        assert (
+            serialized_user["process_only_missing_elevations"]
+            == expected_process_only_missing_elevations
+        )
+
+    @pytest.mark.parametrize(
+        (
+            "input_elevation_data_source, input_elevation_processing,"
+            "input_process_only_missing_elevations,"
+            "expected_elevation_data_source, expected_elevation_processing,"
+            "expected_process_only_missing_elevations"
+        ),
+        [
+            (
+                ElevationDataSource.OPEN_ELEVATION,
+                ElevationProcessing.FLAT_WINDOW,
+                True,
+                ElevationDataSource.VALHALLA,
+                ElevationProcessing.FLAT_WINDOW,
+                True,
+            ),
+            (
+                ElevationDataSource.FILE,
+                ElevationProcessing.NONE,
+                False,
+                ElevationDataSource.FILE,
+                ElevationProcessing.NONE,
+                False,
+            ),
+        ],
+    )
+    def test_it_calculates_elevation_preferences_when_no_elevation_service_set(
+        self,
+        app: Flask,
+        user_1: User,
+        input_elevation_data_source: "ElevationDataSource",
+        input_elevation_processing: "ElevationProcessing",
+        input_process_only_missing_elevations: bool,
+        expected_elevation_data_source: "ElevationDataSource",
+        expected_elevation_processing: "ElevationProcessing",
+        expected_process_only_missing_elevations: bool,
+    ) -> None:
+        user_1.elevation_data_source = input_elevation_data_source
+        user_1.elevation_processing = ElevationProcessing.FLAT_WINDOW
+        user_1.process_only_missing_elevations = True
+
+        user_1.serialize(current_user=user_1, light=False)
+
+        assert (
+            user_1.calculated_elevation_data_source == ElevationDataSource.FILE
+        )
+        assert (
+            user_1.calculated_elevation_processing == ElevationProcessing.NONE
+        )
+        assert user_1.calculated_process_only_missing_elevations is False
 
 
 class TestUserSerializeAsAdmin(UserModelAssertMixin, ReportMixin):
@@ -398,35 +578,17 @@ class TestUserSerializeAsAdmin(UserModelAssertMixin, ReportMixin):
             current_user=user_1_admin, light=False
         )
 
-        assert "imperial_units" not in serialized_user
-        assert "language" not in serialized_user
-        assert "timezone" not in serialized_user
-        assert "weekm" not in serialized_user
-        assert "start_elevation_at_zero" not in serialized_user
-        assert "use_raw_gpx_speed" not in serialized_user
-        assert "use_dark_mode" not in serialized_user
-        assert "workouts_visibility" not in serialized_user
-        assert "analysis_visibility" not in serialized_user
-        assert "map_visibility" not in serialized_user
-        assert "hr_visibility" not in serialized_user
-        assert "manually_approves_followers" not in serialized_user
-        assert "hide_profile_in_users_directory" not in serialized_user
-        assert "notification_preferences" not in serialized_user
-        assert "segments_creation_event" not in serialized_user
-        assert "split_workout_charts" not in serialized_user
-        assert "messages_preferences" not in serialized_user
-        assert "display_ascent" not in serialized_user
-        assert "missing_elevations_processing" not in serialized_user
-        assert "calories_visibility" not in serialized_user
+        self.assert_preferences_keys_are_not_present(serialized_user)
 
-    def test_it_returns_workouts_infos(
+    def test_it_returns_only_workouts_count_from_workouts_infos(
         self, app: Flask, user_1_admin: User, user_2: User
     ) -> None:
         serialized_user = user_2.serialize(
             current_user=user_1_admin, light=False
         )
 
-        self.assert_workouts_keys_are_present(serialized_user)
+        assert serialized_user["nb_workouts"] == 0
+        self.assert_workouts_keys_are_not_present(serialized_user)
 
     def test_it_does_not_return_accepted_privacy_policy_date(
         self, app: Flask, user_1_admin: User, user_2: User
@@ -491,35 +653,17 @@ class TestUserSerializeAsModerator(UserModelAssertMixin, ReportMixin):
             current_user=user_1_moderator, light=False
         )
 
-        assert "imperial_units" not in serialized_user
-        assert "language" not in serialized_user
-        assert "timezone" not in serialized_user
-        assert "weekm" not in serialized_user
-        assert "start_elevation_at_zero" not in serialized_user
-        assert "use_raw_gpx_speed" not in serialized_user
-        assert "use_dark_mode" not in serialized_user
-        assert "workouts_visibility" not in serialized_user
-        assert "analysis_visibility" not in serialized_user
-        assert "map_visibility" not in serialized_user
-        assert "hr_visibility" not in serialized_user
-        assert "manually_approves_followers" not in serialized_user
-        assert "hide_profile_in_users_directory" not in serialized_user
-        assert "notification_preferences" not in serialized_user
-        assert "segments_creation_event" not in serialized_user
-        assert "split_workout_charts" not in serialized_user
-        assert "messages_preferences" not in serialized_user
-        assert "display_ascent" not in serialized_user
-        assert "missing_elevations_processing" not in serialized_user
-        assert "calories_visibility" not in serialized_user
+        self.assert_preferences_keys_are_not_present(serialized_user)
 
-    def test_it_returns_workouts_infos(
+    def test_it_returns_only_workouts_count_from_workouts_infos(
         self, app: Flask, user_1_moderator: User, user_2: User
     ) -> None:
         serialized_user = user_2.serialize(
             current_user=user_1_moderator, light=False
         )
 
-        self.assert_workouts_keys_are_present(serialized_user)
+        assert serialized_user["nb_workouts"] == 0
+        self.assert_workouts_keys_are_not_present(serialized_user)
 
     def test_it_does_not_return_accepted_privacy_policy_date(
         self, app: Flask, user_1_moderator: User, user_2: User
@@ -580,30 +724,15 @@ class TestUserSerializeAsUser(UserModelAssertMixin):
     ) -> None:
         serialized_user = user_2.serialize(current_user=user_1, light=False)
 
-        assert "imperial_units" not in serialized_user
-        assert "language" not in serialized_user
-        assert "timezone" not in serialized_user
-        assert "weekm" not in serialized_user
-        assert "workouts_visibility" not in serialized_user
-        assert "analysis_visibility" not in serialized_user
-        assert "map_visibility" not in serialized_user
-        assert "hr_visibility" not in serialized_user
-        assert "manually_approves_followers" not in serialized_user
-        assert "hide_profile_in_users_directory" not in serialized_user
-        assert "notification_preferences" not in serialized_user
-        assert "segments_creation_event" not in serialized_user
-        assert "split_workout_charts" not in serialized_user
-        assert "messages_preferences" not in serialized_user
-        assert "display_ascent" not in serialized_user
-        assert "missing_elevations_processing" not in serialized_user
-        assert "calories_visibility" not in serialized_user
+        self.assert_preferences_keys_are_not_present(serialized_user)
 
-    def test_it_returns_workouts_infos(
+    def test_it_returns_only_workouts_count_from_workouts_infos(
         self, app: Flask, user_1: User, user_2: User
     ) -> None:
         serialized_user = user_2.serialize(current_user=user_1, light=False)
 
-        self.assert_workouts_keys_are_present(serialized_user)
+        assert serialized_user["nb_workouts"] == 0
+        self.assert_workouts_keys_are_not_present(serialized_user)
 
     def test_it_does_not_return_confirmation_token(
         self, app: Flask, user_1: User, user_2: User
@@ -880,135 +1009,24 @@ class TestUserWorkouts(UserModelAssertMixin):
         )
 
 
-class TestBlacklistedTokenModel(TokenMixin):
-    def test_blacklisted_token_contains_jti(
+class TestBlacklistedTokenModel(RandomMixin):
+    def test_blacklisted_token_model(
         self, app: "Flask", user_1: "User"
     ) -> None:
-        auth_token = user_1.encode_auth_token(user_1.id)
         now = datetime.now(timezone.utc)
-
+        jti = self.random_string()
+        expired_at = self.random_int()
         with travel(now, tick=False):
-            blacklisted_token = BlacklistedToken(token=auth_token)
-        db.session.add(blacklisted_token)
-        db.session.commit()
-
-        assert blacklisted_token.token == auth_token
-        decoded_token = self.decode_token(app, auth_token)
-        assert blacklisted_token.jti == decoded_token["jti"]
-        assert blacklisted_token.expired_at == decoded_token["exp"]
-        assert blacklisted_token.blacklisted_on == now
-
-    def test_blacklisted_token_without_jti(
-        self, app: "Flask", user_1: "User"
-    ) -> None:
-        auth_token = self.generate_token_without_jti(app, user_1.id)
-        now = datetime.now(timezone.utc)
-
-        with travel(now, tick=False):
-            blacklisted_token = BlacklistedToken(token=auth_token)
-        db.session.add(blacklisted_token)
-        db.session.commit()
-
-        assert blacklisted_token.token == auth_token
-        decoded_token = self.decode_token(app, auth_token)
-        assert blacklisted_token.jti is None
-        assert blacklisted_token.expired_at == decoded_token["exp"]
-        assert blacklisted_token.blacklisted_on == now
-
-    def test_check_returns_false_when_token_is_not_blacklisted(
-        self, app: "Flask", user_1: "User"
-    ) -> None:
-        auth_token = user_1.encode_auth_token(user_1.id)
-
-        assert BlacklistedToken.check(auth_token) is False
-
-    def test_check_returns_true_when_token_is_not_blacklisted(
-        self, app: "Flask", user_1: "User"
-    ) -> None:
-        auth_token = user_1.encode_auth_token(user_1.id)
-        blacklisted_token = BlacklistedToken(token=auth_token)
-        db.session.add(blacklisted_token)
-        db.session.commit()
-
-        assert BlacklistedToken.check(auth_token) is True
-
-    def test_check_returns_true_when_token_without_jti_is_not_blacklisted(
-        self, app: "Flask", user_1: "User"
-    ) -> None:
-        auth_token = self.generate_token_without_jti(app, user_1.id)
-        blacklisted_token = BlacklistedToken(token=auth_token)
-        db.session.add(blacklisted_token)
-        db.session.commit()
-
-        assert BlacklistedToken.check(auth_token) is True
-
-    def test_check_returns_true_when_token_with_same_jti_is_blacklisted(
-        self, app: "Flask", user_1: "User"
-    ) -> None:
-        auth_token = user_1.encode_auth_token(user_1.id)
-        payload = self.decode_token(app, auth_token)
-        blacklisted_token = BlacklistedToken(token=auth_token)
-        db.session.add(blacklisted_token)
-        db.session.commit()
-        now = datetime.now(timezone.utc)
-        new_token = jwt.encode(
-            {
-                "exp": now + timedelta(hours=1),
-                "iat": now,
-                "jti": payload["jti"],
-                "sub": str(user_1.id),
-            },
-            app.config["SECRET_KEY"],
-            algorithm="HS256",
-        )
-
-        assert BlacklistedToken.check(new_token) is True
-
-
-class TestUserModelToken(RandomMixin):
-    def test_encode_auth_token(self, app: Flask, user_1: User) -> None:
-        auth_token = user_1.encode_auth_token(user_1.id)
-        assert isinstance(auth_token, str)
-
-    def test_encode_password_token(self, app: Flask, user_1: User) -> None:
-        password_token = user_1.encode_password_reset_token(user_1.id)
-        assert isinstance(password_token, str)
-
-    def test_decode_auth_token(self, app: Flask, user_1: User) -> None:
-        auth_token = user_1.encode_auth_token(user_1.id)
-        assert isinstance(auth_token, str)
-        assert User.decode_auth_token(auth_token) == user_1.id
-
-    def test_it_returns_error_when_token_is_invalid(
-        self, app: Flask, user_1: User
-    ) -> None:
-        assert (
-            User.decode_auth_token(self.random_string())
-            == "invalid token, please log in again"
-        )
-
-    def test_it_returns_error_when_token_is_expired(
-        self, app: Flask, user_1: User
-    ) -> None:
-        auth_token = user_1.encode_auth_token(user_1.id)
-        now = datetime.now(timezone.utc)
-        with travel(now + timedelta(seconds=61), tick=False):
-            assert (
-                User.decode_auth_token(auth_token)
-                == "signature expired, please log in again"
+            blacklisted_token = BlacklistedToken(
+                jti=jti, expired_at=expired_at
             )
-
-    def test_it_returns_error_when_token_is_blacklisted(
-        self, app: Flask, user_1: User
-    ) -> None:
-        auth_token = user_1.encode_auth_token(user_1.id)
-        db.session.add(BlacklistedToken(token=auth_token))
+        db.session.add(blacklisted_token)
         db.session.commit()
 
-        assert (
-            User.decode_auth_token(auth_token)
-            == "blacklisted token, please log in again"
-        )
+        assert blacklisted_token.token == jti  # workaround
+        assert blacklisted_token.jti == jti
+        assert blacklisted_token.expired_at == expired_at
+        assert blacklisted_token.blacklisted_on == now
 
 
 class TestUserSportPreferenceModel(EquipmentMixin):
@@ -1060,6 +1078,11 @@ class TestUserSportPreferenceModel(EquipmentMixin):
         sport_1_cycling: Sport,
         user_1_sport_1_preference: UserSportPreference,
     ) -> None:
+        user_1_sport_1_preference.workouts_visibility = VisibilityLevel.PUBLIC
+        user_1_sport_1_preference.analysis_visibility = (
+            VisibilityLevel.FOLLOWERS
+        )
+        user_1_sport_1_preference.map_visibility = VisibilityLevel.PRIVATE
         serialized_user_sport = user_1_sport_1_preference.serialize()
 
         assert serialized_user_sport == {
@@ -1072,6 +1095,16 @@ class TestUserSportPreferenceModel(EquipmentMixin):
                 user_1_sport_1_preference.stopped_speed_threshold
             ),
             "default_equipments": [],
+            "workouts_visibility": (
+                user_1_sport_1_preference.workouts_visibility.value
+            ),
+            "media_visibility": (
+                user_1_sport_1_preference.media_visibility.value
+            ),
+            "analysis_visibility": (
+                user_1_sport_1_preference.analysis_visibility.value
+            ),
+            "map_visibility": user_1_sport_1_preference.map_visibility.value,
         }
 
     def test_it_serializes_user_sport_preferences_with_default_equipments(

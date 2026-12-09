@@ -1,24 +1,24 @@
 {
-  "ANALYSIS_VISIBILITY": "Visibilité de l'analyse",
-  "CALORIES_VISIBILITY": "Visibilité des calories",
+  "ANALYSIS_VISIBILITY": "visibilité de l'analyse",
+  "CALORIES_VISIBILITY": "visibilité des calories",
   "COMMENT_LEVELS": {
-    "followers_and_remote_only": "Abonnées locaux et distants uniquement",
-    "followers_only": "Abonnées uniquement",
-    "local_followers_only": "Abonnées locaux uniquement",
-    "private": "Privé (seulement les utilisateurs mentionnés)",
-    "public": "Public (tout le monde)"
+    "followers_and_remote_only": "abonnées locaux et distants uniquement",
+    "followers_only": "abonnées uniquement",
+    "local_followers_only": "abonnées locaux uniquement",
+    "private": "privé (seulement les utilisateurs mentionnés)",
+    "public": "public (tout le monde)"
   },
-  "HR_VISIBILITY": "Visibilité de la fréquence cardiaque",
+  "HR_VISIBILITY": "visibilité de la fréquence cardiaque",
   "LEVELS": {
-    "followers_and_remote_only": "Abonnées locaux et distants uniquement",
-    "followers_only": "Abonnées uniquement",
-    "local_followers_only": "Abonnées locaux uniquement",
-    "private": "Privé (seulement moi)",
-    "public": "Public (tout le monde)"
+    "followers_and_remote_only": "abonnées locaux et distants uniquement",
+    "followers_only": "abonnées uniquement",
+    "local_followers_only": "abonnées locaux uniquement",
+    "private": "privé (seulement moi)",
+    "public": "public (tout le monde)"
   },
-  "MAP_VISIBILITY": "Visibilité de la carte",
-  "MEDIA_VISIBILITY": "Visibilité des images",
+  "MAP_VISIBILITY": "visibilité de la carte",
+  "MEDIA_VISIBILITY": "visibilité des images",
   "VISIBILITY": "visibilité",
   "WORKOUTS_VISIBILITY": "Visibilité des données relatives aux séances",
-  "WORKOUT_VISIBILITY": "Visibilité de la séance"
+  "WORKOUT_VISIBILITY": "visibilité de la séance"
 }

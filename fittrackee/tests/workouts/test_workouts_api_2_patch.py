@@ -1,4 +1,5 @@
 import json
+import os
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 from unittest.mock import patch
@@ -6,7 +7,9 @@ from unittest.mock import patch
 import pytest
 
 from fittrackee import db
-from fittrackee.constants import ElevationDataSource
+from fittrackee.constants import ElevationDataSource, ElevationProcessing
+from fittrackee.files import get_absolute_file_path
+from fittrackee.media.models import Media
 from fittrackee.tests.fixtures.fixtures_workouts import VALHALLA_VALUES
 from fittrackee.visibility_levels import VisibilityLevel
 from fittrackee.workouts.models import WorkoutSegment
@@ -69,7 +72,7 @@ class TestEditWorkout(WorkoutApiTestCaseMixin, MediaMixin):
             f"/api/workouts/{workout_cycling_user_1.short_id}",
             content_type="application/json",
             data=json.dumps(dict(sport_id=2, title="Workout test")),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -84,7 +87,23 @@ class TestEditWorkout(WorkoutApiTestCaseMixin, MediaMixin):
             f"/api/workouts/{self.random_short_id()}",
             content_type="application/json",
             json={"sport_id": 2, "title": "Workout test"},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = self.assert_404(response)
+        assert len(data["data"]["workouts"]) == 0
+
+    def test_it_returns_404_when_workout_id_is_invalid(
+        self, app: "Flask", user_1: "User", sport_1_cycling: "Sport"
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+        response = client.patch(
+            "/api/workouts/invalid",
+            content_type="application/json",
+            json={"sport_id": 2, "title": "Workout test"},
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = self.assert_404(response)
@@ -124,7 +143,7 @@ class TestEditWorkout(WorkoutApiTestCaseMixin, MediaMixin):
             f"/api/workouts/{workout_cycling_user_1.short_id}",
             content_type="application/json",
             json={"sport_id": 2, "title": "Workout test"},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == expected_status_code
@@ -169,7 +188,7 @@ class TestEditWorkout(WorkoutApiTestCaseMixin, MediaMixin):
                     title="Workout test",
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == expected_status_code
@@ -189,7 +208,7 @@ class TestEditWorkout(WorkoutApiTestCaseMixin, MediaMixin):
             f"/api/workouts/{workout_cycling_user_1.short_id}",
             content_type="application/json",
             json={},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -209,7 +228,7 @@ class TestEditWorkout(WorkoutApiTestCaseMixin, MediaMixin):
             f"/api/workouts/{workout_cycling_user_1.short_id}",
             content_type="application/json",
             json={"sport_id": 2},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, "sport id 2 not found", "invalid")
@@ -235,7 +254,7 @@ class TestEditWorkout(WorkoutApiTestCaseMixin, MediaMixin):
             f"/api/workouts/{workout_cycling_user_1.short_id}",
             content_type="application/json",
             json={input_attribute: content},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -260,7 +279,7 @@ class TestEditWorkout(WorkoutApiTestCaseMixin, MediaMixin):
             f"/api/workouts/{workout_cycling_user_1.short_id}",
             content_type="application/json",
             json={"equipment_ids": [equipment_bike_user_1.short_id]},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -290,7 +309,7 @@ class TestEditWorkout(WorkoutApiTestCaseMixin, MediaMixin):
             f"/api/workouts/{workout_running_user_1.short_id}",
             content_type="application/json",
             json={"equipment_ids": [equipment_another_shoes_user_1.short_id]},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -339,7 +358,7 @@ class TestEditWorkout(WorkoutApiTestCaseMixin, MediaMixin):
                     equipment_bike_user_1.short_id,
                 ]
             },
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -365,7 +384,7 @@ class TestEditWorkout(WorkoutApiTestCaseMixin, MediaMixin):
             f"/api/workouts/{workout.short_id}",
             content_type="application/json",
             json={"equipment_ids": equipment_bike_user_1.short_id},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -390,7 +409,7 @@ class TestEditWorkout(WorkoutApiTestCaseMixin, MediaMixin):
             f"/api/workouts/{workout.short_id}",
             content_type="application/json",
             data=json.dumps(dict(media_attachment_ids=[media.short_id])),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -400,6 +419,49 @@ class TestEditWorkout(WorkoutApiTestCaseMixin, MediaMixin):
         assert data["data"]["workouts"][0]["media_attachments"] == [
             media.serialize()
         ]
+
+    def test_it_removes_and_delete_media_attachments_when_empty_list_is_provided(  # noqa
+        self,
+        app: "Flask",
+        user_1: "User",
+        user_2: "User",
+        workout_cycling_user_1: "Workout",
+        workout_cycling_user_2: "Workout",
+    ) -> None:
+        user_1_media = self.create_media(
+            user_1, workout_id=workout_cycling_user_1.id
+        )
+        os.makedirs(
+            os.path.join(app.config["UPLOAD_FOLDER"], "media", str(user_1.id)),
+            exist_ok=True,
+        )
+        absolute_path = get_absolute_file_path(user_1_media.file_path)
+        open(absolute_path, "x")
+        thumbnail_absolute_path = get_absolute_file_path(
+            user_1_media.thumbnail_file_path
+        )
+        open(thumbnail_absolute_path, "x")
+        self.create_media(user_2, workout_id=workout_cycling_user_2.id)
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.patch(
+            f"/api/workouts/{workout_cycling_user_1.short_id}",
+            content_type="application/json",
+            data=json.dumps(dict(media_attachment_ids=[])),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = json.loads(response.data.decode())
+        assert response.status_code == 200
+        assert "success" in data["status"]
+        assert len(data["data"]["workouts"]) == 1
+        assert data["data"]["workouts"][0]["media_attachments"] == []
+        assert Media.query.filter_by(user_id=user_1.id).count() == 0
+        assert os.path.isfile(absolute_path) is False
+        assert os.path.isfile(thumbnail_absolute_path) is False
+        assert Media.query.filter_by(user_id=user_2.id).count() == 1
 
     @patch("fittrackee.workouts.workouts.MAX_MEDIA_ATTACHMENTS", 2)
     def test_it_returns_400_when_number_of_media_exceeds_limit(
@@ -429,7 +491,7 @@ class TestEditWorkout(WorkoutApiTestCaseMixin, MediaMixin):
                     ],
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -467,7 +529,7 @@ class TestEditWorkoutWithFile(WorkoutApiTestCaseMixin):
             f"/api/workouts/{workout.short_id}",
             content_type="application/json",
             json={"distance": 10},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -495,7 +557,7 @@ class TestEditWorkoutWithFile(WorkoutApiTestCaseMixin):
                 f"/api/workouts/{workout.short_id}",
                 content_type="application/json",
                 json={"title": "Workout test"},
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         refresh_mock.assert_not_called()
@@ -573,7 +635,7 @@ class TestEditWorkoutWithFile(WorkoutApiTestCaseMixin):
             f"/api/workouts/{workout.short_id}",
             content_type="application/json",
             json={"sport_id": sport_5_outdoor_tennis.id},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         db.session.refresh(workout)
@@ -662,7 +724,7 @@ class TestEditWorkoutWithFile(WorkoutApiTestCaseMixin):
             f"/api/workouts/{workout_cycling_user_1.short_id}",
             content_type="application/json",
             json={"workout_visibility": input_workout_visibility.value},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -701,7 +763,7 @@ class TestEditWorkoutWithFile(WorkoutApiTestCaseMixin):
             f"/api/workouts/{workout_cycling_user_1.short_id}",
             content_type="application/json",
             json={"analysis_visibility": input_analysis_visibility.value},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -745,7 +807,7 @@ class TestEditWorkoutWithFile(WorkoutApiTestCaseMixin):
             f"/api/workouts/{workout_cycling_user_1.short_id}",
             content_type="application/json",
             json={"map_visibility": input_map_visibility.value},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -762,7 +824,48 @@ class TestEditWorkoutWithFile(WorkoutApiTestCaseMixin):
         )
 
     @pytest.mark.parametrize(
-        "input_elevation_data_source", ["invalid", "valhalla"]
+        "input_elevation_key",
+        ["elevation_data_source", "elevation_processing"],
+    )
+    def test_it_returns_400_when_elevation_keys_are_not_provided_together(
+        self,
+        app_with_open_elevation_url: "Flask",
+        user_1: "User",
+        sport_1_cycling: "Sport",
+        gpx_file: str,
+        input_elevation_key: str,
+    ) -> None:
+        workout = create_a_workout_with_file(user_1, gpx_file)
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_open_elevation_url, user_1.email
+        )
+        params = {
+            "elevation_data_source": "open_elevation",
+            "elevation_processing": "none",
+        }
+        del params[input_elevation_key]
+
+        response = client.patch(
+            f"/api/workouts/{workout.short_id}",
+            content_type="application/json",
+            json=params,
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_400(
+            response,
+            (
+                "'elevation_data_source' and 'elevation_processing' must be "
+                "provided together"
+            ),
+        )
+
+    @pytest.mark.parametrize(
+        "input_elevation_data_source",
+        [
+            "invalid",  # invalid value
+            "valhalla",  # service not set
+        ],
     )
     def test_it_returns_400_when_elevation_data_source_is_invalid(
         self,
@@ -780,14 +883,44 @@ class TestEditWorkoutWithFile(WorkoutApiTestCaseMixin):
         response = client.patch(
             f"/api/workouts/{workout.short_id}",
             content_type="application/json",
-            json={"elevation_data_source": input_elevation_data_source},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            json={
+                "elevation_data_source": input_elevation_data_source,
+                "elevation_processing": ElevationProcessing.NONE,
+            },
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
             response,
             f"'{input_elevation_data_source}' as elevation "
             f"data source is not valid",
+        )
+
+    def test_it_returns_400_when_elevation_processing_is_invalid(
+        self,
+        app_with_open_elevation_url: "Flask",
+        user_1: "User",
+        sport_1_cycling: "Sport",
+        gpx_file: str,
+    ) -> None:
+        workout = create_a_workout_with_file(user_1, gpx_file)
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_open_elevation_url, user_1.email
+        )
+
+        response = client.patch(
+            f"/api/workouts/{workout.short_id}",
+            content_type="application/json",
+            json={
+                "elevation_data_source": ElevationDataSource.OPEN_ELEVATION,
+                "elevation_processing": "invalid",
+            },
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_400(
+            response,
+            "'invalid' as elevation processing is not valid",
         )
 
     def test_it_updates_elevation_data_source_from_elevation_service(
@@ -812,8 +945,11 @@ class TestEditWorkoutWithFile(WorkoutApiTestCaseMixin):
             response = client.patch(
                 f"/api/workouts/{workout.short_id}",
                 content_type="application/json",
-                json={"elevation_data_source": "valhalla"},
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                json={
+                    "elevation_data_source": "valhalla",
+                    "elevation_processing": "none",
+                },
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         get_elevations_mock.assert_called_once()
@@ -824,6 +960,7 @@ class TestEditWorkoutWithFile(WorkoutApiTestCaseMixin):
         assert (
             data["data"]["workouts"][0]["elevation_data_source"] == "valhalla"
         )
+        assert data["data"]["workouts"][0]["elevation_processing"] == "none"
 
     def test_it_updates_elevation_data_source_from_file(
         self,
@@ -845,8 +982,11 @@ class TestEditWorkoutWithFile(WorkoutApiTestCaseMixin):
             response = client.patch(
                 f"/api/workouts/{workout.short_id}",
                 content_type="application/json",
-                json={"elevation_data_source": "file"},
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                json={
+                    "elevation_data_source": "file",
+                    "elevation_processing": "none",
+                },
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         get_elevations_mock.assert_not_called()
@@ -855,6 +995,7 @@ class TestEditWorkoutWithFile(WorkoutApiTestCaseMixin):
         assert "success" in data["status"]
         assert len(data["data"]["workouts"]) == 1
         assert data["data"]["workouts"][0]["elevation_data_source"] == "file"
+        assert data["data"]["workouts"][0]["elevation_processing"] == "none"
 
 
 class TestEditWorkoutWithoutFile(WorkoutApiTestCaseMixin):
@@ -884,7 +1025,7 @@ class TestEditWorkoutWithoutFile(WorkoutApiTestCaseMixin):
                     "distance": 8,
                     "title": "Workout test",
                 },
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         data = json.loads(response.data.decode())
@@ -966,7 +1107,7 @@ class TestEditWorkoutWithoutFile(WorkoutApiTestCaseMixin):
             f"/api/workouts/{workout_short_id}",
             content_type="application/json",
             json={"ascent": ascent, "descent": descent},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1022,7 +1163,7 @@ class TestEditWorkoutWithoutFile(WorkoutApiTestCaseMixin):
             f"/api/workouts/{workout_short_id}",
             content_type="application/json",
             json={"ascent": None, "descent": None},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1052,7 +1193,7 @@ class TestEditWorkoutWithoutFile(WorkoutApiTestCaseMixin):
             f"/api/workouts/{workout_short_id}",
             content_type="application/json",
             json={"calories": calories},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1078,7 +1219,7 @@ class TestEditWorkoutWithoutFile(WorkoutApiTestCaseMixin):
             f"/api/workouts/{workout_short_id}",
             content_type="application/json",
             json={"calories": None},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1102,7 +1243,7 @@ class TestEditWorkoutWithoutFile(WorkoutApiTestCaseMixin):
             f"/api/workouts/{workout_cycling_user_1.short_id}",
             content_type="application/json",
             data=json.dumps(dict()),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -1123,7 +1264,7 @@ class TestEditWorkoutWithoutFile(WorkoutApiTestCaseMixin):
             f"/api/workouts/{workout_cycling_user_1.short_id}",
             content_type="application/json",
             json=data,
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -1147,7 +1288,7 @@ class TestEditWorkoutWithoutFile(WorkoutApiTestCaseMixin):
             f"/api/workouts/{workout_cycling_user_1.short_id}",
             content_type="application/json",
             json={"workout_date": "15/2018"},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_500(response)
@@ -1166,7 +1307,7 @@ class TestEditWorkoutWithoutFile(WorkoutApiTestCaseMixin):
             f"/api/workouts/{workout_cycling_user_1.short_id}",
             content_type="application/json",
             json={"ascent": None, "descent": 100},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, "invalid ascent or descent", "invalid")
@@ -1188,7 +1329,7 @@ class TestEditWorkoutWithoutFile(WorkoutApiTestCaseMixin):
                 "analysis_visibility": VisibilityLevel.FOLLOWERS,
                 "map_visibility": VisibilityLevel.FOLLOWERS,
             },
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -1217,7 +1358,7 @@ class TestEditWorkoutWithoutFile(WorkoutApiTestCaseMixin):
             data=json.dumps(
                 dict(workout_visibility=VisibilityLevel.FOLLOWERS)
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1252,7 +1393,7 @@ class TestEditWorkoutWithoutFile(WorkoutApiTestCaseMixin):
             f"/api/workouts/{workout_cycling_user_1.short_id}",
             content_type="application/json",
             json={"elevation_data_source": "file"},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(

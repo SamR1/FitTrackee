@@ -36,7 +36,7 @@ class TestFederationDeleteWorkout(ApiTestCaseMixin):
 
         client.delete(
             f"/api/workouts/{workout_cycling_user_1.short_id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         send_to_remote_inbox_mock.send.assert_not_called()
@@ -67,7 +67,7 @@ class TestFederationDeleteWorkout(ApiTestCaseMixin):
 
         client.delete(
             f"/api/workouts/{workout_cycling_user_1.short_id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         delete_workout_activity, _ = workout_cycling_user_1.get_activities(
@@ -106,7 +106,7 @@ class TestFederationDeleteWorkout(ApiTestCaseMixin):
 
         client.delete(
             f"/api/workouts/{workout_cycling_user_1.short_id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         _, delete_note_activity = workout_cycling_user_1.get_activities(

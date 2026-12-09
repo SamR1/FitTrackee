@@ -14,16 +14,10 @@ export type TRelationships = 'followers' | 'following'
 export type TFollowRequestAction = 'accept' | 'reject'
 export type TUserRole = 'user' | 'moderator' | 'admin' | 'owner'
 export type TVisibilityLevels =
-  | 'private'
-  | 'followers_only'
-  | 'followers_and_remote_only'
-  | 'public'
+  'private' | 'followers_only' | 'followers_and_remote_only' | 'public'
 export type TSegmentsCreationEvent = 'all' | 'none' | 'only_manual'
-export type TElevationDataSource =
-  | 'file'
-  | 'open_elevation'
-  | 'open_elevation_smooth'
-  | 'valhalla'
+export type TElevationDataSource = 'file' | 'open_elevation' | 'valhalla'
+export type TElevationProcessing = 'none' | 'flat_window'
 
 export interface IUserLightProfile {
   blocked: boolean
@@ -52,15 +46,9 @@ export interface IUserProfile extends IUserLightProfile {
   first_name: string | null
   last_name: string | null
   location: string | null
-  nb_sports?: number
   profile_link?: string
-  records: IRecord[]
   reported_count?: number
   sanctions_count?: number
-  sports_list: number[]
-  total_ascent: number
-  total_distance: number
-  total_duration: string
 }
 
 export interface IAuthUserProfile extends IUserProfile {
@@ -68,7 +56,10 @@ export interface IAuthUserProfile extends IUserProfile {
   accepted_privacy_policy: boolean | null
   calories_visibility: TVisibilityLevels
   date_format: string
+  default_tile_provider: string
   display_ascent: boolean
+  elevation_data_source: TElevationDataSource
+  elevation_processing: TElevationProcessing
   email: string
   hide_profile_in_users_directory: boolean
   hr_visibility: TVisibilityLevels
@@ -78,20 +69,22 @@ export interface IAuthUserProfile extends IUserProfile {
   map_visibility: TVisibilityLevels
   media_visibility: TVisibilityLevels
   messages_preferences: TMessagePreferences
-  missing_elevations_processing: TElevationDataSource
   nb_sports: number
   notification_preferences: TNotificationPreferences
+  process_only_missing_elevations: boolean
   records: IRecord[]
   segments_creation_event: TSegmentsCreationEvent
   sports_list: number[]
   split_workout_charts: boolean
   start_elevation_at_zero: boolean
   timezone: string
+  total_ascent: number
   total_distance: number
   total_duration: string
   use_dark_mode: boolean | null
   use_raw_gpx_speed: boolean
   weekm: boolean
+  workout_stats_from_file: boolean
   workouts_visibility: TVisibilityLevels
 }
 
@@ -136,7 +129,10 @@ export interface IUserPreferencesPayload {
   analysis_visibility: TVisibilityLevels
   calories_visibility: TVisibilityLevels
   date_format: string
+  default_tile_provider: string
   display_ascent: boolean
+  elevation_data_source: TElevationDataSource
+  elevation_processing: TElevationProcessing
   hide_profile_in_users_directory: boolean
   hr_visibility: TVisibilityLevels
   imperial_units: boolean
@@ -144,7 +140,7 @@ export interface IUserPreferencesPayload {
   manually_approves_followers: boolean
   map_visibility: TVisibilityLevels
   media_visibility: TVisibilityLevels
-  missing_elevations_processing: TElevationDataSource
+  process_only_missing_elevations: boolean
   segments_creation_event: TSegmentsCreationEvent
   split_workout_charts: boolean
   start_elevation_at_zero: boolean
@@ -152,6 +148,7 @@ export interface IUserPreferencesPayload {
   use_raw_gpx_speed: boolean
   weekm: boolean
   use_dark_mode: boolean | null
+  workout_stats_from_file: boolean
   workouts_visibility: TVisibilityLevels
 }
 
@@ -168,6 +165,10 @@ export interface IUserSportPreferencesPayload {
   stopped_speed_threshold: number
   fromSport: boolean
   default_equipment_ids?: string[]
+  analysis_visibility: TVisibilityLevels
+  map_visibility: TVisibilityLevels
+  media_visibility: TVisibilityLevels
+  workouts_visibility: TVisibilityLevels
 }
 
 export interface IUserPicturePayload {
@@ -262,11 +263,7 @@ export interface IArchiveUploadTaskError {
   files: Record<string, string>
 }
 export type IArchiveUploadTaskStatus =
-  | 'aborted'
-  | 'errored'
-  | 'in_progress'
-  | 'queued'
-  | 'successful'
+  'aborted' | 'errored' | 'in_progress' | 'queued' | 'successful'
 
 export interface IArchiveUploadTask {
   created_at: string

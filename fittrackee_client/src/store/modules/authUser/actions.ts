@@ -1,3 +1,4 @@
+import type { AxiosError } from 'axios'
 import type { ActionContext, ActionTree } from 'vuex'
 
 import authApi from '@/api/authApi'
@@ -11,6 +12,7 @@ import {
   ROOT_STORE,
   SPORTS_STORE,
   STATS_STORE,
+  TILE_PROVIDERS_STORE,
   USERS_STORE,
   WORKOUTS_STORE,
 } from '@/store/constants'
@@ -42,15 +44,16 @@ import type {
   IGetUserProfilePayload,
 } from '@/types/user'
 import { handleError } from '@/utils'
+import { getCookieValue, removeCookies } from '@/utils/cookies.ts'
 
 const removeAuthUserData = (
   context: ActionContext<IAuthUserState, IRootState>
 ) => {
-  localStorage.removeItem('authToken')
+  removeCookies()
+  context.commit(AUTH_USER_STORE.MUTATIONS.UPDATE_IS_AUTHENTICATED, false)
   context.commit(ROOT_STORE.MUTATIONS.EMPTY_ERROR_MESSAGES)
   context.commit(STATS_STORE.MUTATIONS.EMPTY_USER_STATS)
   context.commit(STATS_STORE.MUTATIONS.EMPTY_USER_SPORT_STATS)
-  context.commit(AUTH_USER_STORE.MUTATIONS.CLEAR_AUTH_USER_TOKEN)
   context.commit(AUTH_USER_STORE.MUTATIONS.UPDATE_FOLLOW_REQUESTS, [])
   context.commit(USERS_STORE.MUTATIONS.UPDATE_USERS, [])
   context.commit(WORKOUTS_STORE.MUTATIONS.EMPTY_WORKOUTS)
@@ -63,23 +66,21 @@ export const actions: ActionTree<IAuthUserState, IRootState> &
   [AUTH_USER_STORE.ACTIONS.CHECK_AUTH_USER](
     context: ActionContext<IAuthUserState, IRootState>
   ): void {
-    if (
-      window.localStorage.authToken &&
-      !context.getters[AUTH_USER_STORE.GETTERS.IS_AUTHENTICATED]
-    ) {
-      context.commit(
-        AUTH_USER_STORE.MUTATIONS.UPDATE_AUTH_TOKEN,
-        window.localStorage.authToken
-      )
-      context.dispatch(AUTH_USER_STORE.ACTIONS.GET_USER_PROFILE, {
-        updateUI: true,
-      })
+    const cookie = getCookieValue()
+    if (cookie && !context.getters[AUTH_USER_STORE.GETTERS.IS_AUTHENTICATED]) {
+      context
+        .dispatch(AUTH_USER_STORE.ACTIONS.GET_USER_PROFILE, {
+          updateUI: true,
+        })
+        .then(() =>
+          context.commit(
+            AUTH_USER_STORE.MUTATIONS.UPDATE_IS_AUTHENTICATED,
+            true
+          )
+        )
     }
     // after logout in another tab
-    if (
-      !window.localStorage.authToken &&
-      context.getters[AUTH_USER_STORE.GETTERS.IS_AUTHENTICATED]
-    ) {
+    if (!cookie && context.getters[AUTH_USER_STORE.GETTERS.IS_AUTHENTICATED]) {
       removeAuthUserData(context)
     }
   },
@@ -94,7 +95,6 @@ export const actions: ActionTree<IAuthUserState, IRootState> &
         if (res.data.status === 'success') {
           const token = res.data.auth_token
           window.localStorage.setItem('authToken', token)
-          context.commit(AUTH_USER_STORE.MUTATIONS.UPDATE_AUTH_TOKEN, token)
           context
             .dispatch(AUTH_USER_STORE.ACTIONS.GET_USER_PROFILE, {})
             .then(() => router.push('/'))
@@ -156,6 +156,7 @@ export const actions: ActionTree<IAuthUserState, IRootState> &
             USERS_STORE.MUTATIONS.UPDATE_USER_IN_USERS,
             res.data.data
           )
+          context.dispatch(TILE_PROVIDERS_STORE.ACTIONS.GET_TILE_PROVIDERS)
           if (profileNotLoaded || payload.updateUI) {
             if (res.data.data.language) {
               context.dispatch(
@@ -192,10 +193,11 @@ export const actions: ActionTree<IAuthUserState, IRootState> &
           removeAuthUserData(context)
         }
       })
-      .catch((error) => {
-        if (error.message !== 'canceled') {
-          handleError(context, error)
+      .catch((error: AxiosError) => {
+        if (error.response?.status === 401) {
           removeAuthUserData(context)
+        } else if (error.message !== 'canceled') {
+          handleError(context, error)
         }
       })
   },
@@ -268,9 +270,10 @@ export const actions: ActionTree<IAuthUserState, IRootState> &
       .then((res) => {
         if (res.data.status === 'success') {
           if (data.actionType === 'login') {
-            const token = res.data.auth_token
-            window.localStorage.setItem('authToken', token)
-            context.commit(AUTH_USER_STORE.MUTATIONS.UPDATE_AUTH_TOKEN, token)
+            context.commit(
+              AUTH_USER_STORE.MUTATIONS.UPDATE_IS_AUTHENTICATED,
+              true
+            )
             context
               .dispatch(AUTH_USER_STORE.ACTIONS.GET_USER_PROFILE, {
                 updateUI: true,
@@ -302,14 +305,8 @@ export const actions: ActionTree<IAuthUserState, IRootState> &
     context.commit(ROOT_STORE.MUTATIONS.EMPTY_ERROR_MESSAGES)
     authApi
       .post('auth/logout')
-      .then((res) => {
-        if (res.data.status === 'success') {
-          removeAuthUserData(context)
-        } else {
-          handleError(context, null)
-        }
-      })
       .catch((error) => handleError(context, error))
+      .finally(() => removeAuthUserData(context))
   },
   [AUTH_USER_STORE.ACTIONS.APPEAL](
     context: ActionContext<IAuthUserState, IRootState>,
@@ -428,6 +425,7 @@ export const actions: ActionTree<IAuthUserState, IRootState> &
             AUTH_USER_STORE.MUTATIONS.UPDATE_AUTH_USER_PROFILE,
             res.data.data
           )
+          context.dispatch(TILE_PROVIDERS_STORE.ACTIONS.GET_TILE_PROVIDERS)
           context.commit(
             ROOT_STORE.MUTATIONS.UPDATE_DISPLAY_OPTIONS,
             res.data.data
@@ -486,6 +484,7 @@ export const actions: ActionTree<IAuthUserState, IRootState> &
       .then((res) => {
         if (res.data.status === 'success') {
           context.dispatch(SPORTS_STORE.ACTIONS.GET_SPORTS)
+          context.dispatch(TILE_PROVIDERS_STORE.ACTIONS.GET_TILE_PROVIDERS)
           if (fromSport) {
             router.push(`/profile/sports/${data.sport_id}`)
           }

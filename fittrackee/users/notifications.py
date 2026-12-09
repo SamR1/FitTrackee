@@ -1,10 +1,11 @@
 from typing import Dict, Union
 
 from flask import Blueprint, request
-from sqlalchemy import and_, asc, desc, exc, or_
+from sqlalchemy import and_, exc, or_
 
 from fittrackee import db
 from fittrackee.comments.models import Comment
+from fittrackee.exceptions import InvalidShortIdException
 from fittrackee.oauth2.server import require_auth
 from fittrackee.responses import (
     HttpResponse,
@@ -203,9 +204,9 @@ def get_auth_user_notifications(auth_user: User) -> Dict:
         )
         .filter(*filters)
         .order_by(
-            asc(Notification.created_at)
+            Notification.created_at.asc()
             if order == "asc"
-            else desc(Notification.created_at)
+            else Notification.created_at.desc()
         )
         .paginate(
             page=page, per_page=DEFAULT_NOTIFICATION_PER_PAGE, error_out=False
@@ -293,9 +294,15 @@ def update_user_notifications(
     :statuscode 500:
         - ``error, please try again or contact the administrator``
     """
-    notification = Notification.query.filter_by(
-        uuid=decode_short_id(notification_id), to_user_id=auth_user.id
-    ).first()
+    try:
+        notification = Notification.query.filter_by(
+            uuid=decode_short_id(notification_id), to_user_id=auth_user.id
+        ).first()
+    except InvalidShortIdException:
+        return NotFoundErrorResponse(
+            message=f"notification not found (id: {notification_id})"
+        )
+
     if not notification:
         return NotFoundErrorResponse(
             message=f"notification not found (id: {notification_id})"

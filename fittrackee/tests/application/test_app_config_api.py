@@ -10,6 +10,7 @@ from time_machine import travel
 from fittrackee import db
 from fittrackee.application.app_config import MAX_GLOBAL_MAP_WORKOUTS
 from fittrackee.application.models import AppConfig
+from fittrackee.constants import DEFAULT_TILE_PROVIDER
 from fittrackee.database import PSQL_INTEGER_LIMIT
 from fittrackee.users.models import User
 from fittrackee.workouts.models import Sport
@@ -42,7 +43,7 @@ class TestGetConfig(ApiTestCaseMixin):
 
         response = client.get(
             "/api/config",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -60,7 +61,7 @@ class TestGetConfig(ApiTestCaseMixin):
 
         response = client.get(
             "/api/config",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -78,7 +79,7 @@ class TestGetConfig(ApiTestCaseMixin):
         response = client.get(
             "/api/config",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_500(response, "error on getting configuration")
@@ -93,7 +94,7 @@ class TestGetConfig(ApiTestCaseMixin):
         response = client.get(
             "/api/config",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_500(response, "error on getting configuration")
@@ -110,7 +111,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
             "/api/config",
             content_type="application/json",
             data=json.dumps(dict(file_limit_import=100, max_users=10)),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
         data = json.loads(response.data.decode())
 
@@ -147,7 +148,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
                     stats_workouts_limit=5000,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -188,7 +189,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
                     file_limit_import=5,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         file_path = os.path.join(
@@ -205,10 +206,10 @@ class TestUpdateConfig(ApiTestCaseMixin):
                 data=dict(
                     file=(zip_file, "gpx_test.zip"), data='{"sport_id": 1}'
                 ),
-                headers=dict(
-                    content_type="multipart/form-data",
-                    Authorization=f"Bearer {auth_token}",
-                ),
+                headers={
+                    "content_type": "multipart/form-data",
+                    "X-CSRF-TOKEN": auth_token,
+                },
             )
 
             assert response.status_code == 201
@@ -226,7 +227,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
             "/api/config",
             content_type="application/json",
             data=json.dumps(dict(file_limit_import=100, max_users=10)),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -242,7 +243,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
             "/api/config",
             content_type="application/json",
             data=json.dumps(dict()),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -258,7 +259,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
             "/api/config",
             content_type="application/json",
             data=json.dumps(dict(file_limit_import=100, max_users=10)),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_500(response, "error when updating configuration")
@@ -285,7 +286,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
             "/api/config",
             content_type="application/json",
             json={input_param: 2147483648},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -308,7 +309,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
                 "max_single_file_size": 2147483648,
                 "max_zip_file_size": 2147483648,
             },
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -335,7 +336,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
                     max_users=PSQL_INTEGER_LIMIT,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -361,7 +362,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
                     max_zip_file_size=0,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -383,7 +384,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
                     max_single_file_size=0,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -405,7 +406,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
                     file_limit_import=0,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -427,7 +428,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
                     file_sync_limit_import=0,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -449,7 +450,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
             data=json.dumps(
                 dict(file_sync_limit_import=20, file_limit_import=10)
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -473,7 +474,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
                     max_image_size=0,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, "max size of images must be greater than 0")
@@ -489,7 +490,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
             "/api/config",
             content_type="application/json",
             json={"max_users": -1},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -507,7 +508,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
             "/api/config",
             content_type="application/json",
             json={"stats_workouts_limit": -1},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -533,7 +534,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
                     admin_contact=self.random_string(),
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -564,7 +565,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
                     admin_contact=input_email,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -586,7 +587,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
             "/api/config",
             content_type="application/json",
             data=json.dumps(dict(about=about)),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -608,7 +609,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
             "/api/config",
             content_type="application/json",
             data=json.dumps(dict(about="")),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -632,7 +633,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
                 "/api/config",
                 content_type="application/json",
                 data=json.dumps(dict(privacy_policy=privacy_policy)),
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         assert response.status_code == 200
@@ -662,7 +663,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
             "/api/config",
             content_type="application/json",
             data=json.dumps(dict(privacy_policy=input_privacy_policy)),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -687,7 +688,7 @@ class TestUpdateConfig(ApiTestCaseMixin):
             json={
                 "global_map_workouts_limit": MAX_GLOBAL_MAP_WORKOUTS + 1,
             },
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -697,6 +698,573 @@ class TestUpdateConfig(ApiTestCaseMixin):
                 f"than {MAX_GLOBAL_MAP_WORKOUTS}"
             ),
         )
+
+    def test_expected_scope_is_application_write(
+        self, app: Flask, user_1_admin: User
+    ) -> None:
+        self.assert_response_scope(
+            app=app,
+            user=user_1_admin,
+            client_method="patch",
+            endpoint="/api/config",
+            invalid_scope="workouts:read",
+            expected_endpoint_scope="application:write",
+        )
+
+
+class TestGetTileProviders(ApiTestCaseMixin):
+    route = "/api/tile-providers"
+
+    def test_it_returns_available_tile_providers_when_user_is_not_authenticated(  # noqa
+        self, app: "Flask"
+    ) -> None:
+        client = app.test_client()
+        expected_tile_provider = app.config["TILE_PROVIDERS"][
+            DEFAULT_TILE_PROVIDER
+        ]
+
+        response = client.get(self.route)
+
+        assert response.status_code == 200
+        data = json.loads(response.data.decode())
+        assert "success" in data["status"]
+        assert data["data"] == {
+            "tile_providers": [
+                {
+                    "attribution": expected_tile_provider.attribution,
+                    "default": True,
+                    "default_for_user": True,
+                    "enabled": True,
+                    "id": "osm",
+                    "link": expected_tile_provider.link,
+                    "name": expected_tile_provider.name,
+                },
+            ]
+        }
+
+    def test_it_returns_available_tile_providers_when_user_has_no_admin_rights(
+        self,
+        app_with_multiple_tile_servers_enabled: "Flask",
+        user_1_moderator: "User",
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_multiple_tile_servers_enabled, user_1_moderator.email
+        )
+        tile_providers = app_with_multiple_tile_servers_enabled.config[
+            "TILE_PROVIDERS"
+        ]
+
+        response = client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        data = json.loads(response.data.decode())
+        assert "success" in data["status"]
+        assert data["data"] == {
+            "tile_providers": [
+                {
+                    "attribution": tile_providers["osm"].attribution,
+                    "default": False,
+                    "default_for_user": True,
+                    "id": "osm",
+                    "enabled": True,
+                    "name": tile_providers["osm"].name,
+                    "link": tile_providers["osm"].link,
+                },
+                {
+                    "attribution": tile_providers["osm_fr"].attribution,
+                    "default": False,
+                    "default_for_user": False,
+                    "enabled": True,
+                    "id": "osm_fr",
+                    "link": tile_providers["osm_fr"].link,
+                    "name": tile_providers["osm_fr"].name,
+                },
+                {
+                    "attribution": tile_providers["cyclosm"].attribution,
+                    "default": True,
+                    "default_for_user": False,
+                    "enabled": True,
+                    "id": "cyclosm",
+                    "link": tile_providers["cyclosm"].link,
+                    "name": tile_providers["cyclosm"].name,
+                },
+            ]
+        }
+
+    def test_it_returns_available_tile_providers_when_user_has_admin_rights(
+        self, app_default_static_map: "Flask", user_1_admin: "User"
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_default_static_map, user_1_admin.email
+        )
+        tile_providers = app_default_static_map.config["TILE_PROVIDERS"]
+
+        response = client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        data = json.loads(response.data.decode())
+        assert "success" in data["status"]
+        assert data["data"] == {
+            "tile_providers": [
+                {
+                    "api_key_is_missing": False,
+                    "attribution": tile_providers["osm"].attribution,
+                    "default": False,
+                    "default_for_user": False,
+                    "enabled": False,
+                    "id": "osm",
+                    "link": tile_providers["osm"].link,
+                    "name": tile_providers["osm"].name,
+                    "set_by_users": True,
+                },
+                {
+                    "api_key_is_missing": False,
+                    "attribution": tile_providers["osm_de"].attribution,
+                    "default": True,
+                    "default_for_user": True,
+                    "enabled": True,
+                    "id": "osm_de",
+                    "link": tile_providers["osm_de"].link,
+                    "name": tile_providers["osm_de"].name,
+                    "set_by_users": False,
+                },
+                {
+                    "api_key_is_missing": False,
+                    "attribution": tile_providers["osm_fr"].attribution,
+                    "default": False,
+                    "default_for_user": False,
+                    "enabled": False,
+                    "id": "osm_fr",
+                    "link": tile_providers["osm_fr"].link,
+                    "name": tile_providers["osm_fr"].name,
+                    "set_by_users": False,
+                },
+                {
+                    "api_key_is_missing": False,
+                    "attribution": tile_providers["cyclosm"].attribution,
+                    "default": False,
+                    "default_for_user": False,
+                    "enabled": False,
+                    "id": "cyclosm",
+                    "link": tile_providers["cyclosm"].link,
+                    "name": tile_providers["cyclosm"].name,
+                    "set_by_users": False,
+                },
+                {
+                    "api_key_is_missing": True,
+                    "attribution": tile_providers[
+                        "stadiamaps_alidade_smooth"
+                    ].attribution,
+                    "default": False,
+                    "default_for_user": False,
+                    "enabled": False,
+                    "id": "stadiamaps_alidade_smooth",
+                    "link": tile_providers["stadiamaps_alidade_smooth"].link,
+                    "name": tile_providers["stadiamaps_alidade_smooth"].name,
+                    "set_by_users": False,
+                },
+                {
+                    "api_key_is_missing": True,
+                    "attribution": tile_providers[
+                        "stadiamaps_outdoors"
+                    ].attribution,
+                    "default": False,
+                    "default_for_user": False,
+                    "enabled": False,
+                    "id": "stadiamaps_outdoors",
+                    "link": tile_providers["stadiamaps_outdoors"].link,
+                    "name": tile_providers["stadiamaps_outdoors"].name,
+                    "set_by_users": False,
+                },
+                {
+                    "api_key_is_missing": True,
+                    "attribution": tile_providers[
+                        "thunderforest_landscape"
+                    ].attribution,
+                    "default": False,
+                    "default_for_user": False,
+                    "enabled": False,
+                    "id": "thunderforest_landscape",
+                    "link": tile_providers["thunderforest_landscape"].link,
+                    "name": tile_providers["thunderforest_landscape"].name,
+                    "set_by_users": False,
+                },
+                {
+                    "api_key_is_missing": True,
+                    "attribution": tile_providers[
+                        "thunderforest_outdoors"
+                    ].attribution,
+                    "default": False,
+                    "default_for_user": False,
+                    "enabled": False,
+                    "id": "thunderforest_outdoors",
+                    "link": tile_providers["thunderforest_outdoors"].link,
+                    "name": tile_providers["thunderforest_outdoors"].name,
+                    "set_by_users": False,
+                },
+            ]
+        }
+
+    def test_expected_scope_is_application_read(
+        self, app: "Flask", user_1: "User"
+    ) -> None:
+        self.assert_response_scope(
+            app=app,
+            user=user_1,
+            client_method="get",
+            endpoint=self.route,
+            invalid_scope="application:write",
+            expected_endpoint_scope="application:read",
+        )
+
+
+class TestUpdateTileProvider(ApiTestCaseMixin):
+    route = "/api/tile-providers/{tile_provider}"
+
+    @staticmethod
+    def assert_default_provider_is_osm() -> None:
+        config = AppConfig.query.one()
+        assert config.tile_providers == [DEFAULT_TILE_PROVIDER]
+        assert config.default_tile_provider == DEFAULT_TILE_PROVIDER
+
+    def test_it_returns_401_when_user_is_not_authenticated(
+        self, app: "Flask"
+    ) -> None:
+        client = app.test_client()
+
+        response = client.patch(
+            self.route.format(tile_provider="osm"),
+            json={},
+        )
+
+        self.assert_401(response)
+
+    def test_it_returns_403_when_user_has_no_admin_rights(
+        self, app: "Flask", user_1: "User"
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.patch(
+            self.route.format(tile_provider="osm"),
+            content_type="application/json",
+            json={},
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_403(response)
+
+    def test_it_returns_404_when_tile_provider_is_invalid(
+        self, app: "Flask", user_1_admin: "User"
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1_admin.email
+        )
+
+        response = client.patch(
+            self.route.format(tile_provider="invalid"),
+            content_type="application/json",
+            json={},
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_404_with_message(
+            response, "tile provider 'invalid' does not exist"
+        )
+
+    def test_it_returns_400_when_payload_is_empty(
+        self, app: "Flask", user_1_admin: "User"
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1_admin.email
+        )
+
+        response = client.patch(
+            self.route.format(tile_provider="osm"),
+            content_type="application/json",
+            json={},
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_400(response)
+
+    def test_it_returns_400_when_payload_is_invalid(
+        self, app: "Flask", user_1_admin: "User"
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1_admin.email
+        )
+        provider_key = "osm"
+
+        response = client.patch(
+            self.route.format(tile_provider=provider_key),
+            content_type="application/json",
+            json={"default": True, "enabled": False},
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_400(
+            response,
+            error_message=(
+                "default tile provider cannot be disabled, please set another "
+                "provider as default first"
+            ),
+        )
+        self.assert_default_provider_is_osm()
+
+    def test_it_enables_tile_provider(
+        self, app: "Flask", user_1_admin: "User"
+    ) -> None:
+        """
+        'osm' is the default provider
+        """
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1_admin.email
+        )
+        provider_key = "osm_fr"
+
+        response = client.patch(
+            self.route.format(tile_provider=provider_key),
+            content_type="application/json",
+            json={"default": False, "enabled": True},
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_response_is_success(response)
+        config = AppConfig.query.one()
+        assert set(config.tile_providers) == {"osm", "osm_fr"}
+        assert config.default_tile_provider == "osm"
+
+    def test_it_enables_and_set_tile_provider_as_default(
+        self, app: "Flask", user_1_admin: "User"
+    ) -> None:
+        """
+        'osm' is the default provider
+        """
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1_admin.email
+        )
+        provider_key = "osm_fr"
+
+        response = client.patch(
+            self.route.format(tile_provider=provider_key),
+            content_type="application/json",
+            json={"default": True, "enabled": True},
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_response_is_success(response)
+        config = AppConfig.query.one()
+        assert set(config.tile_providers) == {"osm", "osm_fr"}
+        assert config.default_tile_provider == "osm_fr"
+
+    def test_it_disabled_tile_provider(
+        self,
+        app_with_multiple_tile_servers_enabled: "Flask",
+        user_1_admin: "User",
+    ) -> None:
+        """
+        set tile providers: 'osm', 'osm_fr' and 'cyclosm'
+        'cyclosm' is the default provider
+        """
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_multiple_tile_servers_enabled, user_1_admin.email
+        )
+        provider_key = "osm"
+
+        response = client.patch(
+            self.route.format(tile_provider=provider_key),
+            content_type="application/json",
+            json={"default": False, "enabled": False},
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_response_is_success(response)
+        config = AppConfig.query.one()
+        assert set(config.tile_providers) == {"osm_fr", "cyclosm"}
+        assert config.default_tile_provider == "cyclosm"
+
+    def test_it_disabled_default_tile_provider_set_as_default(
+        self,
+        app_with_multiple_tile_servers_enabled: "Flask",
+        user_1_admin: "User",
+    ) -> None:
+        """
+        set tile providers: 'osm', 'osm_fr' and 'cyclosm'
+        'cyclosm' is the default provider
+        """
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_multiple_tile_servers_enabled, user_1_admin.email
+        )
+        provider_key = "cyclosm"
+
+        response = client.patch(
+            self.route.format(tile_provider=provider_key),
+            content_type="application/json",
+            json={"default": False, "enabled": False},
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_response_is_success(response)
+        config = AppConfig.query.one()
+        assert set(config.tile_providers) == {"osm", "osm_fr"}
+        assert config.default_tile_provider == "osm"
+
+    def test_it_disabled_default_tile_provider(
+        self,
+        app: "Flask",
+        user_1_admin: "User",
+    ) -> None:
+        app_config = AppConfig.query.one()
+        app_config.tile_providers = ["osm", "osm_fr"]
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1_admin.email
+        )
+        provider_key = "osm_fr"
+
+        response = client.patch(
+            self.route.format(tile_provider=provider_key),
+            content_type="application/json",
+            json={"default": False, "enabled": False},
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_response_is_success(response)
+        config = AppConfig.query.one()
+        assert set(config.tile_providers) == {"osm"}
+        assert config.default_tile_provider == "osm"
+
+    def test_it_set_default_as_false(
+        self,
+        app_with_multiple_tile_servers_enabled: "Flask",
+        user_1_admin: "User",
+    ) -> None:
+        """
+        set tile providers: 'osm', 'osm_fr' and 'cyclosm'
+        'cyclosm' is the default provider
+        """
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_multiple_tile_servers_enabled, user_1_admin.email
+        )
+        provider_key = "cyclosm"
+
+        response = client.patch(
+            self.route.format(tile_provider=provider_key),
+            content_type="application/json",
+            json={"default": False, "enabled": True},
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_response_is_success(response)
+        config = AppConfig.query.one()
+        assert set(config.tile_providers) == {"osm", "osm_fr", provider_key}
+        assert config.default_tile_provider == "osm"
+
+    def test_it_can_not_set_osm_default_as_false_when_it_is_the_only_tile_provider(  # noqa
+        self,
+        app: "Flask",
+        user_1_admin: "User",
+    ) -> None:
+        """
+        'osm' is the only only one provider
+        """
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1_admin.email
+        )
+        provider_key = "osm"
+
+        response = client.patch(
+            self.route.format(tile_provider=provider_key),
+            content_type="application/json",
+            json={"default": False, "enabled": True},
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_400(
+            response,
+            error_message=(
+                "tile provided 'osm' can not be disabled when it is "
+                "the only tile provider"
+            ),
+        )
+        self.assert_default_provider_is_osm()
+
+    def test_it_disables_custom_tile_provider_when_it_is_the_only_provided_set(
+        self,
+        app_with_custom_tile_server: "Flask",
+        user_1_admin: "User",
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_custom_tile_server, user_1_admin.email
+        )
+        provider_key = "custom"
+
+        response = client.patch(
+            self.route.format(tile_provider=provider_key),
+            content_type="application/json",
+            json={"default": False, "enabled": False},
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_response_is_success(response)
+        self.assert_default_provider_is_osm()
+
+    def test_it_disables_deprecated_custom_tile_provider_when_it_is_the_only_provided_set(  # noqa
+        self,
+        app_with_deprecated_custom_tile_server: "Flask",
+        user_1_admin: "User",
+    ) -> None:
+        """
+        custom tile server set before FitTrackee 1.4.0
+        """
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_deprecated_custom_tile_server, user_1_admin.email
+        )
+        provider_key = "custom"
+
+        response = client.patch(
+            self.route.format(tile_provider=provider_key),
+            content_type="application/json",
+            json={"default": False, "enabled": False},
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_response_is_success(response)
+        self.assert_default_provider_is_osm()
+
+    def test_it_returns_400_when_api_key_is_missing(
+        self,
+        app: "Flask",
+        user_1_admin: "User",
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1_admin.email
+        )
+        provider_key = "thunderforest_outdoors"
+
+        response = client.patch(
+            self.route.format(tile_provider=provider_key),
+            content_type="application/json",
+            json={"default": False, "enabled": True},
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_400(
+            response,
+            error_message=(
+                "no api key is not set for this tile provider, please update "
+                "application config first"
+            ),
+        )
+        self.assert_default_provider_is_osm()
 
     def test_expected_scope_is_application_write(
         self, app: Flask, user_1_admin: User

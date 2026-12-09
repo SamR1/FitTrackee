@@ -1,18 +1,24 @@
 import json
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
-from typing import Dict, Optional, Union
+from typing import TYPE_CHECKING, Dict, Optional, Union
 from unittest.mock import ANY, MagicMock, Mock, call, patch
 
-import jwt
 import pytest
 from flask import Flask
+from flask_jwt_extended import decode_token
 from time_machine import travel
 
 from fittrackee import db
-from fittrackee.constants import ElevationDataSource, PaceSpeedDisplay
+from fittrackee.constants import (
+    ElevationDataSource,
+    ElevationProcessing,
+    PaceSpeedDisplay,
+)
 from fittrackee.equipments.models import Equipment
+from fittrackee.oauth2.models import OAuth2Token
 from fittrackee.reports.models import ReportActionAppeal
+from fittrackee.tests.fixtures.fixtures_users import PREFERENCES_PAYLOAD
 from fittrackee.users.models import (
     MAX_BIO_LIMIT,
     MAX_USER_INPUT,
@@ -24,7 +30,10 @@ from fittrackee.users.models import (
 )
 from fittrackee.users.roles import UserRole
 from fittrackee.users.timezones import TIMEZONES
-from fittrackee.users.utils.tokens import get_user_token
+from fittrackee.users.utils.tokens import (
+    get_password_reset_token,
+    get_user_token,
+)
 from fittrackee.visibility_levels import VisibilityLevel
 from fittrackee.workouts.models import Sport, Workout
 
@@ -39,6 +48,10 @@ from ..mixins import (
     UserTaskMixin,
 )
 from ..utils import jsonify_dict
+
+if TYPE_CHECKING:
+    from flask.testing import FlaskClient
+
 
 USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64; rv:98.0) Gecko/20100101 Firefox/98.0"
@@ -313,9 +326,9 @@ class TestUserRegistration(ApiTestCaseMixin):
         assert "auth_token" not in data
 
     def test_it_creates_inactive_user_with_default_values_when_minimal_data_are_provided(  # noqa
-        self, app: Flask
+        self, app_with_multiple_tile_servers_enabled: Flask
     ) -> None:
-        client = app.test_client()
+        client = app_with_multiple_tile_servers_enabled.test_client()
         username = self.random_string()
 
         client.post(
@@ -332,30 +345,43 @@ class TestUserRegistration(ApiTestCaseMixin):
         )
 
         new_user = User.query.filter_by(username=username).one()
-        assert new_user.date_format == "MM/dd/yyyy"
-        assert new_user.timezone == "Europe/Paris"
-        assert new_user.language == "en"
-        assert new_user.is_active is False
         assert new_user.role == UserRole.USER.value
-        # preferences
-        assert new_user.start_elevation_at_zero is True
-        assert new_user.use_raw_gpx_speed is False
+        assert new_user.is_active is False
+        # UI preferences
+        assert new_user.language == "en"
         assert new_user.use_dark_mode is False
+        assert new_user.timezone == "Europe/Paris"
+        assert new_user.date_format == "MM/dd/yyyy"
+        assert new_user.weekm is False
+        # Account preferences
         assert new_user.manually_approves_followers is True
         assert new_user.hide_profile_in_users_directory is True
-        assert new_user.workouts_visibility == VisibilityLevel.PRIVATE
-        assert new_user.map_visibility == VisibilityLevel.PRIVATE
-        assert new_user.analysis_visibility == VisibilityLevel.PRIVATE
-        assert new_user.notification_preferences is None
-        assert new_user.hr_visibility == VisibilityLevel.PRIVATE
-        assert new_user.segments_creation_event == "only_manual"
-        assert new_user.split_workout_charts is True
-        assert new_user.messages_preferences is None
+        # Workouts preferences
         assert (
-            new_user.missing_elevations_processing == ElevationDataSource.FILE
+            new_user.default_tile_provider
+            == app_with_multiple_tile_servers_enabled.config[
+                "default_tile_provider"
+            ]
         )
-        assert new_user.calories_visibility == VisibilityLevel.PRIVATE
+        assert new_user.imperial_units is False
+        assert new_user.display_ascent is True
+        assert new_user.split_workout_charts is True
+        assert new_user.start_elevation_at_zero is True
+        assert new_user.workout_stats_from_file is False
+        assert new_user.use_raw_gpx_speed is False
+        assert new_user.elevation_data_source == ElevationDataSource.FILE
+        assert new_user.elevation_processing == ElevationProcessing.NONE
+        assert new_user.process_only_missing_elevations is True
+        assert new_user.workouts_visibility == VisibilityLevel.PRIVATE
         assert new_user.media_visibility == VisibilityLevel.PRIVATE
+        assert new_user.analysis_visibility == VisibilityLevel.PRIVATE
+        assert new_user.map_visibility == VisibilityLevel.PRIVATE
+        assert new_user.hr_visibility == VisibilityLevel.PRIVATE
+        assert new_user.calories_visibility == VisibilityLevel.PRIVATE
+        assert new_user.segments_creation_event == "only_manual"
+        # Message and notifications preferences preferences
+        assert new_user.messages_preferences is None
+        assert new_user.notification_preferences is None
 
     @pytest.mark.parametrize(
         "input_timezone,expected_timezone",
@@ -721,7 +747,11 @@ class TestUserLogin(ApiTestCaseMixin):
         data = json.loads(response.data.decode())
         assert data["status"] == "success"
         assert data["message"] == "successfully logged in"
-        assert data["auth_token"]
+        access_token_cookie, csrf_access_token = self.get_response_tokens(
+            response, ["access_token_cookie", "csrf_access_token"]
+        )
+        assert access_token_cookie != ""
+        assert csrf_access_token != ""
 
 
 class TestUserProfile(ApiTestCaseMixin, TokenMixin):
@@ -748,30 +778,18 @@ class TestUserProfile(ApiTestCaseMixin, TokenMixin):
     def test_it_returns_error_if_token_is_blacklisted(
         self, app: Flask, user_1: User
     ) -> None:
-        client, auth_token = self.get_test_client_and_auth_token(
+        client, cookie, auth_token = self.get_test_client_and_tokens(
             app, user_1.email
         )
-        db.session.add(BlacklistedToken(token=auth_token))
-        db.session.commit()
-
-        response = client.get(
-            "/api/auth/profile",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+        payload = decode_token(cookie)
+        db.session.add(
+            BlacklistedToken(jti=payload["jti"], expired_at=payload["exp"])
         )
-
-        self.assert_invalid_token(response)
-
-    def test_it_returns_error_if_token_without_jti_is_blacklisted(
-        self, app: Flask, user_1: User
-    ) -> None:
-        client = app.test_client()
-        auth_token = self.generate_token_without_jti(app, user_1.id)
-        db.session.add(BlacklistedToken(token=auth_token))
         db.session.commit()
 
         response = client.get(
             "/api/auth/profile",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_invalid_token(response)
@@ -783,7 +801,7 @@ class TestUserProfile(ApiTestCaseMixin, TokenMixin):
 
         response = client.get(
             "/api/auth/profile",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -802,7 +820,7 @@ class TestUserProfile(ApiTestCaseMixin, TokenMixin):
 
         response = client.get(
             "/api/auth/profile",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -837,7 +855,7 @@ class TestUserProfileUpdate(ApiTestCaseMixin):
             "/api/auth/profile/edit",
             content_type="application/json",
             data=json.dumps(dict()),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -853,7 +871,7 @@ class TestUserProfileUpdate(ApiTestCaseMixin):
             "/api/auth/profile/edit",
             content_type="application/json",
             data=json.dumps(dict(first_name=self.random_string())),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -880,7 +898,7 @@ class TestUserProfileUpdate(ApiTestCaseMixin):
                     birth_date=birth_date,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -915,7 +933,7 @@ class TestUserProfileUpdate(ApiTestCaseMixin):
                     birth_date=birth_date,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -954,7 +972,7 @@ class TestUserProfileUpdate(ApiTestCaseMixin):
             "/api/auth/profile/edit",
             content_type="application/json",
             json=data,
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -987,7 +1005,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
             "/api/auth/profile/edit/account",
             content_type="application/json",
             data=json.dumps(dict()),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -1008,7 +1026,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                     new_password=self.random_string(),
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, error_message="current password is missing")
@@ -1029,7 +1047,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                     new_password=self.random_string(),
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, "email is missing")
@@ -1051,7 +1069,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                     new_password=self.random_string(),
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_401(response, error_message="invalid credentials")
@@ -1076,7 +1094,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                     new_password=self.random_string(),
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
     def test_it_does_not_return_error_if_no_new_password_provided(
@@ -1098,7 +1116,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                     password="12345678",
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1125,7 +1143,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                     password="12345678",
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         auth_send_email_mock.send.assert_not_called()
@@ -1149,7 +1167,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                     password="12345678",
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, "email: valid email must be provided\n")
@@ -1175,7 +1193,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                     password="12345678",
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1193,6 +1211,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
             app_wo_email_activation, user_1.email
         )
         new_email = "new.email@example.com"
+        current_token_version = user_1.token_version
 
         response = client.patch(
             "/api/auth/profile/edit/account",
@@ -1203,13 +1222,14 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                     password="12345678",
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
         assert user_1.email == new_email
         assert user_1.email_to_confirm is None
         assert user_1.confirmation_token is None
+        assert user_1.token_version == current_token_version
 
     def test_it_calls_send_email_for_current_and_new_email_when_new_email_provided(  # noqa
         self,
@@ -1233,7 +1253,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                         password="12345678",
                     )
                 ),
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
                 environ_base={"HTTP_USER_AGENT": USER_AGENT},
             )
 
@@ -1293,7 +1313,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                     new_password=self.random_string(length=3),
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, "password: 8 characters required")
@@ -1308,6 +1328,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
             app, user_1.email
         )
         current_hashed_password = user_1.password
+        current_token_version = user_1.token_version
 
         response = client.patch(
             "/api/auth/profile/edit/account",
@@ -1319,7 +1340,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                     new_password=self.random_string(),
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1327,6 +1348,36 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
         assert data["status"] == "success"
         assert data["message"] == "user account updated"
         assert current_hashed_password != user_1.password
+        assert user_1.token_version == current_token_version + 1
+
+    def test_it_revokes_oauth2_tokens_on_password_update(
+        self, app: Flask, user_1: User, auth_send_email_mock: MagicMock
+    ) -> None:
+        (
+            client,
+            oauth_client,
+            _,
+            auth_token,
+        ) = self.create_oauth2_client_and_issue_token(app, user_1)
+
+        response = client.patch(
+            "/api/auth/profile/edit/account",
+            content_type="application/json",
+            data=json.dumps(
+                dict(
+                    email=user_1.email,
+                    password="12345678",
+                    new_password=self.random_string(),
+                )
+            ),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        token = OAuth2Token.query.filter_by(
+            client_id=oauth_client.client_id
+        ).one()
+        assert token.access_token_revoked_at != 0
 
     def test_it_updates_password_when_user_is_suspended(
         self,
@@ -1349,7 +1400,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                     new_password=self.random_string(),
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1379,7 +1430,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                     new_password=new_password,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1405,7 +1456,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                     new_password=self.random_string(),
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
             environ_base={"HTTP_USER_AGENT": USER_AGENT},
         )
 
@@ -1448,7 +1499,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                     new_password=self.random_string(),
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1479,7 +1530,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                     new_password=self.random_string(),
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         auth_send_email_mock.send.assert_has_calls(
@@ -1522,7 +1573,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                     new_password=self.random_string(),
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         auth_send_email_mock.send.assert_not_called()
@@ -1552,14 +1603,18 @@ class TestUserPreferencesUpdate(ApiTestCaseMixin):
             "/api/auth/profile/edit/preferences",
             content_type="application/json",
             data=json.dumps(dict()),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
 
-    def test_it_returns_error_if_fields_are_missing(
-        self, app: Flask, user_1: User
+    @pytest.mark.parametrize("missing_key", [*PREFERENCES_PAYLOAD.keys()])
+    def test_it_returns_error_if_a_key_is_missing(
+        self, app: Flask, user_1: User, missing_key: str
     ) -> None:
+        payload = {**PREFERENCES_PAYLOAD}
+        del payload[missing_key]
+
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )
@@ -1567,22 +1622,14 @@ class TestUserPreferencesUpdate(ApiTestCaseMixin):
         response = client.post(
             "/api/auth/profile/edit/preferences",
             content_type="application/json",
-            data=json.dumps(dict(weekm=True)),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            json=payload,
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
 
-    @pytest.mark.parametrize(
-        "input_language,expected_language",
-        [("en", "en"), ("fr", "fr"), ("invalid", "en"), (None, "en")],
-    )
     def test_it_updates_user_preferences(
-        self,
-        app_with_open_elevation_url: Flask,
-        user_1: User,
-        input_language: Optional[str],
-        expected_language: str,
+        self, app_with_open_elevation_url: Flask, user_1: User
     ) -> None:
         client, auth_token = self.get_test_client_and_auth_token(
             app_with_open_elevation_url, user_1.email
@@ -1591,56 +1638,115 @@ class TestUserPreferencesUpdate(ApiTestCaseMixin):
         response = client.post(
             "/api/auth/profile/edit/preferences",
             content_type="application/json",
-            data=json.dumps(
-                dict(
-                    timezone="America/New_York",
-                    weekm=True,
-                    language=input_language,
-                    imperial_units=True,
-                    display_ascent=False,
-                    start_elevation_at_zero=False,
-                    use_dark_mode=True,
-                    use_raw_gpx_speed=True,
-                    date_format="yyyy-MM-dd",
-                    map_visibility="private",
-                    analysis_visibility="followers_only",
-                    workouts_visibility="public",
-                    manually_approves_followers=False,
-                    hide_profile_in_users_directory=False,
-                    hr_visibility="followers_only",
-                    segments_creation_event="none",
-                    split_workout_charts=True,
-                    missing_elevations_processing="open_elevation",
-                    calories_visibility="followers_only",
-                    media_visibility="followers_only",
-                )
-            ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            json=PREFERENCES_PAYLOAD,
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
+        db.session.refresh(user_1)
+        for key, value in PREFERENCES_PAYLOAD.items():
+            assert getattr(user_1, key) == value
         data = json.loads(response.data.decode())
         assert data["status"] == "success"
         assert data["message"] == "user preferences updated"
-        assert data["data"]["display_ascent"] is False
-        assert data["data"]["start_elevation_at_zero"] is False
-        assert data["data"]["use_raw_gpx_speed"] is True
-        assert data["data"]["imperial_units"] is True
-        assert data["data"]["language"] == expected_language
-        assert data["data"]["timezone"] == "America/New_York"
-        assert data["data"]["date_format"] == "yyyy-MM-dd"
-        assert data["data"]["weekm"] is True
-        assert data["data"]["use_dark_mode"] is True
-        assert data["data"]["manually_approves_followers"] is False
-        assert data["data"]["hide_profile_in_users_directory"] is False
-        assert data["data"]["hr_visibility"] == VisibilityLevel.FOLLOWERS
-        assert data["data"]["segments_creation_event"] == "none"
-        assert data["data"]["split_workout_charts"] is True
-        assert (
-            data["data"]["missing_elevations_processing"] == "open_elevation"
+        assert data["data"] == jsonify_dict(
+            user_1.serialize(current_user=user_1, light=False)
         )
-        assert data["data"]["calories_visibility"] == VisibilityLevel.FOLLOWERS
-        assert data["data"]["media_visibility"] == VisibilityLevel.FOLLOWERS
+
+    @pytest.mark.parametrize(
+        "input_language,expected_language",
+        [("en", "en"), ("fr", "fr"), ("invalid", "en"), (None, "en")],
+    )
+    def test_it_updates_language_preference(
+        self,
+        app_with_open_elevation_url: Flask,
+        user_1: User,
+        input_language: Optional[str],
+        expected_language: str,
+    ) -> None:
+        payload = {
+            **PREFERENCES_PAYLOAD,
+            "language": input_language,
+        }
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_open_elevation_url, user_1.email
+        )
+
+        response = client.post(
+            "/api/auth/profile/edit/preferences",
+            content_type="application/json",
+            json=payload,
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        db.session.refresh(user_1)
+        assert user_1.language == expected_language
+        data = json.loads(response.data.decode())
+        assert data["data"]["language"] == expected_language
+
+    def test_it_updates_user_preferences_with_deprecated_key(
+        self, app_with_open_elevation_url: Flask, user_1: User
+    ) -> None:
+        payload = {
+            **PREFERENCES_PAYLOAD,
+            "missing_elevations_processing": "open_elevation",
+        }
+        del payload["elevation_data_source"]
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_open_elevation_url, user_1.email
+        )
+
+        with patch("fittrackee.users.auth.appLog") as logger_mock:
+            response = client.post(
+                "/api/auth/profile/edit/preferences",
+                content_type="application/json",
+                json=payload,
+                headers={"X-CSRF-TOKEN": auth_token},
+            )
+
+        assert response.status_code == 200
+        db.session.refresh(user_1)
+        assert (
+            user_1.elevation_data_source
+            == ElevationDataSource.OPEN_ELEVATION.value
+        )
+        logger_mock.warning.assert_called_once_with(
+            "'missing_elevations_processing' is deprecated, "
+            "please use 'elevation_data_source' instead."
+        )
+
+    def test_it_updates_user_preferences_with_missing_elevations_processing_when_both_keys_are_provided(  # noqa
+        self, app_with_open_elevation_and_valhalla_url: Flask, user_1: User
+    ) -> None:
+        """
+        'missing_elevations_processing' is ignored
+        """
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_open_elevation_and_valhalla_url, user_1.email
+        )
+
+        response = client.post(
+            "/api/auth/profile/edit/preferences",
+            content_type="application/json",
+            json={
+                **PREFERENCES_PAYLOAD,
+                "missing_elevations_processing": "valhalla",
+            },
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        db.session.refresh(user_1)
+        assert user_1.elevation_data_source == (
+            ElevationDataSource.OPEN_ELEVATION.value
+        )
+        assert user_1.elevation_processing == (
+            ElevationProcessing.FLAT_WINDOW.value
+        )
+        data = json.loads(response.data.decode())
+        assert data["data"]["elevation_data_source"] == "open_elevation"
+        assert data["data"]["elevation_processing"] == "flat_window"
 
     @pytest.mark.parametrize(
         "input_map_visibility,input_analysis_visibility,"
@@ -1694,34 +1800,21 @@ class TestUserPreferencesUpdate(ApiTestCaseMixin):
         response = client.post(
             "/api/auth/profile/edit/preferences",
             content_type="application/json",
-            data=json.dumps(
-                dict(
-                    timezone="America/New_York",
-                    weekm=True,
-                    language="fr",
-                    imperial_units=True,
-                    display_ascent=True,
-                    date_format="MM/dd/yyyy",
-                    start_elevation_at_zero=False,
-                    use_raw_gpx_speed=False,
-                    manually_approves_followers=True,
-                    hide_profile_in_users_directory=True,
-                    use_dark_mode=None,
-                    map_visibility=input_map_visibility.value,
-                    analysis_visibility=input_analysis_visibility.value,
-                    workouts_visibility=input_workout_visibility.value,
-                    hr_visibility=input_workout_visibility.value,
-                    segments_creation_event="none",
-                    split_workout_charts=False,
-                    missing_elevations_processing="file",
-                    calories_visibility=VisibilityLevel.PRIVATE,
-                    media_visibility=VisibilityLevel.PRIVATE,
-                )
-            ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            json={
+                **PREFERENCES_PAYLOAD,
+                "map_visibility": input_map_visibility.value,
+                "analysis_visibility": input_analysis_visibility.value,
+                "workouts_visibility": input_workout_visibility.value,
+                "hr_visibility": input_workout_visibility.value,
+            },
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
+        db.session.refresh(user_1)
+        assert user_1.map_visibility == expected_map_visibility.value
+        assert user_1.analysis_visibility == expected_analysis_visibility.value
+        assert user_1.workouts_visibility == input_workout_visibility.value
         data = json.loads(response.data.decode())
         assert data["data"]["map_visibility"] == expected_map_visibility.value
         assert (
@@ -1774,34 +1867,18 @@ class TestUserPreferencesUpdate(ApiTestCaseMixin):
         response = client.post(
             "/api/auth/profile/edit/preferences",
             content_type="application/json",
-            data=json.dumps(
-                dict(
-                    timezone="America/New_York",
-                    weekm=True,
-                    language="fr",
-                    imperial_units=True,
-                    display_ascent=True,
-                    date_format="MM/dd/yyyy",
-                    start_elevation_at_zero=False,
-                    use_raw_gpx_speed=False,
-                    manually_approves_followers=True,
-                    hide_profile_in_users_directory=True,
-                    use_dark_mode=None,
-                    map_visibility=VisibilityLevel.PRIVATE,
-                    analysis_visibility=VisibilityLevel.PRIVATE,
-                    workouts_visibility=input_workout_visibility.value,
-                    hr_visibility=VisibilityLevel.PRIVATE,
-                    segments_creation_event="none",
-                    split_workout_charts=False,
-                    missing_elevations_processing="file",
-                    calories_visibility=VisibilityLevel.PRIVATE,
-                    media_visibility=input_media_visibility.value,
-                )
-            ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            json={
+                **PREFERENCES_PAYLOAD,
+                "workouts_visibility": input_workout_visibility.value,
+                "media_visibility": expected_media_visibility.value,
+            },
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
+        db.session.refresh(user_1)
+        assert user_1.media_visibility == expected_media_visibility.value
+        assert user_1.workouts_visibility == input_workout_visibility.value
         data = json.loads(response.data.decode())
         assert (
             data["data"]["workouts_visibility"]
@@ -1823,42 +1900,92 @@ class TestUserPreferencesUpdate(ApiTestCaseMixin):
         response = client.post(
             "/api/auth/profile/edit/preferences",
             content_type="application/json",
-            data=json.dumps(
-                dict(
-                    analysis_visibility=VisibilityLevel.PUBLIC.value,
-                    timezone="America/New_York",
-                    weekm=True,
-                    language="fr",
-                    imperial_units=True,
-                    display_ascent=True,
-                    date_format="MM/dd/yyyy",
-                    map_visibility=VisibilityLevel.PUBLIC.value,
-                    start_elevation_at_zero=False,
-                    use_raw_gpx_speed=False,
-                    workouts_visibility=VisibilityLevel.PUBLIC.value,
-                    manually_approves_followers=True,
-                    hide_profile_in_users_directory=True,
-                    use_dark_mode=None,
-                    hr_visibility=VisibilityLevel.PUBLIC.value,
-                    segments_creation_event="none",
-                    split_workout_charts=False,
-                    missing_elevations_processing="file",
-                    calories_visibility=VisibilityLevel.PRIVATE.value,
-                    media_visibility=VisibilityLevel.PRIVATE.value,
-                )
-            ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            json={
+                **PREFERENCES_PAYLOAD,
+                "analysis_visibility": VisibilityLevel.PUBLIC.value,
+                "map_visibility": VisibilityLevel.PUBLIC.value,
+                "workouts_visibility": VisibilityLevel.PUBLIC.value,
+            },
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
+        db.session.refresh(suspended_user)
+        assert suspended_user.map_visibility == VisibilityLevel.PUBLIC.value
+        assert suspended_user.analysis_visibility == (
+            VisibilityLevel.PUBLIC.value
+        )
+        assert suspended_user.workouts_visibility == (
+            VisibilityLevel.PUBLIC.value
+        )
+
+    def test_it_updates_default_tile_provider(
+        self,
+        app_with_multiple_tile_servers_enabled: Flask,
+        user_1: User,
+    ) -> None:
+        default_tile_provider = "cyclosm"
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_multiple_tile_servers_enabled, user_1.email
+        )
+
+        response = client.post(
+            "/api/auth/profile/edit/preferences",
+            content_type="application/json",
+            json={
+                **PREFERENCES_PAYLOAD,
+                "default_tile_provider": default_tile_provider,
+            },
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        db.session.refresh(user_1)
+        assert user_1.default_tile_provider == default_tile_provider
         data = json.loads(response.data.decode())
-        assert data["data"]["map_visibility"] == VisibilityLevel.PUBLIC.value
-        assert (
-            data["data"]["analysis_visibility"] == VisibilityLevel.PUBLIC.value
+        assert data["data"]["default_tile_provider"] == default_tile_provider
+
+    def test_it_returns_400_when_default_tile_provider_is_invalid(
+        self,
+        app_with_multiple_tile_servers_enabled: Flask,
+        user_1: User,
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_multiple_tile_servers_enabled, user_1.email
         )
-        assert (
-            data["data"]["workouts_visibility"] == VisibilityLevel.PUBLIC.value
+
+        response = client.post(
+            "/api/auth/profile/edit/preferences",
+            content_type="application/json",
+            json={
+                **PREFERENCES_PAYLOAD,
+                "default_tile_provider": "invalid",
+            },
+            headers={"X-CSRF-TOKEN": auth_token},
         )
+
+        self.assert_400(response, "tile provider 'invalid' does not exist")
+
+    def test_it_returns_400_when_default_tile_provider_is_not_enabled(
+        self,
+        app: Flask,
+        user_1: User,
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.post(
+            "/api/auth/profile/edit/preferences",
+            content_type="application/json",
+            json={
+                **PREFERENCES_PAYLOAD,
+                "default_tile_provider": "cyclosm",
+            },
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_400(response, "tile provider 'cyclosm' does not exist")
 
     @pytest.mark.parametrize(
         "input_map_visibility,input_workout_visibility",
@@ -1893,7 +2020,7 @@ class TestUserPreferencesUpdate(ApiTestCaseMixin):
                     workouts_visibility=input_workout_visibility.value,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -1923,7 +2050,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
             "/api/auth/profile/edit/sports",
             content_type="application/json",
             data=json.dumps(dict()),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -1939,7 +2066,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
             "/api/auth/profile/edit/sports",
             content_type="application/json",
             data=json.dumps(dict(is_active=True)),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -1955,7 +2082,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
             "/api/auth/profile/edit/sports",
             content_type="application/json",
             data=json.dumps(dict(sport_id=1, is_active=True)),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_entity(response, "sport")
@@ -1971,7 +2098,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
             "/api/auth/profile/edit/sports",
             content_type="application/json",
             data=json.dumps(dict(sport_id=1)),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -1992,7 +2119,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                     color=self.random_string(),
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, "invalid hexadecimal color")
@@ -2016,7 +2143,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                     color="#000000",
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -2045,7 +2172,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                     color=input_color,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -2074,7 +2201,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                     color="#FFF",
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -2115,7 +2242,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                     default_equipment_ids=[equipment_shoes_user_1.short_id],
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -2158,7 +2285,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                     ],
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -2199,7 +2326,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                     stopped_speed_threshold=stopped_speed_threshold,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -2236,7 +2363,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                     default_equipment_ids=[equipment_shoes_user_1.short_id],
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 400
@@ -2268,7 +2395,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                     default_equipment_ids=[equipment_bike_user_1.short_id],
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 400
@@ -2304,7 +2431,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                     ],
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -2335,7 +2462,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                     ],
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -2367,7 +2494,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                     is_active=False,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -2396,7 +2523,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                     stopped_speed_threshold=0.5,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -2432,7 +2559,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                     stopped_speed_threshold=input_stopped_speed_threshold,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -2456,7 +2583,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                     pace_speed_display=PaceSpeedDisplay.PACE_AND_SPEED,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -2487,7 +2614,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                     pace_speed_display=PaceSpeedDisplay.SPEED,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -2516,7 +2643,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                     pace_speed_display=PaceSpeedDisplay.PACE_AND_SPEED,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 400
@@ -2548,7 +2675,7 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
                         stopped_speed_threshold=0.5,
                     )
                 ),
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         data = json.loads(response.data.decode())
@@ -2557,6 +2684,73 @@ class TestUserSportPreferencesUpdate(ApiTestCaseMixin, EquipmentMixin):
             "'POST' method is deprecated for /api/auth/profile/edit/sports, "
             "please use 'PATCH' instead."
         )
+
+    def test_it_updates_visibility_levels(
+        self, app: Flask, user_1: User, sport_1_cycling: Sport
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.patch(
+            "/api/auth/profile/edit/sports",
+            content_type="application/json",
+            data=json.dumps(
+                dict(
+                    sport_id=sport_1_cycling.id,
+                    workouts_visibility=VisibilityLevel.PUBLIC.value,
+                    analysis_visibility=VisibilityLevel.FOLLOWERS.value,
+                    map_visibility=VisibilityLevel.PRIVATE.value,
+                    media_visibility=VisibilityLevel.FOLLOWERS.value,
+                )
+            ),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        preference = UserSportPreference.query.filter_by(
+            sport_id=sport_1_cycling.id, user_id=user_1.id
+        ).one()
+        assert preference.workouts_visibility == VisibilityLevel.PUBLIC
+        assert preference.analysis_visibility == VisibilityLevel.FOLLOWERS
+        assert preference.map_visibility == VisibilityLevel.PRIVATE
+        assert preference.media_visibility == VisibilityLevel.FOLLOWERS
+        data = json.loads(response.data.decode())
+        assert data["status"] == "success"
+        assert data["message"] == "user sport preferences updated"
+
+    def test_it_updates_visibility_levels_with_valid_value(
+        self, app: Flask, user_1: User, sport_1_cycling: Sport
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.patch(
+            "/api/auth/profile/edit/sports",
+            content_type="application/json",
+            data=json.dumps(
+                dict(
+                    sport_id=sport_1_cycling.id,
+                    workouts_visibility=VisibilityLevel.FOLLOWERS.value,
+                    map_visibility=VisibilityLevel.PUBLIC.value,
+                )
+            ),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        preference = UserSportPreference.query.filter_by(
+            sport_id=sport_1_cycling.id, user_id=user_1.id
+        ).one()
+        assert preference.workouts_visibility == VisibilityLevel.FOLLOWERS
+        assert preference.analysis_visibility == VisibilityLevel.PRIVATE
+        # map_visibility can not be public when analysis_visibility is private
+        assert preference.map_visibility == VisibilityLevel.PRIVATE
+        assert preference.media_visibility == VisibilityLevel.PRIVATE
+        data = json.loads(response.data.decode())
+        assert data["status"] == "success"
+        assert data["message"] == "user sport preferences updated"
 
     def test_expected_scope_is_profile_write(
         self, app: Flask, user_1: User
@@ -2581,7 +2775,7 @@ class TestUserSportPreferencesReset(ApiTestCaseMixin):
 
         response = client.delete(
             "/api/auth/profile/reset/sports/1",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_entity(response, "sport")
@@ -2599,7 +2793,7 @@ class TestUserSportPreferencesReset(ApiTestCaseMixin):
 
         response = client.delete(
             f"/api/auth/profile/reset/sports/{sport_1_cycling.id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 204
@@ -2623,7 +2817,7 @@ class TestUserSportPreferencesReset(ApiTestCaseMixin):
 
         response = client.delete(
             f"/api/auth/profile/reset/sports/{sport_1_cycling.id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -2637,7 +2831,7 @@ class TestUserSportPreferencesReset(ApiTestCaseMixin):
 
         response = client.delete(
             f"/api/auth/profile/reset/sports/{sport_1_cycling.id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 204
@@ -2665,10 +2859,10 @@ class TestUserPicture(ApiTestCaseMixin, ImageMixin):
 
         response = client.post(
             "/api/auth/picture",
-            headers=dict(
-                content_type="multipart/form-data",
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={
+                "content_type": "multipart/form-data",
+                "X-CSRF-TOKEN": auth_token,
+            },
         )
 
         self.assert_400(response, "no file part", "fail")
@@ -2683,20 +2877,16 @@ class TestUserPicture(ApiTestCaseMixin, ImageMixin):
         response = client.post(
             "/api/auth/picture",
             data=dict(file=(BytesIO(b"avatar"), "avatar.bmp")),
-            headers=dict(
-                content_type="multipart/form-data",
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={
+                "content_type": "multipart/form-data",
+                "X-CSRF-TOKEN": auth_token,
+            },
         )
 
         self.assert_400(response, "file extension not allowed", "fail")
 
     def test_it_returns_error_if_image_size_exceeds_file_limit(
-        self,
-        app_with_max_image_size: Flask,
-        user_1: User,
-        sport_1_cycling: Sport,
-        gpx_file: str,
+        self, app_with_max_image_size: Flask, user_1: User
     ) -> None:
         client, auth_token = self.get_test_client_and_auth_token(
             app_with_max_image_size, user_1.email
@@ -2707,10 +2897,10 @@ class TestUserPicture(ApiTestCaseMixin, ImageMixin):
             data=dict(
                 file=(BytesIO(b"test_file_for_avatar" * 50), "avatar.jpg")
             ),
-            headers=dict(
-                content_type="multipart/form-data",
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={
+                "content_type": "multipart/form-data",
+                "X-CSRF-TOKEN": auth_token,
+            },
         )
 
         data = self.assert_413(
@@ -2718,6 +2908,36 @@ class TestUserPicture(ApiTestCaseMixin, ImageMixin):
             "Error during picture upload, file size (1.2KB) exceeds 1.0KB.",
         )
         assert "data" not in data
+
+    def test_it_returns_error_if_image_pixels_size_exceeds_pixels_limit(
+        self, app: Flask, user_1: User
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+        max_image_pixels = 10
+
+        with (
+            patch(
+                "fittrackee.users.auth.generate_filename",
+                return_value="avatar.png",
+            ),
+            patch("fittrackee.files.MAX_IMAGE_PIXELS", max_image_pixels),
+        ):
+            response = client.post(
+                "/api/auth/picture",
+                data=dict(file=(self.get_image_content(app), "avatar.png")),
+                headers={
+                    "content_type": "multipart/form-data",
+                    "X-CSRF-TOKEN": auth_token,
+                },
+            )
+
+        data = self.assert_400(
+            response, "image pixels size exceeds max pixels limit", "error"
+        )
+        assert data["max_pixels"] == max_image_pixels
+        assert data["file_pixels"] == 64
 
     def test_it_updates_user_picture(self, app: Flask, user_1: User) -> None:
         client, auth_token = self.get_test_client_and_auth_token(
@@ -2731,10 +2951,10 @@ class TestUserPicture(ApiTestCaseMixin, ImageMixin):
             response = client.post(
                 "/api/auth/picture",
                 data=dict(file=(self.get_image_content(app), "avatar.png")),
-                headers=dict(
-                    content_type="multipart/form-data",
-                    Authorization=f"Bearer {auth_token}",
-                ),
+                headers={
+                    "content_type": "multipart/form-data",
+                    "X-CSRF-TOKEN": auth_token,
+                },
             )
 
         data = json.loads(response.data.decode())
@@ -2754,10 +2974,10 @@ class TestUserPicture(ApiTestCaseMixin, ImageMixin):
         response = client.post(
             "/api/auth/picture",
             data=dict(file=(self.get_image_content(app), "avatar.png")),
-            headers=dict(
-                content_type="multipart/form-data",
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={
+                "content_type": "multipart/form-data",
+                "X-CSRF-TOKEN": auth_token,
+            },
         )
 
         data = json.loads(response.data.decode())
@@ -2788,10 +3008,10 @@ class TestUserDeletePicture(ApiTestCaseMixin, ImageMixin):
         response = client.post(
             "/api/auth/picture",
             data=dict(file=(self.get_image_content(app), "avatar.png")),
-            headers=dict(
-                content_type="multipart/form-data",
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={
+                "content_type": "multipart/form-data",
+                "X-CSRF-TOKEN": auth_token,
+            },
         )
 
         data = json.loads(response.data.decode())
@@ -2800,9 +3020,12 @@ class TestUserDeletePicture(ApiTestCaseMixin, ImageMixin):
         assert response.status_code == 200
         assert user_1.picture is not None
 
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
         response = client.delete(
             "/api/auth/picture",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 204
@@ -2817,7 +3040,7 @@ class TestUserDeletePicture(ApiTestCaseMixin, ImageMixin):
 
         response = client.delete(
             "/api/auth/picture",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 204
@@ -2829,14 +3052,13 @@ class TestUserDeletePicture(ApiTestCaseMixin, ImageMixin):
         client, auth_token = self.get_test_client_and_auth_token(
             app, suspended_user.email
         )
-
         response = client.post(
             "/api/auth/picture",
             data=dict(file=(self.get_image_content(app), "avatar.png")),
-            headers=dict(
-                content_type="multipart/form-data",
-                Authorization=f"Bearer {auth_token}",
-            ),
+            headers={
+                "content_type": "multipart/form-data",
+                "X-CSRF-TOKEN": auth_token,
+            },
         )
 
         data = json.loads(response.data.decode())
@@ -2845,9 +3067,12 @@ class TestUserDeletePicture(ApiTestCaseMixin, ImageMixin):
         assert response.status_code == 200
         assert suspended_user.picture is not None
 
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, suspended_user.email
+        )
         response = client.delete(
             "/api/auth/picture",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 204
@@ -3080,7 +3305,7 @@ class TestPasswordResetRequest(ApiTestCaseMixin):
         auth_send_email_mock.assert_not_called()
 
 
-class TestPasswordUpdate(ApiTestCaseMixin):
+class TestPasswordUpdate(ApiTestCaseMixin, TokenMixin):
     def test_it_returns_error_if_payload_is_empty(self, app: Flask) -> None:
         client = app.test_client()
 
@@ -3122,8 +3347,10 @@ class TestPasswordUpdate(ApiTestCaseMixin):
 
         self.assert_400(response)
 
-    def test_it_returns_error_if_token_is_invalid(self, app: Flask) -> None:
-        token = get_user_token(1)
+    def test_it_returns_error_if_token_type_is_missing(
+        self, app: Flask, user_1: User
+    ) -> None:
+        token = self.generate_password_token_without_type(app, user_1.id)
         client = app.test_client()
 
         response = client.post(
@@ -3131,7 +3358,28 @@ class TestPasswordUpdate(ApiTestCaseMixin):
             data=json.dumps(
                 dict(
                     token=token,
-                    password=self.random_string(),
+                    password="new password",
+                )
+            ),
+            content_type="application/json",
+        )
+
+        self.assert_401(response, "invalid token, please request a new token")
+
+    def test_it_returns_error_if_token_type_is_invalid(
+        self, app: Flask, user_1: User
+    ) -> None:
+        auth_token = get_user_token(
+            user_id=user_1.id, version=user_1.token_version
+        )
+        client = app.test_client()
+
+        response = client.post(
+            "/api/auth/password/update",
+            data=json.dumps(
+                dict(
+                    token=auth_token,
+                    password="new password",
                 )
             ),
             content_type="application/json",
@@ -3143,7 +3391,7 @@ class TestPasswordUpdate(ApiTestCaseMixin):
         self, app: Flask, user_1: User
     ) -> None:
         now = datetime.now(timezone.utc)
-        token = get_user_token(user_1.id, password_reset=True)
+        token = get_password_reset_token(user_1.id)
         client = app.test_client()
 
         with travel(now + timedelta(seconds=61), tick=False):
@@ -3165,7 +3413,7 @@ class TestPasswordUpdate(ApiTestCaseMixin):
     def test_it_returns_error_if_password_is_invalid(
         self, app: Flask, user_1: User
     ) -> None:
-        token = get_user_token(user_1.id, password_reset=True)
+        token = get_password_reset_token(user_1.id)
         client = app.test_client()
 
         response = client.post(
@@ -3187,7 +3435,7 @@ class TestPasswordUpdate(ApiTestCaseMixin):
         user_1: User,
         auth_send_email_mock: MagicMock,
     ) -> None:
-        token = get_user_token(user_1.id, password_reset=True)
+        token = get_password_reset_token(user_1.id)
         client = app.test_client()
 
         client.post(
@@ -3209,7 +3457,7 @@ class TestPasswordUpdate(ApiTestCaseMixin):
         user_1: User,
         auth_send_email_mock: MagicMock,
     ) -> None:
-        token = get_user_token(user_1.id, password_reset=True)
+        token = get_password_reset_token(user_1.id)
         client = app.test_client()
 
         response = client.post(
@@ -3228,13 +3476,104 @@ class TestPasswordUpdate(ApiTestCaseMixin):
         assert data["status"] == "success"
         assert data["message"] == "password updated"
 
+    def test_it_updates_token_version(
+        self,
+        app: Flask,
+        user_1: User,
+        auth_send_email_mock: MagicMock,
+    ) -> None:
+        token = get_password_reset_token(user_1.id)
+        client = app.test_client()
+
+        response = client.post(
+            "/api/auth/password/update",
+            data=json.dumps(
+                dict(
+                    token=token,
+                    password=self.random_string(),
+                )
+            ),
+            content_type="application/json",
+        )
+
+        assert response.status_code == 200
+        assert user_1.token_version == 1
+
+    def test_it_revokes_oauth2_tokens_on_password_update(
+        self, app: Flask, user_1: User, auth_send_email_mock: MagicMock
+    ) -> None:
+        (
+            _,
+            oauth_client,
+            _,
+            _,
+        ) = self.create_oauth2_client_and_issue_token(app, user_1)
+        reset_password_token = get_password_reset_token(user_1.id)
+        client = app.test_client()
+        response = client.post(
+            "/api/auth/password/update",
+            json={
+                "token": reset_password_token,
+                "password": self.random_string(),
+            },
+            content_type="application/json",
+        )
+
+        assert response.status_code == 200
+        token = OAuth2Token.query.filter_by(
+            client_id=oauth_client.client_id
+        ).one()
+        assert token.access_token_revoked_at != 0
+
+    def test_it_blacklists_reset_token(
+        self,
+        app: Flask,
+        user_1: User,
+        auth_send_email_mock: MagicMock,
+    ) -> None:
+        reset_token = get_password_reset_token(user_1.id)
+        client = app.test_client()
+        now = datetime.now(timezone.utc)
+
+        with travel(now, tick=False):
+            client.post(
+                "/api/auth/password/update",
+                data=json.dumps(
+                    dict(
+                        token=reset_token,
+                        password=self.random_string(),
+                    )
+                ),
+                content_type="application/json",
+            )
+
+        payload = self.decode_password_token(reset_token)
+        token = BlacklistedToken.query.filter_by().one()
+        assert token.jti == payload["jti"]
+        assert token.expired_at == payload["exp"]
+        assert token.blacklisted_on == now
+
+        response = client.post(
+            "/api/auth/password/update",
+            data=json.dumps(
+                dict(
+                    token=reset_token,
+                    password=self.random_string(),
+                )
+            ),
+            content_type="application/json",
+        )
+        self.assert_401(
+            response, "invalid token, please request a new reset token"
+        )
+
     def test_it_updates_password_when_user_is_suspended(
         self,
         app: Flask,
         suspended_user: User,
         auth_send_email_mock: MagicMock,
     ) -> None:
-        token = get_user_token(suspended_user.id, password_reset=True)
+        token = get_password_reset_token(suspended_user.id)
         client = app.test_client()
 
         response = client.post(
@@ -3259,7 +3598,7 @@ class TestPasswordUpdate(ApiTestCaseMixin):
         user_1: User,
         auth_send_email_mock: MagicMock,
     ) -> None:
-        token = get_user_token(user_1.id, password_reset=True)
+        token = get_password_reset_token(user_1.id)
         client = app.test_client()
 
         response = client.post(
@@ -3295,7 +3634,7 @@ class TestPasswordUpdate(ApiTestCaseMixin):
         user_1: User,
         auth_send_email_mock: MagicMock,
     ) -> None:
-        token = get_user_token(user_1.id, password_reset=True)
+        token = get_password_reset_token(user_1.id)
         client = app_wo_email_activation.test_client()
 
         client.post(
@@ -3313,7 +3652,7 @@ class TestPasswordUpdate(ApiTestCaseMixin):
         auth_send_email_mock.send.assert_not_called()
 
 
-class TestEmailUpdateWitUnauthenticatedUser(ApiTestCaseMixin):
+class TestEmailUpdateWithUnauthenticatedUser(ApiTestCaseMixin):
     def test_it_returns_error_if_token_is_missing(self, app: Flask) -> None:
         client = app.test_client()
 
@@ -3416,6 +3755,25 @@ class TestConfirmationAccount(ApiTestCaseMixin):
         assert data["message"] == "account confirmation successful"
         assert inactive_user.is_active is True
         assert inactive_user.confirmation_token is None
+
+    def test_it_returns_authentication_tokens_in_headers(
+        self, app: Flask, inactive_user: User
+    ) -> None:
+        token = self.random_string()
+        inactive_user.confirmation_token = token
+        client = app.test_client()
+
+        response = client.post(
+            "/api/auth/account/confirm",
+            data=json.dumps(dict(token=token)),
+            content_type="application/json",
+        )
+
+        access_token_cookie, csrf_access_token = self.get_response_tokens(
+            response, ["access_token_cookie", "csrf_access_token"]
+        )
+        assert access_token_cookie != ""
+        assert csrf_access_token != ""
 
 
 class TestResendAccountConfirmationEmail(ApiTestCaseMixin):
@@ -3561,7 +3919,7 @@ class TestResendAccountConfirmationEmail(ApiTestCaseMixin):
         )
 
 
-class TestUserLogout(ApiTestCaseMixin, TokenMixin):
+class TestUserLogout(ApiTestCaseMixin):
     def test_it_returns_error_when_headers_are_missing(
         self, app: Flask
     ) -> None:
@@ -3587,13 +3945,13 @@ class TestUserLogout(ApiTestCaseMixin, TokenMixin):
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )
-        with travel(now + timedelta(seconds=61), tick=False):
+        with travel(now + timedelta(minutes=61), tick=False):
             response = client.post(
                 "/api/auth/logout",
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
-            self.assert_401(response)
+            self.assert_invalid_token(response)
 
     def test_user_can_logout(self, app: Flask, user_1: User) -> None:
         client, auth_token = self.get_test_client_and_auth_token(
@@ -3602,7 +3960,7 @@ class TestUserLogout(ApiTestCaseMixin, TokenMixin):
 
         response = client.post(
             "/api/auth/logout",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -3619,7 +3977,7 @@ class TestUserLogout(ApiTestCaseMixin, TokenMixin):
 
         response = client.post(
             "/api/auth/logout",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -3630,57 +3988,36 @@ class TestUserLogout(ApiTestCaseMixin, TokenMixin):
     def test_token_is_blacklisted_on_logout(
         self, app: Flask, user_1: User
     ) -> None:
-        client, auth_token = self.get_test_client_and_auth_token(
+        client, cookie, auth_token = self.get_test_client_and_tokens(
             app, user_1.email
         )
 
         client.post(
             "/api/auth/logout",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
-        payload = jwt.decode(
-            auth_token,
-            app.config["SECRET_KEY"],
-            algorithms=["HS256"],
-        )
-        token = BlacklistedToken.query.filter_by(token=auth_token).one()
+        payload = decode_token(cookie)
+        token = BlacklistedToken.query.filter_by().one()
         assert token.jti == payload["jti"]
+        assert token.expired_at == payload["exp"]
         assert token.blacklisted_on is not None
 
-    def test_token_without_jti_is_blacklisted_on_logout(
-        self, app: Flask, user_1: User
-    ) -> None:
-        """
-        temporary before all tokens without jti claim are expired
-        """
-        client = app.test_client()
-        auth_token = self.generate_token_without_jti(app, user_1.id)
-
-        client.post(
-            "/api/auth/logout",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
-        )
-
-        token = BlacklistedToken.query.filter_by(token=auth_token).one()
-        assert token.jti is None
-        assert token.blacklisted_on is not None
-
-    def test_it_returns_error_if_token_is_already_blacklisted(
-        self, app: Flask, user_1: User
-    ) -> None:
+    def test_cookies_are_unset(self, app: Flask, user_1: User) -> None:
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )
-        db.session.add(BlacklistedToken(token=auth_token))
-        db.session.commit()
 
         response = client.post(
             "/api/auth/logout",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
-        self.assert_401(response)
+        access_token_cookie, csrf_access_token = self.get_response_tokens(
+            response, ["access_token_cookie", "csrf_access_token"]
+        )
+        assert access_token_cookie == ""
+        assert csrf_access_token == ""
 
 
 class TestUserPrivacyPolicyUpdate(ApiTestCaseMixin):
@@ -3708,7 +4045,7 @@ class TestUserPrivacyPolicyUpdate(ApiTestCaseMixin):
             "/api/auth/account/privacy-policy",
             content_type="application/json",
             data=json.dumps(dict()),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -3728,7 +4065,7 @@ class TestUserPrivacyPolicyUpdate(ApiTestCaseMixin):
                 "/api/auth/account/privacy-policy",
                 content_type="application/json",
                 data=json.dumps(dict(accepted_policy=True)),
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         assert response.status_code == 200
@@ -3749,7 +4086,7 @@ class TestUserPrivacyPolicyUpdate(ApiTestCaseMixin):
                 "/api/auth/account/privacy-policy",
                 content_type="application/json",
                 data=json.dumps(dict(accepted_policy=True)),
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         assert response.status_code == 200
@@ -3770,7 +4107,7 @@ class TestUserPrivacyPolicyUpdate(ApiTestCaseMixin):
             "/api/auth/account/privacy-policy",
             content_type="application/json",
             data=json.dumps(dict(accepted_policy=input_accepted_policy)),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 400
@@ -3807,7 +4144,7 @@ class TestPostUserTaskRequest(ApiUserTaskRequestMixin):
         response = client.post(
             "/api/auth/account/export/request",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -3835,7 +4172,7 @@ class TestPostUserTaskRequest(ApiUserTaskRequestMixin):
         response = client.post(
             "/api/auth/account/export/request",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, "ongoing request exists")
@@ -3854,7 +4191,7 @@ class TestPostUserTaskRequest(ApiUserTaskRequestMixin):
         response = client.post(
             "/api/auth/account/export/request",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, "completed request already exists")
@@ -3875,7 +4212,7 @@ class TestPostUserTaskRequest(ApiUserTaskRequestMixin):
         response = client.post(
             "/api/auth/account/export/request",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -3900,7 +4237,7 @@ class TestPostUserTaskRequest(ApiUserTaskRequestMixin):
         client.post(
             "/api/auth/account/export/request",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data_export_request = UserTask.query.filter_by(user_id=user_1.id).one()
@@ -3928,7 +4265,7 @@ class TestPostUserTaskRequest(ApiUserTaskRequestMixin):
         client.post(
             "/api/auth/account/export/request",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         export_data_mock.send.assert_not_called()
@@ -3947,7 +4284,7 @@ class TestPostUserTaskRequest(ApiUserTaskRequestMixin):
         client.post(
             "/api/auth/account/export/request",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data_export_request = UserTask.query.filter_by(user_id=user_1.id).one()
@@ -3968,7 +4305,7 @@ class TestPostUserTaskRequest(ApiUserTaskRequestMixin):
         response = client.post(
             "/api/auth/account/export/request",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -3994,7 +4331,7 @@ class TestPostUserTaskRequest(ApiUserTaskRequestMixin):
         client.post(
             "/api/auth/account/export/request",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert UserTask.query.filter_by(user_id=user_1.id).first() is not None
@@ -4015,7 +4352,7 @@ class TestGetUserTaskRequest(ApiUserTaskRequestMixin):
         response = client.get(
             "/api/auth/account/export",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -4037,7 +4374,7 @@ class TestGetUserTaskRequest(ApiUserTaskRequestMixin):
         response = client.get(
             "/api/auth/account/export",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -4060,7 +4397,7 @@ class TestGetUserTaskRequest(ApiUserTaskRequestMixin):
         response = client.get(
             "/api/auth/account/export",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -4085,7 +4422,7 @@ class TestGetUserTaskRequest(ApiUserTaskRequestMixin):
         response = client.get(
             "/api/auth/account/export",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -4106,7 +4443,7 @@ class TestDownloadExportDataArchive(UserTaskMixin, ApiTestCaseMixin):
 
         response = client.get(
             f"/api/auth/account/export/{self.random_string()}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(response, "file not found")
@@ -4124,7 +4461,7 @@ class TestDownloadExportDataArchive(UserTaskMixin, ApiTestCaseMixin):
 
         response = client.get(
             f"/api/auth/account/export/{archive_file_name}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(response, "file not found")
@@ -4141,7 +4478,7 @@ class TestDownloadExportDataArchive(UserTaskMixin, ApiTestCaseMixin):
 
         response = client.get(
             f"/api/auth/account/export/{self.random_string()}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(response, "file not found")
@@ -4161,7 +4498,7 @@ class TestDownloadExportDataArchive(UserTaskMixin, ApiTestCaseMixin):
 
             client.get(
                 f"/api/auth/account/export/{archive_file_name}",
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         mock.assert_called_once_with(
@@ -4188,7 +4525,7 @@ class TestDownloadExportDataArchive(UserTaskMixin, ApiTestCaseMixin):
 
             client.get(
                 f"/api/auth/account/export/{archive_file_name}",
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         mock.assert_called_once_with(
@@ -4222,7 +4559,7 @@ class TestGetBlockedUsers(ApiTestCaseMixin):
         response = client.get(
             "/api/auth/blocked-users",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -4240,7 +4577,7 @@ class TestGetBlockedUsers(ApiTestCaseMixin):
         response = client.get(
             "/api/auth/blocked-users",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -4273,7 +4610,7 @@ class TestGetBlockedUsers(ApiTestCaseMixin):
         response = client.get(
             "/api/auth/blocked-users",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -4310,7 +4647,7 @@ class TestGetBlockedUsers(ApiTestCaseMixin):
         response = client.get(
             "/api/auth/blocked-users?page=1",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -4346,7 +4683,7 @@ class TestGetBlockedUsers(ApiTestCaseMixin):
         response = client.get(
             "/api/auth/blocked-users?page=2",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -4405,7 +4742,7 @@ class TestGetUserSuspension(UserSuspensionTestCase):
         response = client.get(
             self.route,
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -4426,7 +4763,7 @@ class TestGetUserSuspension(UserSuspensionTestCase):
         response = client.get(
             self.route,
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -4475,7 +4812,7 @@ class TestPostUserSuspensionAppeal(UserSuspensionTestCase):
             self.route,
             content_type="application/json",
             data=json.dumps(dict(text=self.random_string())),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -4500,7 +4837,7 @@ class TestPostUserSuspensionAppeal(UserSuspensionTestCase):
             self.route,
             content_type="application/json",
             data=json.dumps(input_data),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, "no text provided")
@@ -4522,7 +4859,7 @@ class TestPostUserSuspensionAppeal(UserSuspensionTestCase):
                 self.route,
                 content_type="application/json",
                 data=json.dumps(dict(text=text)),
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         assert response.status_code == 201
@@ -4556,7 +4893,7 @@ class TestPostUserSuspensionAppeal(UserSuspensionTestCase):
             self.route,
             content_type="application/json",
             data=json.dumps(dict(text=text)),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, error_message="you can appeal only once")
@@ -4599,7 +4936,25 @@ class TestGetUserSanction(UserSuspensionTestCase, CommentMixin):
         response = client.get(
             self.route.format(action_short_id=self.random_short_id()),
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_404_with_message(
+            response,
+            "no sanction found",
+        )
+
+    def test_it_returns_404_when_sanction_id_is_invalid(
+        self, app: Flask, user_1: User
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            self.route.format(action_short_id="invalid"),
+            content_type="application/json",
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -4620,7 +4975,7 @@ class TestGetUserSanction(UserSuspensionTestCase, CommentMixin):
         response = client.get(
             self.route.format(action_short_id=action.short_id),
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -4641,7 +4996,7 @@ class TestGetUserSanction(UserSuspensionTestCase, CommentMixin):
         response = client.get(
             self.route.format(action_short_id=action.short_id),
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -4664,7 +5019,7 @@ class TestGetUserSanction(UserSuspensionTestCase, CommentMixin):
         response = client.get(
             self.route.format(action_short_id=action.short_id),
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -4686,7 +5041,7 @@ class TestGetUserSanction(UserSuspensionTestCase, CommentMixin):
         response = client.get(
             self.route.format(action_short_id=action.short_id),
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -4713,7 +5068,7 @@ class TestGetUserSanction(UserSuspensionTestCase, CommentMixin):
         response = client.get(
             self.route.format(action_short_id=action.short_id),
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -4741,7 +5096,7 @@ class TestGetUserSanction(UserSuspensionTestCase, CommentMixin):
         response = client.get(
             self.route.format(action_short_id=action.short_id),
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -4779,7 +5134,7 @@ class TestPostUserSanctionAppeal(CommentMixin, UserSuspensionTestCase):
 
         self.assert_401(response)
 
-    def test_it_returns_404_when_when_no_sanction(
+    def test_it_returns_404_when_sanction_not_found(
         self, app: Flask, user_1: User
     ) -> None:
         client, auth_token = self.get_test_client_and_auth_token(
@@ -4790,7 +5145,26 @@ class TestPostUserSanctionAppeal(CommentMixin, UserSuspensionTestCase):
             self.route.format(action_short_id=self.random_short_id()),
             content_type="application/json",
             data=json.dumps(dict(text=self.random_string())),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_404_with_message(
+            response,
+            "no sanction found",
+        )
+
+    def test_it_returns_404_when_sanction_id_is_invalid(
+        self, app: Flask, user_1: User
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.post(
+            self.route.format(action_short_id="invalid"),
+            content_type="application/json",
+            data=json.dumps(dict(text=self.random_string())),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -4816,7 +5190,7 @@ class TestPostUserSanctionAppeal(CommentMixin, UserSuspensionTestCase):
             self.route.format(action_short_id=action.short_id),
             content_type="application/json",
             data=json.dumps(input_data),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, "no text provided")
@@ -4838,7 +5212,7 @@ class TestPostUserSanctionAppeal(CommentMixin, UserSuspensionTestCase):
                 self.route.format(action_short_id=action.short_id),
                 content_type="application/json",
                 data=json.dumps(dict(text=text)),
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         assert response.status_code == 201
@@ -4872,7 +5246,7 @@ class TestPostUserSanctionAppeal(CommentMixin, UserSuspensionTestCase):
             self.route.format(action_short_id=action.short_id),
             content_type="application/json",
             data=json.dumps(dict(text=text)),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, error_message="you can appeal only once")
@@ -4901,7 +5275,7 @@ class TestPostUserSanctionAppeal(CommentMixin, UserSuspensionTestCase):
             self.route.format(action_short_id=action.short_id),
             content_type="application/json",
             data=json.dumps(dict(text=self.random_string())),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, error_message="workout has been deleted")
@@ -4934,7 +5308,7 @@ class TestPostUserSanctionAppeal(CommentMixin, UserSuspensionTestCase):
             self.route.format(action_short_id=action.short_id),
             content_type="application/json",
             data=json.dumps(dict(text=self.random_string())),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, error_message="comment has been deleted")
@@ -4966,7 +5340,7 @@ class TestUserNotificationsPreferencesPost(ApiTestCaseMixin):
             self.route,
             content_type="application/json",
             json={},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -4982,7 +5356,7 @@ class TestUserNotificationsPreferencesPost(ApiTestCaseMixin):
             self.route,
             content_type="application/json",
             json={"mention": True},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -5006,7 +5380,7 @@ class TestUserNotificationsPreferencesPost(ApiTestCaseMixin):
                 "workout_comment": False,
                 "workout_like": False,
             },
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -5030,7 +5404,7 @@ class TestUserNotificationsPreferencesPost(ApiTestCaseMixin):
                 "workout_comment": False,
                 "workout_like": False,
             },
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -5055,7 +5429,7 @@ class TestUserNotificationsPreferencesPost(ApiTestCaseMixin):
                 "workout_comment": False,
                 "workout_like": False,
             },
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -5091,7 +5465,7 @@ class TestUserNotificationsPreferencesPost(ApiTestCaseMixin):
             self.route,
             content_type="application/json",
             json=updated_notification_preferences,
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -5144,7 +5518,7 @@ class TestUserMessagesPreferencesPost(ApiTestCaseMixin):
             self.route,
             content_type="application/json",
             json={},
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -5163,7 +5537,7 @@ class TestUserMessagesPreferencesPost(ApiTestCaseMixin):
                 "warning_about_large_number_of_workouts_on_map": False,
                 "invalid": True,
             },
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response)
@@ -5182,7 +5556,7 @@ class TestUserMessagesPreferencesPost(ApiTestCaseMixin):
             self.route,
             content_type="application/json",
             json=messages_preferences,
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -5204,4 +5578,134 @@ class TestUserMessagesPreferencesPost(ApiTestCaseMixin):
             endpoint=self.route,
             invalid_scope="profile:read",
             expected_endpoint_scope="profile:write",
+        )
+
+
+class TestApiTokensRefresh(ApiTestCaseMixin):
+    """
+    token lifespan: 60 min
+    token refresh: 30 min before expiration
+    """
+
+    route = "/api/auth/profile"
+
+    def assert_tokens_are_not_refreshed(
+        self,
+        client: "FlaskClient",
+        expected_access_token_cookie: str,
+        expected_csrf_access_token: str,
+    ) -> None:
+        access_token_cookie, csrf_access_token = self.get_client_tokens(
+            client, ["access_token_cookie", "csrf_access_token"]
+        )
+        assert access_token_cookie == expected_access_token_cookie
+        assert csrf_access_token == expected_csrf_access_token
+
+    def test_it_does_not_refresh_tokens_when_expiration_time_is_below_refresh_time(  # noqa
+        self, app: Flask, user_1: User
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        with travel(now - timedelta(minutes=28), tick=False):
+            (
+                client,
+                expected_access_token_cookie,
+                expected_csrf_access_token,
+            ) = self.get_test_client_and_tokens(app, user_1.email)
+
+        client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": expected_csrf_access_token},
+        )
+
+        self.assert_tokens_are_not_refreshed(
+            client, expected_access_token_cookie, expected_csrf_access_token
+        )
+
+    def test_it_refreshes_tokens_when_expiration_time_exceeds_refresh_time(
+        self, app: Flask, user_1: User
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        with travel(now - timedelta(minutes=31), tick=False):
+            (client, access_token_cookie, csrf_access_token) = (
+                self.get_test_client_and_tokens(app, user_1.email)
+            )
+
+        client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": csrf_access_token},
+        )
+
+        new_access_token_cookie, new_csrf_access_token = (
+            self.get_client_tokens(
+                client, ["access_token_cookie", "csrf_access_token"]
+            )
+        )
+        assert new_access_token_cookie != access_token_cookie
+        assert new_csrf_access_token != csrf_access_token
+
+    def test_it_does_not_refresh_tokens_when_token_expires(
+        self, app: Flask, user_1: User
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        with travel(now - timedelta(minutes=61), tick=False):
+            (
+                client,
+                expected_access_token_cookie,
+                expected_csrf_access_token,
+            ) = self.get_test_client_and_tokens(app, user_1.email)
+
+        client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": expected_csrf_access_token},
+        )
+
+        self.assert_tokens_are_not_refreshed(
+            client, expected_access_token_cookie, expected_csrf_access_token
+        )
+
+    def test_it_does_not_refresh_tokens_when_token_is_blacklisted(
+        self, app: Flask, user_1: User
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        with travel(now - timedelta(minutes=31), tick=False):
+            (
+                client,
+                expected_access_token_cookie,
+                expected_csrf_access_token,
+            ) = self.get_test_client_and_tokens(app, user_1.email)
+        payload = decode_token(expected_access_token_cookie)
+        db.session.add(
+            BlacklistedToken(jti=payload["jti"], expired_at=payload["exp"])
+        )
+        db.session.commit()
+
+        client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": expected_csrf_access_token},
+        )
+
+        self.assert_tokens_are_not_refreshed(
+            client, expected_access_token_cookie, expected_csrf_access_token
+        )
+
+    def test_it_does_not_refresh_tokens_when_token_version_mismatches(
+        self, app: Flask, user_1: User
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        with travel(now - timedelta(minutes=31), tick=False):
+            (
+                client,
+                expected_access_token_cookie,
+                expected_csrf_access_token,
+            ) = self.get_test_client_and_tokens(app, user_1.email)
+        user_1.token_version += 1
+        db.session.commit()
+
+        client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": expected_csrf_access_token},
+        )
+
+        self.assert_tokens_are_not_refreshed(
+            client, expected_access_token_cookie, expected_csrf_access_token
         )

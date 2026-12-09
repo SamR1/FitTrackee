@@ -6,6 +6,8 @@
   "ACTIVE_ACCOUNT": "Le compte est actif",
   "ACTIVE_USER": "utilisateur actif | utilisateurs actifs",
   "ADMIN_WILL_REVIEW_AND_ACTIVATE_ACCOUNT": "Un administrateur examinera votre compte et l'activera le cas échéant.",
+  "ALL_OAUTH2_TOKENS_WILL_BE_REVOKED": "Tous les jetons OAuth2, si des applications tierces sont configurées, seront révoqués. Vous devrez les autoriser à nouveau pour pouvoir continuer à les utiliser.",
+  "ALL_SESSIONS_WILL_BE_REVOKED": "Toutes vos sessions seront déconnectées.",
   "ALREADY_HAVE_ACCOUNT": "Vous avez déjà un compte ?",
   "APPEAL": "Faire appel",
   "APPEAL_APPROVED": "Appel approuvé.",
@@ -40,6 +42,7 @@
   "NO_USERS_FOUND": "Aucun utilisateur trouvé.",
   "NO_WARNING_FOUND": "Aucun avertissement trouvé.",
   "ONLY_USERS_FROM_THIS_INSTANCE_ARE_DISPLAYED": ", seuls les {0} de cette instance sont affichés",
+  "OTHER_SESSIONS_WILL_BE_REVOKED": "Lors du changement de mot de passe, les autres sessions seront déconnectées.",
   "PASSWORD": "Mot de passe",
   "PASSWORD_FORGOTTEN": "Mot de passe oublié ?",
   "PASSWORD_INFO": "8 caractères minimum.",
@@ -97,6 +100,12 @@
     "EDIT_NOTIFICATION_PREFERENCES": "Modifier les préférences de notification",
     "EDIT_PREFERENCES": "Modifier les préférences",
     "EDIT_SPORTS_PREFERENCES": "Modifier les préférences des sports",
+    "ELEVATIONS_DATA_SOURCE_LABEL": "Source pour les altitudes lors de la création",
+    "ELEVATIONS_PROCESSING": {
+      "LABEL": "Traitement des altitudes lors de la création",
+      "flat_window": "Lisser les données",
+      "none": "Aucun traitement"
+    },
     "ELEVATION_CHART_START": {
       "LABEL": "Début de l'axe pour le graphe affichant l'altitude",
       "MIN_ALT": "Altitude minimale",
@@ -131,7 +140,6 @@
     },
     "MESSAGES_EDITION": "Edition des préférences des messages",
     "MESSAGES_PREFERENCES": "Preferences des messages",
-    "MISSING_ELEVATIONS_PROCESSING_LABEL": "Traitement des altitudes manquantes lors de la création",
     "MONDAY": "Lundi",
     "NOTIFICATIONS": {
       "account_creation": "Quelqu'un s'est enregistré",
@@ -155,6 +163,7 @@
     "PICTURE_UPDATE": "Mettre à jour l'image",
     "PREFERENCES_EDITION": "Mise à jour des préférences",
     "PRIVACY-POLICY_EDITION": "Politique de confidentialité",
+    "PROCESS_ONLY_MISSING_ELEVATIONS": "Pour la source des données et leur traitement, ne prendre en compte que les séances pour lesquelles il manque des données d'altitude",
     "PROFILE_EDITION": "Mise à jour du profil",
     "PROFILE_IN_USERS_DIRECTORY": {
       "DISPLAYED": "Affiché",
@@ -176,6 +185,7 @@
       "REJECTED": "votre appel a été rejeté"
     },
     "SEGMENTS_CREATION_EVENT": {
+      "HELP": "Cette préférence est ignorée pour les séances associées à des sports comprenant plusieurs activités.",
       "LABEL": "Types de pause déclenchant la création d'un segment (fichiers .fit uniquement)",
       "all": "Tous les évènements de pause",
       "none": "Aucun",
@@ -241,10 +251,17 @@
       "LABEL": "Stratégie de calcul de la vitesse maximale",
       "RAW_SPEED": "Brut"
     },
+    "VISIBILITY_LEVELS_CAN_BE_OVERRIDEN_BY_SPORT_PREFERENCES": "Les niveaux de visibilité peuvent être surchargés par ceux définis dans les préférences sportives.",
     "WORKOUT_CHARTS_DISPLAY": {
       "LABEL": "Affichage des graphiques d'analyse de la séance",
       "MULTIPLE": "Chaque donnée est affichée sur un graphique différent",
       "ONE": "Toutes les données sur un seul graphique"
+    },
+    "WORKOUT_STATS_FROM_FILE": {
+      "CALCULATED": "Calculées",
+      "FROM_FILE": "Extraites du fichier",
+      "HELP": "Si extraites du fichier, les durées, les vitesses/allures, l'altitude et les dénivelés sont extraits du fichier .fit.\nLes paramètres de stratégie de calcul de la vitesse maximale, des source et traitement des données d'altitude sont ignorés.",
+      "LABEL": "Statistiques de la séance (fichiers .fit uniquement)"
     }
   },
   "READ_AND_ACCEPT_PRIVACY_POLICY": "J'ai lu et accepte la {0}.",

@@ -3,6 +3,7 @@ import json
 import pytest
 from flask import Flask
 
+from fittrackee.tests.fixtures.fixtures_users import PREFERENCES_PAYLOAD
 from fittrackee.tests.mixins import ApiTestCaseMixin
 from fittrackee.users.models import User
 from fittrackee.visibility_levels import VisibilityLevel
@@ -97,6 +98,12 @@ class TestUserPreferencesUpdate(ApiTestCaseMixin):
         expected_map_visibility: VisibilityLevel,
         expected_analysis_visibility: VisibilityLevel,
     ) -> None:
+        payload = {
+            **PREFERENCES_PAYLOAD,
+            "analysis_visibility": input_analysis_visibility.value,
+            "map_visibility": input_map_visibility.value,
+            "workouts_visibility": input_workout_visibility.value,
+        }
         client, auth_token = self.get_test_client_and_auth_token(
             app_with_federation, user_1.email
         )
@@ -104,31 +111,8 @@ class TestUserPreferencesUpdate(ApiTestCaseMixin):
         response = client.post(
             "/api/auth/profile/edit/preferences",
             content_type="application/json",
-            data=json.dumps(
-                dict(
-                    timezone="America/New_York",
-                    weekm=True,
-                    language="fr",
-                    imperial_units=True,
-                    display_ascent=True,
-                    date_format="MM/dd/yyyy",
-                    start_elevation_at_zero=False,
-                    use_raw_gpx_speed=True,
-                    manually_approves_followers=False,
-                    hide_profile_in_users_directory=False,
-                    use_dark_mode=True,
-                    map_visibility=input_map_visibility.value,
-                    analysis_visibility=input_analysis_visibility.value,
-                    workouts_visibility=input_workout_visibility.value,
-                    hr_visibility="followers_only",
-                    segments_creation_event="none",
-                    split_workout_charts=False,
-                    missing_elevations_processing="open_elevation",
-                    calories_visibility="followers_only",
-                    media_visibility="followers_only",
-                )
-            ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            json=payload,
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200

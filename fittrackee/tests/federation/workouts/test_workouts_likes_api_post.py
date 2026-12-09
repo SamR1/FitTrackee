@@ -37,7 +37,7 @@ class TestWorkoutLikePost(ApiTestCaseMixin, BaseTestMixin):
 
         response = client.post(
             self.route.format(workout_uuid=remote_cycling_workout.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -73,7 +73,7 @@ class TestWorkoutLikePost(ApiTestCaseMixin, BaseTestMixin):
 
         client.post(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         send_to_remote_inbox_mock.send.assert_not_called()
@@ -95,7 +95,7 @@ class TestWorkoutLikePost(ApiTestCaseMixin, BaseTestMixin):
 
         client.post(
             self.route.format(workout_uuid=remote_cycling_workout.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         like_activity = WorkoutLike.query.one().get_activity()
@@ -137,7 +137,7 @@ class TestWorkoutUndoLikePost(ApiTestCaseMixin, BaseTestMixin):
 
         response = client.post(
             self.route.format(workout_uuid=remote_cycling_workout.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -178,7 +178,7 @@ class TestWorkoutUndoLikePost(ApiTestCaseMixin, BaseTestMixin):
 
         client.post(
             self.route.format(workout_uuid=workout_cycling_user_1.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         send_to_remote_inbox_mock.send.assert_not_called()
@@ -206,7 +206,7 @@ class TestWorkoutUndoLikePost(ApiTestCaseMixin, BaseTestMixin):
 
         client.post(
             self.route.format(workout_uuid=remote_cycling_workout.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         send_to_remote_inbox_mock.send.assert_called_once_with(

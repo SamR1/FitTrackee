@@ -9,6 +9,33 @@ from fittrackee.workouts.models import Sport
 
 from ..utils import generate_follow_request, random_string
 
+PREFERENCES_PAYLOAD = {
+    "analysis_visibility": "followers_only",
+    "calories_visibility": "followers_only",
+    "date_format": "yyyy-MM-dd",
+    "default_tile_provider": "osm",
+    "display_ascent": False,
+    "elevation_data_source": "open_elevation",
+    "elevation_processing": "flat_window",
+    "hide_profile_in_users_directory": False,
+    "hr_visibility": "followers_only",
+    "imperial_units": True,
+    "language": "en",
+    "manually_approves_followers": False,
+    "map_visibility": "private",
+    "media_visibility": "followers_only",
+    "process_only_missing_elevations": False,
+    "segments_creation_event": "none",
+    "split_workout_charts": True,
+    "start_elevation_at_zero": False,
+    "timezone": "America/New_York",
+    "use_dark_mode": True,
+    "use_raw_gpx_speed": True,
+    "weekm": True,
+    "workout_stats_from_file": True,
+    "workouts_visibility": "public",
+}
+
 
 @pytest.fixture()
 def user_1() -> User:
@@ -244,6 +271,21 @@ def user_1_sport_3_preference(
         user_id=user_1.id,
         sport_id=sport_3_cycling_transport.id,
         stopped_speed_threshold=sport_3_cycling_transport.stopped_speed_threshold,
+    )
+    db.session.add(user_sport)
+    db.session.commit()
+    return user_sport
+
+
+@pytest.fixture()
+def user_1_sport_8_preference(
+    user_1: User,
+    sport_8_trail: Sport,
+) -> UserSportPreference:
+    user_sport = UserSportPreference(
+        user_id=user_1.id,
+        sport_id=sport_8_trail.id,
+        stopped_speed_threshold=sport_8_trail.stopped_speed_threshold,
     )
     db.session.add(user_sport)
     db.session.commit()

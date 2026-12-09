@@ -26,7 +26,7 @@ class TestFollowWithFederation(ApiTestCaseMixin):
         response = client.post(
             f"/api/users/{random_string()}/follow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_entity(response, "user")
@@ -44,7 +44,7 @@ class TestFollowWithFederation(ApiTestCaseMixin):
         response = client.post(
             f"/api/users/{remote_user.username}/follow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_entity(response, "user")
@@ -67,7 +67,7 @@ class TestFollowWithFederation(ApiTestCaseMixin):
         response = client.post(
             f"/api/users/{user_2.actor.preferred_username}/follow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -82,7 +82,7 @@ class TestFollowWithFederation(ApiTestCaseMixin):
         response = client.post(
             f"/api/users/{user_2.actor.preferred_username}/follow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -109,7 +109,7 @@ class TestFollowWithFederation(ApiTestCaseMixin):
         response = client.post(
             f"/api/users/{user_2.actor.preferred_username}/follow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -135,7 +135,7 @@ class TestFollowWithFederation(ApiTestCaseMixin):
         response = client.post(
             f"/api/users/{user_2.actor.preferred_username}/follow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -162,7 +162,7 @@ class TestFollowWithFederation(ApiTestCaseMixin):
         client.post(
             f"/api/users/{user_2.actor.preferred_username}/follow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         send_to_remote_inbox_mock.send.assert_not_called()
@@ -184,7 +184,7 @@ class TestRemoteFollowWithFederation(ApiTestCaseMixin, UserInboxTestMixin):
         response = client.post(
             f"/api/users/{random_actor.fullname}/follow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_entity(response, "user")
@@ -203,7 +203,7 @@ class TestRemoteFollowWithFederation(ApiTestCaseMixin, UserInboxTestMixin):
         response = client.post(
             f"/api/users/{random_actor.fullname}/follow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_entity(response, "user")
@@ -224,7 +224,7 @@ class TestRemoteFollowWithFederation(ApiTestCaseMixin, UserInboxTestMixin):
         response = client.post(
             f"/api/users/{remote_actor.fullname}/follow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -250,7 +250,7 @@ class TestRemoteFollowWithFederation(ApiTestCaseMixin, UserInboxTestMixin):
         response = client.post(
             f"/api/users/{remote_actor.fullname}/follow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -277,7 +277,7 @@ class TestRemoteFollowWithFederation(ApiTestCaseMixin, UserInboxTestMixin):
         client.post(
             f"/api/users/{remote_actor.fullname}/follow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         follow_request = FollowRequest.query.filter_by(
@@ -307,7 +307,7 @@ class TestUnfollowWithFederation(ApiTestCaseMixin):
         response = client.post(
             f"/api/users/{random_string()}/unfollow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_entity(response, "user")
@@ -322,7 +322,7 @@ class TestUnfollowWithFederation(ApiTestCaseMixin):
         response = client.post(
             f"/api/users/{user_2.username}/unfollow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(response, "relationship does not exist")
@@ -341,7 +341,7 @@ class TestUnfollowWithFederation(ApiTestCaseMixin):
         response = client.post(
             f"/api/users/{user_2.username}/unfollow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -368,7 +368,7 @@ class TestUnfollowWithFederation(ApiTestCaseMixin):
         client.post(
             f"/api/users/{user_2.username}/unfollow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         send_to_remote_inbox_mock.send.assert_not_called()
@@ -390,7 +390,7 @@ class TestRemoteUnfollowWithFederation(ApiTestCaseMixin, UserInboxTestMixin):
         response = client.post(
             f"/api/users/{random_actor.fullname}/unfollow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_entity(response, "user")
@@ -409,7 +409,7 @@ class TestRemoteUnfollowWithFederation(ApiTestCaseMixin, UserInboxTestMixin):
         response = client.post(
             f"/api/users/{random_actor.fullname}/unfollow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_entity(response, "user")
@@ -431,7 +431,7 @@ class TestRemoteUnfollowWithFederation(ApiTestCaseMixin, UserInboxTestMixin):
         response = client.post(
             f"/api/users/{remote_actor.fullname}/unfollow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -464,7 +464,7 @@ class TestRemoteUnfollowWithFederation(ApiTestCaseMixin, UserInboxTestMixin):
         client.post(
             f"/api/users/{remote_actor.fullname}/unfollow",
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_send_to_remote_inbox_called_once(

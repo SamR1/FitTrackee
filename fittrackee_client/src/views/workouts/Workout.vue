@@ -13,7 +13,8 @@
           <WorkoutDetail
             v-else
             :workoutData="workoutData"
-            :sport="sport"
+            :segment="segment"
+            :sport="workoutSport"
             :authUser="authUser"
             :markerCoordinates="markerCoordinates"
             :displaySegment="displaySegment"
@@ -22,11 +23,13 @@
             :isRefreshing="isRefreshing"
           />
           <WorkoutChart
-            v-if="workoutData.workout.with_analysis"
+            v-if="
+              workoutData.workout.with_analysis &&
+              workoutData.chartData.length > 0
+            "
             :workoutData="workoutData"
             :isRefreshing="isRefreshing"
             :authUser="authUser"
-            :displaySegment="displaySegment"
             :sport="sport"
             :cadenceUnit="cadenceUnit"
             :isWorkoutOwner="isWorkoutOwner"
@@ -53,6 +56,8 @@
           />
           <WorkoutSegments
             v-if="!displaySegment && workoutData.workout.segments.length > 1"
+            :authUser="authUser"
+            :multi-sports-stats="workoutData.workout.multi_sports_stats"
             :segments="workoutData.workout.segments"
             :useImperialUnits="displayOptions.useImperialUnits"
           />
@@ -103,16 +108,25 @@
   import WorkoutChart from '@/components/Workout/WorkoutDetail/WorkoutChart/index.vue'
   import WorkoutContent from '@/components/Workout/WorkoutDetail/WorkoutContent.vue'
   import WorkoutMediaGallery from '@/components/Workout/WorkoutDetail/WorkoutMediaGallery.vue'
-  import WorkoutSegments from '@/components/Workout/WorkoutDetail/WorkoutSegments.vue'
+  import WorkoutSegments from '@/components/Workout/WorkoutDetail/WorkoutSegments/index.vue'
   import WorkoutUser from '@/components/Workout/WorkoutDetail/WorkoutUser.vue'
   import useApp from '@/composables/useApp.ts'
   import useAuthUser from '@/composables/useAuthUser'
   import useScroll from '@/composables/useScroll.ts'
   import useSports from '@/composables/useSports'
-  import { SPORTS_STORE, WORKOUTS_STORE } from '@/store/constants'
+  import {
+    SPORTS_STORE,
+    TILE_PROVIDERS_STORE,
+    WORKOUTS_STORE,
+  } from '@/store/constants'
   import type { TCoordinates } from '@/types/map'
   import type { ISport } from '@/types/sports.ts'
-  import type { IWorkoutData, IWorkoutPayload } from '@/types/workouts'
+  import type {
+    IWorkoutData,
+    IWorkoutPayload,
+    IWorkoutSegment,
+    TCadenceUnit,
+  } from '@/types/workouts'
   import { useStore } from '@/use/useStore'
   import { getUserName } from '@/utils/user'
   import { getCadenceUnit } from '@/utils/workouts.ts'
@@ -128,7 +142,7 @@
 
   const { authUser } = useAuthUser()
   const { displayOptions } = useApp()
-  const { getWorkoutSport, sports } = useSports()
+  const { getObjectSport, sports } = useSports()
   const { resetTimeout, scrollTo } = useScroll()
 
   const markerCoordinates: Ref<TCoordinates> = ref({
@@ -147,10 +161,25 @@
       getUserName(authUser.value) ===
       getUserName(workoutData.value.workout.user)
   )
-  const sport: ComputedRef<ISport | null> = computed(() =>
-    getWorkoutSport(workoutData.value.workout)
+  const segmentId: Ref<string | null> = ref(
+    route.params.workoutId ? (route.params.segmentId as string) : null
   )
-  const cadenceUnit: ComputedRef<string> = computed(() =>
+  const segment: ComputedRef<IWorkoutSegment | undefined> = computed(() =>
+    workoutData.value.workout.segments.length > 0 && segmentId.value
+      ? workoutData.value.workout.segments.find(
+          (segment) => segment.segment_id === segmentId.value
+        )
+      : undefined
+  )
+  const workoutSport: ComputedRef<ISport | null> = computed(() =>
+    getObjectSport(workoutData.value.workout)
+  )
+  const sport: ComputedRef<ISport | null> = computed(() =>
+    displaySegment.value && segment.value?.sport_id
+      ? getObjectSport(segment.value)
+      : workoutSport.value
+  )
+  const cadenceUnit: ComputedRef<TCadenceUnit> = computed(() =>
     getCadenceUnit(sport.value?.label)
   )
 
@@ -179,7 +208,10 @@
           workoutId: route.params.workoutId,
         }
         if (newSegmentId) {
+          segmentId.value = newSegmentId as string
           payload.segmentId = newSegmentId
+        } else {
+          segmentId.value = null
         }
         store.dispatch(WORKOUTS_STORE.ACTIONS.GET_WORKOUT_DATA, payload)
       }
@@ -195,6 +227,7 @@
     if (sports.value.length === 0) {
       store.dispatch(SPORTS_STORE.ACTIONS.GET_SPORTS)
     }
+    store.dispatch(TILE_PROVIDERS_STORE.ACTIONS.GET_TILE_PROVIDERS)
   })
   onMounted(() => {
     nextTick(() => {

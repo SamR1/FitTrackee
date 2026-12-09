@@ -68,7 +68,7 @@ class TestGetWorkoutAsWorkoutOwner(GetWorkoutTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_1.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -86,7 +86,7 @@ class TestGetWorkoutAsWorkoutOwner(GetWorkoutTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_1.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -112,7 +112,7 @@ class TestGetWorkoutAsWorkoutOwner(GetWorkoutTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_1.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -141,7 +141,7 @@ class TestGetWorkoutAsFollower(CommentMixin, GetWorkoutTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = self.assert_404(response)
@@ -174,7 +174,7 @@ class TestGetWorkoutAsFollower(CommentMixin, GetWorkoutTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = self.assert_404(response)
@@ -204,7 +204,7 @@ class TestGetWorkoutAsFollower(CommentMixin, GetWorkoutTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -241,7 +241,7 @@ class TestGetWorkoutAsFollower(CommentMixin, GetWorkoutTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -279,7 +279,7 @@ class TestGetWorkoutAsFollower(CommentMixin, GetWorkoutTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -296,7 +296,7 @@ class TestGetWorkoutAsUser(CommentMixin, GetWorkoutTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = self.assert_404(response)
@@ -325,7 +325,7 @@ class TestGetWorkoutAsUser(CommentMixin, GetWorkoutTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = self.assert_404(response)
@@ -353,7 +353,7 @@ class TestGetWorkoutAsUser(CommentMixin, GetWorkoutTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -388,7 +388,7 @@ class TestGetWorkoutAsUser(CommentMixin, GetWorkoutTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = self.assert_404(response)
@@ -410,7 +410,7 @@ class TestGetWorkoutAsUser(CommentMixin, GetWorkoutTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = self.assert_404(response)
@@ -431,7 +431,7 @@ class TestGetWorkoutAsUser(CommentMixin, GetWorkoutTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -471,7 +471,7 @@ class TestGetWorkoutAsUser(CommentMixin, GetWorkoutTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -486,6 +486,18 @@ class TestGetWorkoutAsUnauthenticatedUser(GetWorkoutTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=short_id),
+        )
+
+        data = self.assert_404(response)
+        assert len(data["data"]["workouts"]) == 0
+
+    def test_it_returns_404_when_workout_id_is_invalid(
+        self, app: Flask
+    ) -> None:
+        client = app.test_client()
+
+        response = client.get(
+            self.route.format(workout_uuid="invalid"),
         )
 
         data = self.assert_404(response)
@@ -588,7 +600,7 @@ class TestGetWorkoutGpx(WorkoutApiTestCaseMixin):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_1.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 410
@@ -612,7 +624,7 @@ class TestGetWorkoutGeoJsonAsWorkoutOwner(GetWorkoutGeoJSONTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_1.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 404
@@ -643,7 +655,7 @@ class TestGetWorkoutGeoJsonAsWorkoutOwner(GetWorkoutGeoJSONTestCase):
                 self.route.format(
                     workout_uuid=workout_cycling_user_1.short_id
                 ),
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         self.assert_403(response)
@@ -665,7 +677,7 @@ class TestGetWorkoutGeoJsonAsWorkoutOwner(GetWorkoutGeoJSONTestCase):
             self.route.format(
                 workout_uuid=workout_cycling_user_1_with_coordinates.short_id
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -693,7 +705,7 @@ class TestGetWorkoutGeoJsonAsWorkoutOwner(GetWorkoutGeoJSONTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_1.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(response, "geojson not found")
@@ -724,7 +736,7 @@ class TestGetWorkoutGeoJsonAsFollower(
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_1.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -765,7 +777,7 @@ class TestGetWorkoutGeoJsonAsFollower(
             self.route.format(
                 workout_uuid=workout_cycling_user_1_with_coordinates.short_id
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -801,7 +813,7 @@ class TestGetWorkoutGeoJsonAsFollower(
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_1.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -820,7 +832,7 @@ class TestGetWorkoutGeoJsonAsUser(
 
         response = client.get(
             self.route.format(workout_uuid=random_short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 404
@@ -856,7 +868,7 @@ class TestGetWorkoutGeoJsonAsUser(
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_1.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -885,7 +897,7 @@ class TestGetWorkoutGeoJsonAsUser(
             self.route.format(
                 workout_uuid=workout_cycling_user_1_with_coordinates.short_id
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -917,7 +929,7 @@ class TestGetWorkoutGeoJsonAsUser(
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_1.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -930,6 +942,21 @@ class TestGetWorkoutGeoJsonAsUnauthenticatedUser(
         self, app: Flask
     ) -> None:
         random_short_id = self.random_short_id()
+        client = app.test_client()
+
+        response = client.get(
+            self.route.format(workout_uuid=random_short_id),
+        )
+
+        data = self.assert_404_with_message(
+            response, f"workout not found (id: {random_short_id})"
+        )
+        assert data["data"]["geojson"] is None
+
+    def test_it_returns_404_when_workout_id_is_invalid(
+        self, app: Flask
+    ) -> None:
+        random_short_id = "invalid"
         client = app.test_client()
 
         response = client.get(
@@ -1024,7 +1051,7 @@ class TestGetWorkoutSegmentGeoJsonAsWorkoutOwner(
             self.route.format(
                 workout_uuid=workout_cycling_user_1.short_id, segment_id=1
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 404
@@ -1055,7 +1082,7 @@ class TestGetWorkoutSegmentGeoJsonAsWorkoutOwner(
                 self.route.format(
                     workout_uuid=workout_cycling_user_1.short_id, segment_id=1
                 ),
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         self.assert_403(response)
@@ -1078,7 +1105,7 @@ class TestGetWorkoutSegmentGeoJsonAsWorkoutOwner(
                 workout_uuid=workout_cycling_user_1_with_coordinates.short_id,
                 segment_id=workout_cycling_user_1_segment_0_with_coordinates.short_id,
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1107,7 +1134,7 @@ class TestGetWorkoutSegmentGeoJsonAsWorkoutOwner(
                 workout_uuid=workout_cycling_user_1.short_id,
                 segment_id=workout_cycling_user_1_segment.short_id,
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(response, "geojson not found")
@@ -1140,7 +1167,7 @@ class TestGetWorkoutSegmentGeoJsonAsFollower(
             self.route.format(
                 workout_uuid=workout_cycling_user_1.short_id, segment_id=1
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -1182,7 +1209,7 @@ class TestGetWorkoutSegmentGeoJsonAsFollower(
                 workout_uuid=workout_cycling_user_1_with_coordinates.short_id,
                 segment_id=workout_cycling_user_1_segment_0_with_coordinates.short_id,
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1218,7 +1245,7 @@ class TestGetWorkoutSegmentGeoJsonAsFollower(
             self.route.format(
                 workout_uuid=workout_cycling_user_1.short_id, segment_id=1
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -1237,7 +1264,7 @@ class TestGetWorkoutSegmentGeoJsonAsUser(
 
         response = client.get(
             self.route.format(workout_uuid=random_short_id, segment_id=1),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 404
@@ -1275,7 +1302,7 @@ class TestGetWorkoutSegmentGeoJsonAsUser(
             self.route.format(
                 workout_uuid=workout_cycling_user_1.short_id, segment_id=1
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -1305,7 +1332,7 @@ class TestGetWorkoutSegmentGeoJsonAsUser(
                 workout_uuid=workout_cycling_user_1_with_coordinates.short_id,
                 segment_id=workout_cycling_user_1_segment_0_with_coordinates.short_id,
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1337,7 +1364,7 @@ class TestGetWorkoutSegmentGeoJsonAsUser(
             self.route.format(
                 workout_uuid=workout_cycling_user_1.short_id, segment_id=1
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -1360,6 +1387,27 @@ class TestGetWorkoutSegmentGeoJsonAsUnauthenticatedUser(
             response, f"workout not found (id: {random_short_id})"
         )
         assert data["data"]["geojson"] is None
+
+    def test_it_returns_404_if_segment_id_is_invalid(
+        self,
+        app: Flask,
+        workout_cycling_user_1_with_coordinates: Workout,
+        workout_cycling_user_1_segment_0_with_coordinates: WorkoutSegment,
+    ) -> None:
+        self.init_test_data_for_public_workout(
+            workout_cycling_user_1_with_coordinates,
+            map_visibility=VisibilityLevel.PUBLIC,
+        )
+        client = app.test_client()
+
+        response = client.get(
+            self.route.format(
+                workout_uuid=workout_cycling_user_1_with_coordinates.short_id,
+                segment_id="invalid",
+            ),
+        )
+
+        self.assert_404_with_message(response, "geojson not found")
 
     @pytest.mark.parametrize(
         "input_desc,input_map_visibility",
@@ -1443,7 +1491,7 @@ class TestGetWorkoutChartDataAsWorkoutOwner(GetWorkoutChartDataTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1470,7 +1518,7 @@ class TestGetWorkoutChartDataAsWorkoutOwner(GetWorkoutChartDataTestCase):
             self.route.format(
                 workout_uuid=workout_cycling_user_1_with_coordinates.short_id
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1496,7 +1544,7 @@ class TestGetWorkoutChartDataAsWorkoutOwner(GetWorkoutChartDataTestCase):
         )
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_1.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -1527,7 +1575,7 @@ class TestGetWorkoutChartDataAsFollower(
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -1570,7 +1618,7 @@ class TestGetWorkoutChartDataAsFollower(
             self.route.format(
                 workout_uuid=workout_cycling_user_1_with_coordinates.short_id
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1609,7 +1657,7 @@ class TestGetWorkoutChartDataAsFollower(
             self.route.format(
                 workout_uuid=workout_cycling_user_1_with_coordinates.short_id
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1661,7 +1709,7 @@ class TestGetWorkoutChartDataAsFollower(
                 self.route.format(
                     workout_uuid=workout_cycling_user_1_with_coordinates.short_id
                 ),
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         get_chart_data_mock.assert_called_once_with(
@@ -1696,7 +1744,7 @@ class TestGetWorkoutChartDataAsFollower(
         )
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -1715,7 +1763,7 @@ class TestGetWorkoutChartDataAsUser(
 
         response = client.get(
             self.route.format(workout_uuid=random_short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = self.assert_404_with_message(
@@ -1754,7 +1802,7 @@ class TestGetWorkoutChartDataAsUser(
             self.route.format(
                 workout_uuid=workout_cycling_user_1_with_coordinates.short_id
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -1802,7 +1850,7 @@ class TestGetWorkoutChartDataAsUser(
                 self.route.format(
                     workout_uuid=workout_cycling_user_1_with_coordinates.short_id
                 ),
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         get_chart_data_mock.assert_called_once_with(
@@ -1838,7 +1886,7 @@ class TestGetWorkoutChartDataAsUser(
             self.route.format(
                 workout_uuid=workout_cycling_user_1_with_coordinates.short_id
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1872,7 +1920,7 @@ class TestGetWorkoutChartDataAsUser(
             self.route.format(
                 workout_uuid=workout_cycling_user_1_with_coordinates.short_id
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1905,7 +1953,7 @@ class TestGetWorkoutChartDataAsUser(
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -1918,6 +1966,21 @@ class TestGetWorkoutChartDataAsUnauthenticatedUser(
         self, app: Flask
     ) -> None:
         random_short_id = self.random_short_id()
+        client = app.test_client()
+
+        response = client.get(
+            self.route.format(workout_uuid=random_short_id),
+        )
+
+        data = self.assert_404_with_message(
+            response, f"workout not found (id: {random_short_id})"
+        )
+        assert data["data"]["chart_data"] == ""
+
+    def test_it_returns_404_when_workout_id_is_invalid(
+        self, app: Flask
+    ) -> None:
+        random_short_id = "invalid"
         client = app.test_client()
 
         response = client.get(
@@ -2062,7 +2125,7 @@ class TestGetWorkoutSegmentGpx(WorkoutApiTestCaseMixin):
             self.route.format(
                 workout_uuid=workout_cycling_user_1.short_id, segment_id=1
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
         assert response.status_code == 410
 
@@ -2086,7 +2149,7 @@ class TestGetWorkoutSegmentGpx(WorkoutApiTestCaseMixin):
             self.route.format(
                 workout_uuid=workout_cycling_user_1.short_id, segment_id=1
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -2113,7 +2176,7 @@ class TestGetWorkoutSegmentChartDataAsWorkoutOwner(
 
         response = client.get(
             self.route.format(workout_uuid=workout_short_id, segment_id=1),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -2144,7 +2207,7 @@ class TestGetWorkoutSegmentChartDataAsWorkoutOwner(
                 self.route.format(
                     workout_uuid=workout_cycling_user_1.short_id, segment_id=1
                 ),
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         assert response.status_code == 200
@@ -2170,7 +2233,7 @@ class TestGetWorkoutSegmentChartDataAsWorkoutOwner(
             self.route.format(
                 workout_uuid=workout_cycling_user_1.short_id, segment_id=1
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -2205,7 +2268,7 @@ class TestGetWorkoutSegmentChartDataAsFollower(
                 workout_uuid=workout_cycling_user_1.short_id,
                 segment_id=workout_cycling_user_1_segment.short_id,
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -2253,7 +2316,7 @@ class TestGetWorkoutSegmentChartDataAsFollower(
                 workout_uuid=workout_cycling_user_1_with_coordinates.short_id,
                 segment_id=workout_cycling_user_1_segment_0_with_coordinates.short_id,
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -2293,7 +2356,7 @@ class TestGetWorkoutSegmentChartDataAsFollower(
                 workout_uuid=workout_cycling_user_1.short_id,
                 segment_id=workout_cycling_user_1_segment.short_id,
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -2314,7 +2377,7 @@ class TestGetWorkoutSegmentChartDataAsUser(
             self.route.format(
                 workout_uuid=random_short_id, segment_id=self.random_short_id()
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = self.assert_404_with_message(
@@ -2354,7 +2417,7 @@ class TestGetWorkoutSegmentChartDataAsUser(
                 workout_uuid=workout_cycling_user_1_with_coordinates.short_id,
                 segment_id=workout_cycling_user_1_segment_0_with_coordinates.short_id,
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -2390,7 +2453,7 @@ class TestGetWorkoutSegmentChartDataAsUser(
                 workout_uuid=workout_cycling_user_1_with_coordinates.short_id,
                 segment_id=workout_cycling_user_1_segment_0_with_coordinates.short_id,
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -2427,7 +2490,7 @@ class TestGetWorkoutSegmentChartDataAsUser(
                 workout_uuid=workout_cycling_user_1.short_id,
                 segment_id=workout_cycling_user_1_segment.short_id,
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -2452,6 +2515,28 @@ class TestGetWorkoutSegmentChartDataAsUnauthenticatedUser(
             response, f"workout not found (id: {random_short_id})"
         )
         assert data["data"]["chart_data"] == ""
+
+    def test_it_returns_404_if_segment_id_is_invalid(
+        self,
+        app: Flask,
+        workout_cycling_user_1: Workout,
+        workout_cycling_user_1_segment: WorkoutSegment,
+    ) -> None:
+        self.init_test_data_for_public_workout(
+            workout_cycling_user_1,
+            analysis_visibility=VisibilityLevel.PUBLIC,
+            map_visibility=VisibilityLevel.PUBLIC,
+        )
+        client = app.test_client()
+
+        response = client.get(
+            self.route.format(
+                workout_uuid=workout_cycling_user_1.short_id,
+                segment_id="invalid",
+            ),
+        )
+
+        self.assert_404_with_message(response, "workout segment not found")
 
     @pytest.mark.parametrize(
         "input_desc,input_analysis_visibility",
@@ -2527,11 +2612,9 @@ class TestGetWorkoutSegmentChartDataAsUnauthenticatedUser(
 class TestGetWorkoutMap(WorkoutApiTestCaseMixin):
     def test_it_returns_404_if_workout_has_no_map(self, app: Flask) -> None:
         client = app.test_client()
-        response = client.get(
-            f"/api/workouts/map/{self.random_string()}",
-        )
+        response = client.get(f"/api/workouts/map/{self.random_string()}")
 
-        self.assert_404_with_message(response, "Map does not exist")
+        self.assert_404_with_message(response, "Map file does not exist")
 
     def test_it_calls_send_from_directory_if_workout_has_map(
         self,
@@ -2544,14 +2627,16 @@ class TestGetWorkoutMap(WorkoutApiTestCaseMixin):
         map_file_path = self.random_string()
         workout_cycling_user_1.map_id = map_id
         workout_cycling_user_1.map = map_file_path
+        workout_cycling_user_1.workout_visibility = VisibilityLevel.PUBLIC
+        workout_cycling_user_1.analysis_visibility = VisibilityLevel.PUBLIC
+        workout_cycling_user_1.map_visibility = VisibilityLevel.PUBLIC
         client = app.test_client()
+
         with patch(
             "fittrackee.workouts.workouts.send_from_directory",
             return_value="file",
         ) as mock:
-            response = client.get(
-                f"/api/workouts/map/{map_id}",
-            )
+            response = client.get(f"/api/workouts/map/{map_id}")
 
         assert response.status_code == 200
         mock.assert_called_once_with(
@@ -2574,10 +2659,93 @@ class TestGetWorkoutMap(WorkoutApiTestCaseMixin):
 
         response = client.get(
             f"/api/workouts/map/{map_ip}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(response, "Map file does not exist")
+
+    def test_it_returns_404_if_map_file_is_not_visible_for_unauthenticated_user(  # noqa
+        self,
+        app: Flask,
+        sport_1_cycling: Sport,
+        workout_cycling_user_1: Workout,
+    ) -> None:
+        map_ip = self.random_string()
+        workout_cycling_user_1.map = self.random_string()
+        workout_cycling_user_1.map_id = map_ip
+        workout_cycling_user_1.workout_visibility = VisibilityLevel.FOLLOWERS
+        workout_cycling_user_1.analysis_visibility = VisibilityLevel.FOLLOWERS
+        workout_cycling_user_1.map_visibility = VisibilityLevel.FOLLOWERS
+        client = app.test_client()
+
+        with patch(
+            "fittrackee.workouts.workouts.send_from_directory",
+            return_value="file",
+        ) as mock:
+            response = client.get(f"/api/workouts/map/{map_ip}")
+
+        mock.assert_not_called()
+        self.assert_404_with_message(response, "Map file does not exist")
+
+    def test_it_returns_404_if_map_file_is_not_visible_for_authenticated_user(
+        self,
+        app: Flask,
+        workout_cycling_user_1: Workout,
+        user_2: User,
+    ) -> None:
+        map_ip = self.random_string()
+        workout_cycling_user_1.map = self.random_string()
+        workout_cycling_user_1.map_id = map_ip
+        workout_cycling_user_1.workout_visibility = VisibilityLevel.FOLLOWERS
+        workout_cycling_user_1.analysis_visibility = VisibilityLevel.FOLLOWERS
+        workout_cycling_user_1.map_visibility = VisibilityLevel.FOLLOWERS
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2.email
+        )
+
+        response = client.get(
+            f"/api/workouts/map/{map_ip}",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        with patch(
+            "fittrackee.workouts.workouts.send_from_directory",
+            return_value="file",
+        ) as mock:
+            response = client.get(f"/api/workouts/map/{map_ip}")
+
+        mock.assert_not_called()
+        self.assert_404_with_message(response, "Map file does not exist")
+
+    def test_it_returns_map_file_when_user_is_a_follower(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        workout_cycling_user_1: Workout,
+        follow_request_from_user_2_to_user_1: FollowRequest,
+    ) -> None:
+        user_1.approves_follow_request_from(user_2)
+        map_ip = self.random_string()
+        workout_cycling_user_1.map = self.random_string()
+        workout_cycling_user_1.map_id = map_ip
+        workout_cycling_user_1.workout_visibility = VisibilityLevel.FOLLOWERS
+        workout_cycling_user_1.analysis_visibility = VisibilityLevel.FOLLOWERS
+        workout_cycling_user_1.map_visibility = VisibilityLevel.FOLLOWERS
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2.email
+        )
+        with patch(
+            "fittrackee.workouts.workouts.send_from_directory",
+            return_value="file",
+        ) as mock:
+            response = client.get(
+                f"/api/workouts/map/{map_ip}",
+                headers={"X-CSRF-TOKEN": auth_token},
+            )
+
+        mock.assert_called_once()
+        assert response.status_code == 200
 
 
 class TestWorkoutScope(WorkoutApiTestCaseMixin):
@@ -2589,6 +2757,7 @@ class TestWorkoutScope(WorkoutApiTestCaseMixin):
             "/api/workouts/{workout_short_id}/chart_data",
             "/api/workouts/{workout_short_id}/gpx/segment/1",
             "/api/workouts/{workout_short_id}/chart_data/segment/1",
+            "/api/workouts/map/fa33f4d996844a5c73ecd1ae",
         ],
     )
     def test_expected_scope_is_workouts_read(
@@ -2622,7 +2791,7 @@ class TestDownloadWorkoutGpxAsWorkoutOwner(DownloadWorkoutGpxTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_1.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(response, "no original file for workout")
@@ -2641,7 +2810,7 @@ class TestDownloadWorkoutGpxAsWorkoutOwner(DownloadWorkoutGpxTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_1.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_500(response, "No segments")
@@ -2667,7 +2836,7 @@ class TestDownloadWorkoutGpxAsWorkoutOwner(DownloadWorkoutGpxTestCase):
                 self.route.format(
                     workout_uuid=workout_cycling_user_1.short_id
                 ),
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         mock.assert_called_once_with(
@@ -2699,7 +2868,7 @@ class TestDownloadWorkoutGpxAsWorkoutOwner(DownloadWorkoutGpxTestCase):
                 self.route.format(
                     workout_uuid=workout_cycling_user_1.short_id
                 ),
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         mock.assert_called_once_with(workout_cycling_user_1)
@@ -2727,7 +2896,7 @@ class TestDownloadWorkoutGpxAsWorkoutOwner(DownloadWorkoutGpxTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_1.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -2766,7 +2935,7 @@ class TestDownloadWorkoutGpxAsFollower(DownloadWorkoutGpxTestCase):
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -2790,7 +2959,7 @@ class TestDownloadWorkoutGpxAsUser(
 
         response = client.get(
             self.route.format(workout_uuid=random_short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -2814,7 +2983,7 @@ class TestDownloadWorkoutGpxAsUser(
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -2865,7 +3034,7 @@ class TestDownloadWorkoutOriginalFileAsWorkoutOwner(
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_1.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(response, "no original file for workout")
@@ -2902,7 +3071,7 @@ class TestDownloadWorkoutOriginalFileAsWorkoutOwner(
                 self.route.format(
                     workout_uuid=workout_cycling_user_1.short_id
                 ),
-                headers=dict(Authorization=f"Bearer {auth_token}"),
+                headers={"X-CSRF-TOKEN": auth_token},
             )
 
         mock.assert_called_once_with(
@@ -2928,7 +3097,7 @@ class TestDownloadWorkoutOriginalFileAsWorkoutOwner(
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_1.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -2969,7 +3138,7 @@ class TestDownloadWorkoutOriginalFileAsFollower(
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -2993,7 +3162,7 @@ class TestDownloadWorkoutOriginalFileAsUser(
 
         response = client.get(
             self.route.format(workout_uuid=random_short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(
@@ -3017,7 +3186,7 @@ class TestDownloadWorkoutOriginalFileAsUser(
 
         response = client.get(
             self.route.format(workout_uuid=workout_cycling_user_2.short_id),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_message(

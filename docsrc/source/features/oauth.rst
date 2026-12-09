@@ -28,16 +28,19 @@ Scopes
 .. versionchanged:: 0.9.0 added ``follow``, ``notifications``, ``reports`` scopes and added comments to ``workouts`` scopes
 .. versionchanged:: 1.0.0 added ``geocode`` scope
 .. versionchanged:: 1.3.0 added ``media`` scope
+.. versionchanged:: 1.4.0 added ``application:read`` scope
 
 The following scopes are available:
 
+- ``application:read``: grants read access to application configuration (only for users with administration rights),
 - ``application:write``: grants write access to application configuration (only for users with administration rights),
 - ``equipments:read``: grants read access to equipments endpoints,
 - ``equipments:write``: grants write access to equipments endpoints,
 - ``follow:read``: grants read access to follow requests and followers endpoints,
 - ``follow:write``: grants write access to requests and followers endpoints,
 - ``geocode:read``: grants read access to geocoding endpoints,
-- ``media:write``: grants read access to media endpoints,
+- ``media:read``: grants read access to media endpoints,
+- ``media:write``: grants write access to media endpoints,
 - ``notifications:read``: grants read access to notifications endpoints,
 - ``notifications:write``: grants write access to notifications endpoints,
 - ``profile:read``: grants read access to auth endpoints,

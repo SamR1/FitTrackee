@@ -60,7 +60,7 @@ class TestFederationGetUserTimeline(ApiTestCaseMixin):
 
         response = client.get(
             "/api/timeline",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_workout_returned(response, workout_cycling_user_1)
@@ -94,7 +94,7 @@ class TestFederationGetUserTimeline(ApiTestCaseMixin):
 
         response = client.get(
             "/api/timeline",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_workout_returned(response, remote_cycling_workout)
@@ -128,7 +128,7 @@ class TestFederationGetUserTimeline(ApiTestCaseMixin):
 
         response = client.get(
             "/api/timeline",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_no_workout_returned(response)
@@ -165,7 +165,7 @@ class TestFederationGetUserTimeline(ApiTestCaseMixin):
 
         response = client.get(
             "/api/timeline",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -209,7 +209,7 @@ class TestFederationGetUserTimeline(ApiTestCaseMixin):
 
         response = client.get(
             "/api/timeline",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())

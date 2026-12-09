@@ -14,6 +14,7 @@ from uuid import uuid4
 import jwt
 from flask import Flask, current_app
 from flask.testing import FlaskClient
+from flask_jwt_extended import decode_token
 from geoalchemy2.shape import to_shape
 from shapely import to_geojson
 from shapely.geometry.multilinestring import MultiLineString
@@ -54,6 +55,7 @@ from .utils import (
 
 if TYPE_CHECKING:
     from geoalchemy2.elements import WKBElement
+    from requests.structures import CaseInsensitiveDict
 
     from fittrackee.equipments.models import Equipment
     from fittrackee.users.models import UserSportPreference
@@ -146,13 +148,13 @@ class OAuth2Mixin(RandomMixin):
 
 class ApiTestCaseMixin(OAuth2Mixin, RandomMixin):
     @staticmethod
-    def get_test_client_and_auth_token(
+    def _get_client_and_login_response(
         app: Flask, user_email: Optional[str]
-    ) -> Tuple[FlaskClient, str]:
+    ) -> Tuple[FlaskClient, TestResponse]:
         if not user_email:
             raise Exception("Invalid user email")
         client = app.test_client()
-        resp_login = client.post(
+        login_response = client.post(
             "/api/auth/login",
             data=json.dumps(
                 dict(
@@ -162,8 +164,59 @@ class ApiTestCaseMixin(OAuth2Mixin, RandomMixin):
             ),
             content_type="application/json",
         )
-        auth_token = json.loads(resp_login.data.decode())["auth_token"]
-        return client, auth_token
+        return client, login_response
+
+    @staticmethod
+    def get_response_tokens(
+        response: TestResponse, tokens_name: List[str]
+    ) -> List[str]:
+        tokens = []
+        for header in response.headers.getlist("Set-Cookie"):
+            for token_name in tokens_name:
+                if header.startswith(token_name):
+                    tokens.append(
+                        header.split(";")[0].replace(f"{token_name}=", "")
+                    )
+        return tokens
+
+    @staticmethod
+    def get_client_tokens(
+        client: "FlaskClient", cookie_names: List[str]
+    ) -> List[str]:
+        if not client._cookies:
+            return []
+        return [
+            cookie.value
+            for cookie in client._cookies.values()
+            if cookie.key in cookie_names
+        ]
+
+    def get_test_client_and_tokens(
+        self, app: Flask, user_email: Optional[str]
+    ) -> Tuple[FlaskClient, str, str]:
+        if not user_email:
+            raise Exception("Invalid user email")
+        client, resp_login = self._get_client_and_login_response(
+            app, user_email
+        )
+
+        access_token_cookie, csrf_access_token = self.get_response_tokens(
+            resp_login, ["access_token_cookie", "csrf_access_token"]
+        )
+
+        return client, access_token_cookie, csrf_access_token
+
+    def get_test_client_and_auth_token(
+        self, app: Flask, user_email: Optional[str]
+    ) -> Tuple[FlaskClient, str]:
+        """To rename"""
+        if not user_email:
+            raise Exception("Invalid user email")
+        client, resp_login = self._get_client_and_login_response(
+            app, user_email
+        )
+        token = self.get_response_tokens(resp_login, ["csrf_access_token"])
+        return client, token[0]
 
     @staticmethod
     def authorize_client(
@@ -184,10 +237,10 @@ class ApiTestCaseMixin(OAuth2Mixin, RandomMixin):
                 "scope": "read" if not scope else scope,
                 **code_challenge,
             },
-            headers=dict(
-                Authorization=f"Bearer {auth_token}",
-                content_type="multipart/form-data",
-            ),
+            headers={
+                "X-CSRF-TOKEN": auth_token,
+                "content_type": "multipart/form-data",
+            },
         )
         data = json.loads(response.data.decode())
         parsed_url = parse_url(data["redirect_url"])
@@ -289,6 +342,12 @@ class ApiTestCaseMixin(OAuth2Mixin, RandomMixin):
         )
 
     @staticmethod
+    def assert_response_is_success(response: "TestResponse") -> None:
+        assert response.status_code == 200
+        data = json.loads(response.data.decode())
+        assert data["status"] == "success"
+
+    @staticmethod
     def assert_unsupported_grant_type(response: TestResponse) -> Dict:
         return assert_oauth_errored_response(
             response, 400, error="unsupported_grant_type"
@@ -374,7 +433,7 @@ class ApiTestCaseMixin(OAuth2Mixin, RandomMixin):
         response = client.post(
             url,
             content_type="application/json",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 404
@@ -721,11 +780,20 @@ class GeometryMixin:
 
 class ResponseMockMixin:
     @staticmethod
-    def get_response(response: Union[List, Dict]) -> "Mock":
+    def get_response(
+        json_response: Union[List, Dict, None],
+        *,
+        content: Optional[bytes] = None,
+        status_code: int = 200,
+        headers: Optional[Union[Dict, "CaseInsensitiveDict"]] = None,
+    ) -> "Mock":
         response_mock = Mock()
+        response_mock.status_code = status_code
+        response_mock.content = content or b""
+        response_mock.headers = headers or {}
         response_mock.raise_for_status = Mock()
         response_mock.json = Mock()
-        response_mock.json.return_value = response
+        response_mock.json.return_value = json_response or {}
         return response_mock
 
 
@@ -787,20 +855,43 @@ class MediaMixin:
 
 class TokenMixin:
     @staticmethod
-    def generate_token_without_jti(app: "Flask", user_id: int) -> str:
+    def _encode_token_payload(payload: Dict, key: str) -> str:
+        return jwt.encode(payload, key, algorithm="HS256")
+
+    def generate_user_token_without_jti(
+        self, app: "Flask", user_id: int
+    ) -> str:
         now = datetime.now(timezone.utc)
         payload = {
             "exp": now + timedelta(hours=1),
             "iat": now,
             "sub": str(user_id),
         }
-        return jwt.encode(payload, app.config["SECRET_KEY"], algorithm="HS256")
+        return self._encode_token_payload(
+            payload, app.config["JWT_SECRET_KEY"]
+        )
+
+    def generate_password_token_without_type(
+        self, app: "Flask", user_id: int
+    ) -> str:
+        now = datetime.now(timezone.utc)
+        payload = {
+            "exp": now + timedelta(hours=1),
+            "iat": now,
+            "jti": str(uuid4()),
+            "sub": str(user_id),
+        }
+        return self._encode_token_payload(payload, app.config["SECRET_KEY"])
 
     @staticmethod
-    def decode_token(app: "Flask", auth_token: str) -> Dict:
+    def decode_user_token(auth_token: str) -> Dict:
+        return decode_token(auth_token)
+
+    @staticmethod
+    def decode_password_token(auth_token: str) -> Dict:
         return jwt.decode(
             auth_token,
-            app.config["SECRET_KEY"],
+            current_app.config["SECRET_KEY"],
             algorithms=["HS256"],
         )
 

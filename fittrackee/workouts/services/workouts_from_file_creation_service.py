@@ -42,6 +42,11 @@ if TYPE_CHECKING:
     from fittrackee.visibility_levels import VisibilityLevel
     from fittrackee.workouts.models import Workout
 
+EXCEEDING_SIZE_ERROR = (
+    "at least one file in zip archive exceeds size limit, "
+    "please check the archive"
+)
+
 
 @dataclass
 class WorkoutsData:
@@ -236,32 +241,24 @@ class AbstractWorkoutsCreationService(BaseWorkoutService, WorkoutFileMixin):
             new_workout.equipments = equipments
 
         # update visibility
-        new_workout.workout_visibility = (
-            self.workouts_data.workout_visibility
-            if self.workouts_data.workout_visibility
-            else self.auth_user.workouts_visibility
+        new_workout.workout_visibility = self.get_visibility_level(
+            "workout_visibility", self.workouts_data
         )
         new_workout.analysis_visibility = get_calculated_visibility(
-            visibility=(
-                self.workouts_data.analysis_visibility
-                if self.workouts_data.analysis_visibility
-                else self.auth_user.analysis_visibility
+            visibility=self.get_visibility_level(
+                "analysis_visibility", self.workouts_data
             ),
             parent_visibility=new_workout.workout_visibility,
         )
         new_workout.map_visibility = get_calculated_visibility(
-            visibility=(
-                self.workouts_data.map_visibility
-                if self.workouts_data.map_visibility
-                else self.auth_user.map_visibility
+            visibility=self.get_visibility_level(
+                "map_visibility", self.workouts_data
             ),
             parent_visibility=new_workout.analysis_visibility,
         )
         new_workout.media_visibility = get_calculated_visibility(
-            visibility=(
-                self.workouts_data.media_visibility
-                if self.workouts_data.media_visibility
-                else self.auth_user.media_visibility
+            visibility=self.get_visibility_level(
+                "media_visibility", self.workouts_data
             ),
             parent_visibility=new_workout.workout_visibility,
         )
@@ -286,6 +283,7 @@ class AbstractWorkoutsCreationService(BaseWorkoutService, WorkoutFileMixin):
             workout_service.generate_map_image(
                 map_filepath=absolute_map_filepath,
                 coordinates=workout_service.coordinates,
+                auth_user=self.auth_user,
             )
             new_workout.map_id = workout_service.get_map_hash(map_filepath)
         except Exception as e:
@@ -385,13 +383,18 @@ class WorkoutsFromFileCreationService(AbstractWorkoutsCreationService):
                     if self._is_workout_file(zip_info.filename):
                         if zip_info.file_size > max_file_size:
                             raise WorkoutFileException(
-                                "fail",
-                                (
-                                    "at least one file in zip archive "
-                                    "exceeds size limit, "
-                                    "please check the archive"
-                                ),
+                                "fail", EXCEEDING_SIZE_ERROR
                             )
+
+                        with zip_ref.open(
+                            zip_info.filename, mode="r"
+                        ) as filehandle:
+                            read_data = filehandle.read(max_file_size + 1)
+                            if len(read_data) > max_file_size:
+                                raise WorkoutFileException(
+                                    "fail", EXCEEDING_SIZE_ERROR
+                                )
+
                         files_to_process.append(zip_info.filename)
 
                         if (

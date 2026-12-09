@@ -50,11 +50,13 @@
               :key="level"
             >
               {{
-                $t(
-                  `visibility_levels.COMMENT_LEVELS.${getVisibilityLevelForLabel(
-                    level,
-                    appConfig.federation_enabled
-                  )}`
+                capitalize(
+                  $t(
+                    `visibility_levels.COMMENT_LEVELS.${getVisibilityLevelForLabel(
+                      level,
+                      appConfig.federation_enabled
+                    )}`
+                  )
                 )
               }}
             </option>
@@ -79,7 +81,7 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, onUnmounted, ref, toRefs } from 'vue'
+  import { capitalize, computed, onUnmounted, ref, toRefs } from 'vue'
   import type { ComputedRef, Ref } from 'vue'
 
   import UserPicture from '@/components/User/UserPicture.vue'

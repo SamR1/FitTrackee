@@ -10,6 +10,7 @@ import AdminQueuedTasksList from '@/components/Administration/AdminQueuedTasksLi
 import AdminReport from '@/components/Administration/AdminReport.vue'
 import AdminReports from '@/components/Administration/AdminReports.vue'
 import AdminSports from '@/components/Administration/AdminSports.vue'
+import AdminTileProviders from '@/components/Administration/AdminTileProviders.vue'
 import AdminUsers from '@/components/Administration/AdminUsers.vue'
 import Profile from '@/components/User/ProfileDisplay/index.vue'
 import UserAccount from '@/components/User/ProfileDisplay/UserAccount.vue'
@@ -838,6 +839,15 @@ const routes: RouteRecordRaw[] = [
           minimumRole: 'admin',
         },
       },
+      {
+        path: 'tile-providers',
+        name: 'UsersTileProviders',
+        component: AdminTileProviders,
+        meta: {
+          title: 'admin.TILE_PROVIDERS.TITLE',
+          minimumRole: 'admin',
+        },
+      },
     ],
   },
   {
@@ -885,6 +895,7 @@ router.beforeEach((to, from, next) => {
       title ? ` - ${capitalize(translatedTitle)}` : ''
     }`
   }
+
   store.commit(ROOT_STORE.MUTATIONS.EMPTY_ERROR_MESSAGES)
   store
     .dispatch(AUTH_USER_STORE.ACTIONS.CHECK_AUTH_USER)
@@ -921,18 +932,16 @@ router.beforeEach((to, from, next) => {
         !store.getters[AUTH_USER_STORE.GETTERS.IS_AUTHENTICATED] &&
         !to.meta.withoutAuth
       ) {
-        const path =
-          to.path === '/'
-            ? { path: '/login' }
-            : { path: '/login', query: { from: to.fullPath } }
-        next(path)
+        return to.path === '/'
+          ? next({ path: '/login' })
+          : next({ path: '/login', query: { from: to.fullPath } })
       } else {
-        next()
+        return next()
       }
     })
     .catch((error) => {
       console.error(error)
-      next()
+      return next()
     })
 })
 

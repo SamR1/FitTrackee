@@ -142,6 +142,22 @@
           </div>
         </div>
         <div class="preferences-section">{{ $t('workouts.WORKOUT', 0) }}</div>
+        <label class="form-items">
+          <span> {{ $t('common.TILE_PROVIDERS') }}<sup>1</sup> </span>
+          <select
+            id="default_tile_provider"
+            v-model="userForm.default_tile_provider"
+            :disabled="tileProvidersItems.length < 2 || authUserLoading"
+          >
+            <option
+              v-for="item in tileProvidersItems"
+              :value="item.value"
+              :key="item.value"
+            >
+              {{ item.label }}
+            </option>
+          </select>
+        </label>
         <div class="form-items form-checkboxes">
           <span class="checkboxes-label">
             {{ $t('user.PROFILE.UNITS.LABEL') }}
@@ -227,6 +243,32 @@
         </div>
         <div class="form-items form-checkboxes">
           <span class="checkboxes-label">
+            {{ $t('user.PROFILE.WORKOUT_STATS_FROM_FILE.LABEL') }}<sup>1</sup>
+          </span>
+          <div class="checkboxes">
+            <label v-for="status in workoutStatsFromFile" :key="status.label">
+              <input
+                type="radio"
+                :id="status.label"
+                :name="status.label"
+                :checked="status.value === userForm.workout_stats_from_file"
+                :disabled="authUserLoading"
+                @input="updateValue('workout_stats_from_file', status.value)"
+              />
+              <span class="checkbox-label">
+                {{ $t(`user.PROFILE.WORKOUT_STATS_FROM_FILE.${status.label}`) }}
+              </span>
+            </label>
+          </div>
+          <div class="info-box stats-from-file-help">
+            <span>
+              <i class="fa fa-info-circle" aria-hidden="true" />
+              {{ $t('user.PROFILE.WORKOUT_STATS_FROM_FILE.HELP') }}
+            </span>
+          </div>
+        </div>
+        <div class="form-items form-checkboxes">
+          <span class="checkboxes-label">
             {{ $t('user.PROFILE.USE_RAW_GPX_SPEED.LABEL') }}<sup>1</sup>
           </span>
           <div class="checkboxes">
@@ -253,26 +295,19 @@
         </div>
         <label class="form-items">
           <span>
-            {{ $t('user.PROFILE.MISSING_ELEVATIONS_PROCESSING_LABEL')
-            }}<sup>2</sup>
+            {{ $t('user.PROFILE.ELEVATIONS_DATA_SOURCE_LABEL') }}<sup>2</sup>
           </span>
           <select
-            id="missing_elevations_processing"
-            v-model="userForm.missing_elevations_processing"
+            id="elevation_data_source"
+            v-model="userForm.elevation_data_source"
             :disabled="elevationServices.length === 0 || authUserLoading"
           >
             <option
-              v-for="item in elevationsProcessingItems"
+              v-for="item in elevationDataSourcesItems"
               :value="item"
               :key="item"
             >
-              {{
-                $t(
-                  `workouts.ELEVATION_DATA_SOURCE.${
-                    item === 'file' ? 'none' : item
-                  }`
-                )
-              }}
+              {{ capitalize($t(`workouts.ELEVATION_DATA_SOURCE.${item}`)) }}
             </option>
           </select>
         </label>
@@ -285,6 +320,42 @@
             {{ $t('user.PROFILE.NO_ELEVATION_SERVICE_AVAILABLE') }}
           </span>
         </div>
+        <label class="form-items">
+          <span>
+            {{ $t('user.PROFILE.ELEVATIONS_PROCESSING.LABEL') }}<sup>2</sup>
+          </span>
+          <select
+            id="elevation_processing"
+            v-model="userForm.elevation_processing"
+            :disabled="authUserLoading"
+          >
+            <option
+              v-for="item in elevationProcessingItems"
+              :value="item"
+              :key="item"
+            >
+              {{ $t(`user.PROFILE.ELEVATIONS_PROCESSING.${item}`) }}
+            </option>
+          </select>
+        </label>
+        <label class="form-items">
+          <span>
+            {{ $t('user.PROFILE.PROCESS_ONLY_MISSING_ELEVATIONS') }}<sup>2</sup>
+          </span>
+          <select
+            id="process_only_missing_elevations"
+            v-model="userForm.process_only_missing_elevations"
+            :disabled="authUserLoading"
+          >
+            <option
+              v-for="item in onlyMissingElevations"
+              :value="item.value"
+              :key="item.label"
+            >
+              {{ $t(`common.${item.label}`) }}
+            </option>
+          </select>
+        </label>
         <label class="form-items">
           <span>
             {{ $t('visibility_levels.WORKOUTS_VISIBILITY') }}<sup>3</sup>
@@ -301,18 +372,20 @@
               :key="level"
             >
               {{
-                $t(
-                  `visibility_levels.LEVELS.${getVisibilityLevelForLabel(
-                    level,
-                    appConfig.federation_enabled
-                  )}`
+                capitalize(
+                  $t(
+                    `visibility_levels.LEVELS.${getVisibilityLevelForLabel(
+                      level,
+                      appConfig.federation_enabled
+                    )}`
+                  )
                 )
               }}
             </option>
           </select>
         </label>
         <label class="form-items">
-          <span>
+          <span class="capitalize">
             {{ $t('visibility_levels.MEDIA_VISIBILITY') }}<sup>3</sup>
           </span>
           <select
@@ -326,12 +399,12 @@
               :value="level"
               :key="level"
             >
-              {{ $t(`visibility_levels.LEVELS.${level}`) }}
+              {{ capitalize($t(`visibility_levels.LEVELS.${level}`)) }}
             </option>
           </select>
         </label>
         <label class="form-items">
-          <span>
+          <span class="capitalize">
             {{ $t('visibility_levels.ANALYSIS_VISIBILITY') }}<sup>3</sup>
           </span>
           <select
@@ -345,12 +418,12 @@
               :value="level"
               :key="level"
             >
-              {{ $t(`visibility_levels.LEVELS.${level}`) }}
+              {{ capitalize($t(`visibility_levels.LEVELS.${level}`)) }}
             </option>
           </select>
         </label>
         <label class="form-items">
-          <span>
+          <span class="capitalize">
             {{ $t('visibility_levels.MAP_VISIBILITY') }}<sup>3</sup>
           </span>
           <select
@@ -364,18 +437,22 @@
               :key="level"
             >
               {{
-                $t(
-                  `visibility_levels.LEVELS.${getVisibilityLevelForLabel(
-                    level,
-                    appConfig.federation_enabled
-                  )}`
+                capitalize(
+                  $t(
+                    `visibility_levels.LEVELS.${getVisibilityLevelForLabel(
+                      level,
+                      appConfig.federation_enabled
+                    )}`
+                  )
                 )
               }}
             </option>
           </select>
         </label>
         <label class="form-items">
-          {{ $t('visibility_levels.HR_VISIBILITY') }}
+          <span class="capitalize">
+            {{ $t('visibility_levels.HR_VISIBILITY') }}
+          </span>
           <select
             id="hr_visibility"
             v-model="userForm.hr_visibility"
@@ -386,12 +463,14 @@
               :value="level"
               :key="level"
             >
-              {{ $t(`visibility_levels.LEVELS.${level}`) }}
+              {{ capitalize($t(`visibility_levels.LEVELS.${level}`)) }}
             </option>
           </select>
         </label>
         <label class="form-items">
-          {{ $t('visibility_levels.CALORIES_VISIBILITY') }}
+          <span class="capitalize">
+            {{ $t('visibility_levels.CALORIES_VISIBILITY') }}
+          </span>
           <select
             id="calories_visibility"
             v-model="userForm.calories_visibility"
@@ -402,7 +481,7 @@
               :value="level"
               :key="level"
             >
-              {{ $t(`visibility_levels.LEVELS.${level}`) }}
+              {{ capitalize($t(`visibility_levels.LEVELS.${level}`)) }}
             </option>
           </select>
         </label>
@@ -424,6 +503,12 @@
             </option>
           </select>
         </label>
+        <div class="info-box events-help">
+          <span>
+            <i class="fa fa-info-circle" aria-hidden="true" />
+            {{ $t('user.PROFILE.SEGMENTS_CREATION_EVENT.HELP') }}
+          </span>
+        </div>
         <div class="info-box changes-help">
           <div>
             1.
@@ -431,8 +516,12 @@
           </div>
           <div>
             2.
+            {{ $t('user.PROFILE.CHANGES_CAN_BE_APPLIED_WHEN_REFRESH_WITH_CLI')
+            }}{{ ' ' }}
             {{
-              $t('user.PROFILE.CHANGES_CAN_BE_APPLIED_WHEN_REFRESH_WITH_CLI')
+              $t(
+                'user.PROFILE.VISIBILITY_LEVELS_CAN_BE_OVERRIDEN_BY_SPORT_PREFERENCES'
+              )
             }}
           </div>
           <div>3. {{ $t('user.PROFILE.CHANGES_ONLY_TO_NEW_WORKOUTS') }}</div>
@@ -454,13 +543,15 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, reactive, onMounted, toRefs } from 'vue'
+  import { computed, reactive, onMounted, toRefs, capitalize, watch } from 'vue'
   import type { ComputedRef, Reactive } from 'vue'
 
   import TimezoneDropdown from '@/components/User/ProfileEdition/TimezoneDropdown.vue'
   import useApp from '@/composables/useApp'
   import useAuthUser from '@/composables/useAuthUser'
+  import useTileProviders from '@/composables/useTileProviders.ts'
   import { AUTH_USER_STORE } from '@/store/constants'
+  import type { ITileProvider } from '@/types/tileProviders.ts'
   import type {
     IUserPreferencesPayload,
     IAuthUserProfile,
@@ -487,10 +578,12 @@
   const {
     appConfig,
     elevationServices,
-    elevationsProcessingItems,
+    elevationDataSourcesItems,
+    elevationProcessingItems,
     errorMessages,
   } = useApp()
   const { authUserLoading } = useAuthUser()
+  const { availableTileProviders } = useTileProviders()
 
   const weekStart = [
     {
@@ -587,12 +680,44 @@
     },
   ]
   const segmentsCreationEvents = ['all', 'only_manual', 'none']
+  const workoutStatsFromFile = [
+    {
+      label: 'CALCULATED',
+      value: false,
+    },
+    {
+      label: 'FROM_FILE',
+      value: true,
+    },
+  ]
+  const tileProvidersItems = computed(() =>
+    availableTileProviders.value.map((provider) => ({
+      label: provider.name,
+      value: provider.id,
+    }))
+  )
+  const tileProvider: ComputedRef<ITileProvider | undefined> = computed(() =>
+    availableTileProviders.value.find((provider) => provider.default_for_user)
+  )
+  const onlyMissingElevations = [
+    {
+      label: 'YES',
+      value: true,
+    },
+    {
+      label: 'NO',
+      value: false,
+    },
+  ]
 
   const userForm: Reactive<IUserPreferencesPayload> = reactive({
     analysis_visibility: 'private',
     calories_visibility: 'private',
     date_format: 'dd/MM/yyyy',
+    default_tile_provider: 'osm',
     display_ascent: true,
+    elevation_data_source: 'file',
+    elevation_processing: 'none',
     hide_profile_in_users_directory: true,
     hr_visibility: 'private',
     imperial_units: false,
@@ -600,7 +725,7 @@
     manually_approves_followers: true,
     map_visibility: 'private',
     media_visibility: 'private',
-    missing_elevations_processing: 'file',
+    process_only_missing_elevations: true,
     split_workout_charts: false,
     segments_creation_event: 'only_manual',
     start_elevation_at_zero: false,
@@ -608,6 +733,7 @@
     use_dark_mode: false,
     use_raw_gpx_speed: false,
     weekm: false,
+    workout_stats_from_file: false,
     workouts_visibility: 'private',
   })
 
@@ -631,6 +757,7 @@
   const mediaVisibilityLevels: ComputedRef<TVisibilityLevels[]> = computed(() =>
     getVisibilityLevels(userForm.workouts_visibility)
   )
+
   function updateUserForm(user: IAuthUserProfile) {
     userForm.analysis_visibility = user.analysis_visibility ?? 'private'
     userForm.display_ascent = user.display_ascent
@@ -655,7 +782,17 @@
     userForm.segments_creation_event =
       user.segments_creation_event ?? 'only_manual'
     userForm.split_workout_charts = user.split_workout_charts
-    userForm.missing_elevations_processing = user.missing_elevations_processing
+    userForm.elevation_data_source = user.elevation_data_source
+    userForm.elevation_processing = user.elevation_processing
+    userForm.process_only_missing_elevations =
+      user.process_only_missing_elevations
+    userForm.media_visibility = user.media_visibility ?? 'private'
+    userForm.workout_stats_from_file = user.workout_stats_from_file
+    userForm.default_tile_provider = availableTileProviders.value.some(
+      (provider) => provider.id === user.default_tile_provider
+    )
+      ? user.default_tile_provider
+      : tileProvider.value?.id || ''
   }
   function updateProfile() {
     store.dispatch(AUTH_USER_STORE.ACTIONS.UPDATE_USER_PREFERENCES, userForm)
@@ -685,6 +822,15 @@
       userForm.workouts_visibility
     )
   }
+
+  watch(
+    () => tileProvider?.value,
+    () => {
+      if (user.value) {
+        updateUserForm(user.value)
+      }
+    }
+  )
 
   onMounted(() => {
     if (user.value) {
@@ -738,11 +884,15 @@
     #calories_visibility,
     #media_visibility,
     #segments_creation_event,
-    #missing_elevations_processing {
+    #elevation_data_source,
+    #elevation_processing,
+    #process_only_missing_elevations,
+    #default_tile_provider {
       padding: $default-padding * 0.5;
     }
 
-    .missing-elevations-help {
+    .missing-elevations-help,
+    .events-help {
       margin-top: $default-margin * 0.5;
     }
     .changes-help {

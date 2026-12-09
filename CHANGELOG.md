@@ -1,5 +1,332 @@
 # Change log
 
+## Version 1.4.0 (2026/12/06)
+
+This version includes several changes including a new sport (Triathlon), a heatmap of all the user's workouts (thanks to @fxgsell) and the ability to configure multiple tile servers for maps, **which require actions before upgrading**.
+
+It also includes a security fix ([GHSA-2cxc-7x3v-v73f](https://github.com/SamR1/FitTrackee/security/advisories/GHSA-2cxc-7x3v-v73f)).
+
+**Warning**:
+
+- **Node 20** is no longer supported.
+- This version drops support for **Python 3.11** and adds support for **Python 3.15**.
+- This version drops support for **PostgreSQL 14** and adds support for **PostgreSQL 19** and **PostGIS 3.7**.
+- This release contains database migrations (see upgrade instructions in [documentation](https://docs.fittrackee.org/en/installation/upgrade.html)). 
+
+**Note**: 
+- After the update, all logged-in users will be logged out.
+- This release note includes the changes from the beta versions.
+
+### Details 
+
+#### Heatmap
+
+For the heatmap, two environment variables have been added: [`HEATMAP_BASE_ZOOM`](https://docs.fittrackee.org/en/installation/environments_variables.html#envvar-HEATMAP_BASE_ZOOM) and [`ENABLE_HEATMAP`](https://docs.fittrackee.org/en/installation/environments_variables.html#envvar-ENABLE_HEATMAP).
+
+Depending on server capabilities, `ENABLE_HEATMAP` can be set to `True` and `HEATMAP_BASE_ZOOM` value changed.  
+A new command has also been added to the Workouts CLI to allow heatmap cells (re-)generation.
+
+In case of the tile providers, several actions are possible depending on existing configuration.
+If a tile provider has been specified, the previous environment variables are deprecated and replaced by variables beginning with [`CUSTOM_TILE_PROVIDER_`](https://docs.fittrackee.org/en/installation/environments_variables.html#envvar-CUSTOM_TILE_PROVIDER_ATTRIBUTION).
+
+The necessary steps are detailed in the documentation: [Upgrading to 1.4.0](https://docs.fittrackee.org/en/installation/upgrade.html#upgrading-to-1-4-0).
+
+#### Session duration
+
+This version also introduces the environment variable [`JWT_SESSION_DURATION`](https://docs.fittrackee.org/en/installation/environments_variables.html#envvar-JWT_SESSION_DURATION), allowing the administrators to set users session duration.  
+If the value is not set, the default session duration is 60 minutes.
+
+### Security
+
+* [PR#1256](https://codeberg.org/FitTrackee/FitTrackee/pulls/1256) - invalidate sessions on password update
+
+### Features and enhancements
+
+* [#39](https://codeberg.org/FitTrackee/FitTrackee/issues/39) - Workouts heatmap
+* [#953](https://codeberg.org/FitTrackee/FitTrackee/issues/953) - Add possibility to set multiples tile servers
+* [#1069](https://codeberg.org/FitTrackee/FitTrackee/issues/1069) - Display workout stats from fit file
+* [#1168](https://codeberg.org/FitTrackee/FitTrackee/issues/1168) - Visibility levels by sport
+* [#1176](https://codeberg.org/FitTrackee/FitTrackee/issues/1176) - Average cadence on graphs
+* [#1198](https://codeberg.org/FitTrackee/FitTrackee/issues/1198) - add elevation gains to the filters and the sort dropdown in the Workouts list
+* [PR#1200](https://codeberg.org/FitTrackee/FitTrackee/pulls/1200) & [PR#1223](https://codeberg.org/FitTrackee/FitTrackee/pulls/1223) - Allow smoothing to be applied regardless of elevation data source.
+* [#1201](https://codeberg.org/FitTrackee/FitTrackee/issues/1201) - Handle sport with multi-activities
+* [#1206](https://codeberg.org/FitTrackee/FitTrackee/issues/1206) - New sport: Triathlon
+* [#1261](https://codeberg.org/FitTrackee/FitTrackee/issues/1261) - Allow to configure session duration
+
+### Bugs Fixed
+
+* [#1180](https://codeberg.org/FitTrackee/FitTrackee/issues/1180) - Incorrect German capitalization caused by text-transform: lowercase
+* [#1183](https://codeberg.org/FitTrackee/FitTrackee/issues/1183) - Calculated ascent is off by an order of magnitude when importing from FIT file
+* [#1258](https://codeberg.org/FitTrackee/FitTrackee/issues/1258) - Don't pull weather from weather service for virtual activities
+
+### Translations
+
+* [PR#1263](https://codeberg.org/FitTrackee/FitTrackee/pulls/1263) - Init Lithuanian translations files
+* [PR#1267](https://codeberg.org/FitTrackee/FitTrackee/pulls/1267) - Cleanup translation files
+
+Translation status for languages available on the interface:
+- Basque: 96%
+- Bulgarian: 48%
+- Catalan: 55%
+- Chinese (Simplified): 94%
+- Croatian: 96%
+- Czech: 47%
+- Dutch: 95%
+- English: 100%
+- French: 100%
+- Galician: 96%
+- German: 94%
+- Italian: 95%
+- Kabyle: 5%
+- Norwegian Bokmål: 40%
+- Polish: 95%
+- Portuguese: 48%
+- Russian: 90%
+- Spanish: 64%
+- Turkish: 94%
+
+
+### Misc
+
+* [#1166](https://codeberg.org/FitTrackee/FitTrackee/issues/1166) - Drop support for Node 20
+* [#1249](https://codeberg.org/FitTrackee/FitTrackee/issues/1249) - Drop support for Python 3.11 and add support for 3.15
+* [#1260](https://codeberg.org/FitTrackee/FitTrackee/issues/1260) - Add support for PostgreSQL 19 & PostGIS 3.7 and drop PostgreSQL 14
+
+Thanks to the contributors:
+- [@fxgsell](https://codeberg.org/fxgsell)
+
+And thanks to the beta-testers for feedback.
+
+
+## Version 1.3.9 (2026/12/06)
+
+This version includes security fixes, thanks to the reporters.
+
+### Security
+
+* [PR#1264](https://codeberg.org/FitTrackee/FitTrackee/pulls/1264) - do not return suspended workout in RSS/Atom feeds (thanks to [@Jostar2](https://github.com/Jostar2) for the report)
+* [PR#1265](https://codeberg.org/FitTrackee/FitTrackee/pulls/1265) - add additional checks on archives (kmz, zip) (thanks to [@SaLeH0xfr](https://github.com/SaLeH0xfr) for the report)
+
+### Bugs Fixed
+
+* [PR#1266](https://codeberg.org/FitTrackee/FitTrackee/pulls/1266) - fix KML file parsing when file contains only one type of extended data
+
+### Translations
+
+* [PR#1254](https://codeberg.org/FitTrackee/FitTrackee/pulls/1254) - Translations update from Hosted Weblate (Basque)
+* [ad89894](https://codeberg.org/FitTrackee/FitTrackee/commit/ad898942a71902b273b15e5d4939c1956c14ec8d) - fix fr translations
+
+Translation status for languages available on the interface:
+- Basque: 100%
+- Bulgarian: 50%
+- Catalan: 57%
+- Chinese (Simplified): 99%
+- Croatian: 100%
+- Czech: 48%
+- Dutch: 99%
+- English: 100%
+- French: 100%
+- Galician: 100%
+- German: 100%
+- Italian: 99%
+- Kabyle: 5%
+- Norwegian Bokmål: 42%
+- Polish: 99%
+- Portuguese: 50%
+- Russian: 94%
+- Spanish: 66%
+- Turkish: 100%
+
+Thanks to the contributors:
+- aisaivia
+
+
+## Version 1.4.0b2 (2026/11/04)
+
+**This is a pre-release. Don't install this version in production, you may not be able to safely downgrade to a stable version.**  
+If you find bugs, please report them.
+
+**Notes**: 
+- This version also includes the changes from the versions 1.3.5 to 1.3.8.
+- This version drops support for Python 3.11 and adds support for Python 3.15.
+- This release contains database migrations (see upgrade instructions in [documentation](https://docs.fittrackee.org/en/installation/upgrade.html)). 
+
+### Bugs Fixed
+
+* [PR#1217](https://codeberg.org/FitTrackee/FitTrackee/pulls/1217) - prevent elevation data from being smoothed again on refresh
+* [PR#1218](https://codeberg.org/FitTrackee/FitTrackee/pulls/1218) - fix migration adding 'elevation_processing'
+* [#1219](https://codeberg.org/FitTrackee/FitTrackee/issues/1219) - [Sunnto] Sports are not detected correctly for multi-activities sports
+* [#1220](https://codeberg.org/FitTrackee/FitTrackee/issues/1220) - [Sunnto] The distance of the last segment can be null when the statistics are extracted from the file
+* [PR#1223](https://codeberg.org/FitTrackee/FitTrackee/pulls/1223) - allow to change elevation data source and smoothing to be applied regardless missing elevation
+* [PR#1256](https://codeberg.org/FitTrackee/FitTrackee/pulls/1256) - invalidate sessions on password update
+
+### Translations
+
+* [PR#1254](https://codeberg.org/FitTrackee/FitTrackee/pulls/1254) - Translations update from Hosted Weblate (Basque)
+
+### Misc
+
+* [#1249](https://codeberg.org/FitTrackee/FitTrackee/issues/1249) - Drop support for Python 3.11 and add support for 3.15
+
+Thanks to the contributors:
+- aisaivia
+
+And thanks to the beta-testers for feedback.
+
+
+## Version 1.3.8 (2026/11/01)
+
+### Bugs Fixed
+
+* [1252](https://codeberg.org/FitTrackee/FitTrackee/issues/1252) - Sports list is empty in User sports preferences 
+
+### Translations
+
+* [PR#1250](https://codeberg.org/FitTrackee/FitTrackee/pulls/1250) - Translations update from Hosted Weblate (German)
+
+Translation status for languages available on the interface:
+- Basque: 96%
+- Bulgarian: 50%
+- Catalan: 57%
+- Chinese (Simplified): 99%
+- Croatian: 100%
+- Czech: 48%
+- Dutch: 99%
+- English: 100%
+- French: 100%
+- Galician: 100%
+- German: 100%
+- Italian: 99%
+- Kabyle: 5%
+- Norwegian Bokmål: 42%
+- Polish: 99%
+- Portuguese: 50%
+- Russian: 94%
+- Spanish: 66%
+- Turkish: 100%
+
+
+Thanks to the contributors:
+- [@PeterPwr](https://codeberg.org/PeterPwr)
+
+## Version 1.3.7 (2026/10/31)
+
+This version includes a security fix ([GHSA-ff84-h4hf-gmxv](https://github.com/SamR1/FitTrackee/security/advisories/GHSA-ff84-h4hf-gmxv)), thanks to [@ruben0315R](https://github.com/ruben0315R) for the report.
+
+**Note:**  
+- FitTrackee does not yet support **Python 3.15**.
+
+### Security
+
+* [PR#1246](https://codeberg.org/FitTrackee/FitTrackee/pulls/1246) - Check authentication token type
+
+### Bugs Fixed
+
+* [#1230](https://codeberg.org/FitTrackee/FitTrackee/issues/1230) - Media files stay on disk after media_attachment_ids: []
+* [#1231](https://codeberg.org/FitTrackee/FitTrackee/issues/1231) - API answers 500 to unknown keys on /api/workouts/no_gpx and to undecodable workout ids
+* [PR#1238](https://codeberg.org/FitTrackee/FitTrackee/pulls/1238) - fix login page redirection
+* [PR#1245](https://codeberg.org/FitTrackee/FitTrackee/pulls/1245) - Handle logout on error
+* [PR#1247](https://codeberg.org/FitTrackee/FitTrackee/pulls/1247) - Add checks on media and map file visibility
+* [ddd8a03](https://codeberg.org/FitTrackee/FitTrackee/commit/ddd8a038308134e21eb0e78287177ddbd9d5bb8b) - fix display after token expiration
+
+### Translations
+
+* [PR#1237](https://codeberg.org/FitTrackee/FitTrackee/pulls/1237) - Translations update from Hosted Weblate (Croatian, Galician and Italian) 
+* [PR#1244](https://codeberg.org/FitTrackee/FitTrackee/pulls/1244) - Translations update from Hosted Weblate (Turkish)
+
+Translation status for languages available on the interface:
+- Basque: 96%
+- Bulgarian: 50%
+- Catalan: 57%
+- Chinese (Simplified): 99%
+- Croatian: 100%
+- Czech: 48%
+- Dutch: 99%
+- English: 100%
+- French: 100%
+- Galician: 100%
+- German: 99%
+- Italian: 99%
+- Kabyle: 5%
+- Norwegian Bokmål: 42%
+- Polish: 99%
+- Portuguese: 50%
+- Russian: 94%
+- Spanish: 66%
+- Turkish: 100%
+
+
+Thanks to the contributors:
+- [@ghose](https://codeberg.org/ghose)
+- [@iggydev](https://github.com/iggydev)
+- [@ildave](https://github.com/ildave)
+- Muhammet Savaş
+
+
+## Version 1.3.6 (2026/10/11)
+
+This version contains JWT handling rewrite and several security fixes ([GHSA-r64h-qmpx-3m36](https://github.com/SamR1/FitTrackee/security/advisories/GHSA-r64h-qmpx-3m36), [GHSA-rg49-m6q7-w94p](https://github.com/SamR1/FitTrackee/security/advisories/GHSA-rg49-m6q7-w94p) and [GHSA-7949-4q4c-mp6h](https://github.com/SamR1/FitTrackee/security/advisories/GHSA-7949-4q4c-mp6h)), thanks to [@SounLabs](https://github.com/SounLabs) and [@0xnh4tty](https://github.com/0xnh4tty) for the reports.
+
+It also introduces a new environment variable `JWT_SECRET_KEY`, see [documentation](https://docs.fittrackee.org/en/installation/environments_variables.html#envvar-JWT_SECRET_KEY), 
+
+**Notes**:
+- After the update, all logged-in users will be logged out.
+- A message will appear on the Dashboard indicating that the privacy policy has been updated.
+
+### Security
+
+* [PR#1235](https://codeberg.org/FitTrackee/FitTrackee/pulls/1235) - JWT handling rewrite
+  * fix reset password reset by adding missing `type` claim 
+  * fix OAuth2 client token revocation and lifecycle
+* [01aab15](https://codeberg.org/FitTrackee/FitTrackee/commit/01aab1593330c8b73a091baf69906d7f5a079cda) - check image pixels size
+* [030f21e](https://codeberg.org/FitTrackee/FitTrackee/commit/030f21ecc0cb4492d5c0eb58e5c39e7c887adc25) - return personal records and totals only for authenticated user
+
+### Enhancement
+
+* [PR#1235](https://codeberg.org/FitTrackee/FitTrackee/pulls/1235) - JWT handling rewrite
+  * move JWT to cookie and shorten JWT lifespan
+  * update privacy policy
+
+### Translations
+
+* [PR#1226](https://codeberg.org/FitTrackee/FitTrackee/pulls/1226) - Translations update from Hosted Weblate (Galician and German)
+* [PR#1227](https://codeberg.org/FitTrackee/FitTrackee/pulls/1227) - Translations update from Hosted Weblate (Croatian)
+* [PR#1234](https://codeberg.org/FitTrackee/FitTrackee/pulls/1234) - Translations update from Hosted Weblate (Chinese (Simplified Han script))
+
+Translation status for languages available on the interface:
+- Basque: 96%
+- Bulgarian: 50%
+- Catalan: 57%
+- Chinese (Simplified): 99%
+- Croatian: 99%
+- Czech: 48%
+- Dutch: 99%
+- English: 100%
+- French: 100%
+- Galician: 99%
+- German: 99%
+- Italian: 97%
+- Kabyle: 5%
+- Norwegian Bokmål: 42%
+- Polish: 99%
+- Portuguese: 50%
+- Russian: 94%
+- Spanish: 66%
+- Turkish: 3%
+
+### Documentation
+
+* [52ae261](https://codeberg.org/FitTrackee/FitTrackee/commit/52ae261d22b189d4108196ef108ec1533fe7be8a) - update X-Forwarded-For in nginx example & API rate limits docs
+* [18a9071](https://codeberg.org/FitTrackee/FitTrackee/commit/18a90716272f9306d862cdab9417af1280e168f1) - fix http2 directive in nginx example
+
+
+Thanks to the contributors:
+- [@flytothehighest](https://github.com/flytothehighest)
+- [@ghose](https://codeberg.org/ghose)
+- [@iggydev](https://github.com/iggydev)
+- [@PeterPwr](https://codeberg.org/PeterPwr)
+
+
 ## Version 1.3.5 (2026/09/09)
 
 This version contains a security fix ([GHSA-p67x-83gj-56rg](https://github.com/SamR1/FitTrackee/security/advisories/GHSA-p67x-83gj-56rg)).  
@@ -52,6 +379,64 @@ Thanks to the contributors:
 - [@egeguenes](https://github.com/egeguenes)
 - [@tebriel](https://codeberg.org/tebriel)
 - Rybomir Sledzioski
+
+
+## Version 1.4.0b1 (2026/08/23)
+
+**This is a pre-release. Don't install this version in production, you may not be able to safely downgrade to a stable version.**  
+If you find bugs, please report them.
+
+This version includes several changes including a heatmap of all the user's workouts (thanks to @fxgsell) and the ability to configure multiple tile servers for maps, which require actions before upgrading.
+
+For the heatmap, two environment variables have been added: [`HEATMAP_BASE_ZOOM`](https://docs.fittrackee.org/en/installation/environments_variables.html#envvar-HEATMAP_BASE_ZOOM) and [`ENABLE_HEATMAP`](https://docs.fittrackee.org/en/installation/environments_variables.html#envvar-ENABLE_HEATMAP).
+
+Depending on server capabilities, `ENABLE_HEATMAP` can be set to `True` and `HEATMAP_BASE_ZOOM` value changed.  
+A new command has also been added to the Workouts CLI to allow heatmap cells (re-)generation.
+
+In case of the tile providers, several actions are possible depending on existing configuration.
+If a tile provider has been specified, the previous environment variables are deprecated and replaced by variables beginning with [`CUSTOM_TILE_PROVIDER_`](https://docs.fittrackee.org/en/installation/environments_variables.html#envvar-CUSTOM_TILE_PROVIDER_ATTRIBUTION).
+
+The necessary steps are detailed in the documentation: [Upgrading to 1.4.0](https://docs.fittrackee.org/en/installation/upgrade.html#upgrading-to-1-4-0).
+
+**Warning**:
+
+- **Node 20** is no longer supported.
+- This release contains database migrations (see upgrade instructions in [documentation](https://docs.fittrackee.org/en/installation/upgrade.html)). 
+
+
+### Features and enhancements
+
+* [#39](https://codeberg.org/FitTrackee/FitTrackee/issues/39) - Workouts heatmap
+* [#953](https://codeberg.org/FitTrackee/FitTrackee/issues/953) - Add possibility to set multiples tile servers
+* [#1069](https://codeberg.org/FitTrackee/FitTrackee/issues/1069) - Display workout stats from fit file
+* [#1168](https://codeberg.org/FitTrackee/FitTrackee/issues/1168) - Visibility levels by sport
+* [#1176](https://codeberg.org/FitTrackee/FitTrackee/issues/1176) - Average cadence on graphs
+* [#1198](https://codeberg.org/FitTrackee/FitTrackee/issues/1198) - add elevation gains to the filters and the sort dropdown in the Workouts list
+* [PR#1200](https://codeberg.org/FitTrackee/FitTrackee/pulls/1200) - Allow smoothing to be applied regardless of elevation data source
+* [#1201](https://codeberg.org/FitTrackee/FitTrackee/issues/1201) - Handle sport with multi-activities
+* [#1206](https://codeberg.org/FitTrackee/FitTrackee/issues/1206) - New sport: Triathlon
+
+### Bugs Fixed
+
+* [#1180](https://codeberg.org/FitTrackee/FitTrackee/issues/1180) - Incorrect German capitalization caused by text-transform: lowercase
+* [#1183](https://codeberg.org/FitTrackee/FitTrackee/issues/1183) - Calculated ascent is off by an order of magnitude when importing from FIT file
+* [PR#1205](https://codeberg.org/FitTrackee/FitTrackee/pulls/1205) - @pytest.mark.parametrize: compatibility with 9.1.1
+* [PR#1208](https://codeberg.org/FitTrackee/FitTrackee/pulls/1208) - Display media only on workouts details
+
+### Translations
+
+* [PR#1210](https://codeberg.org/FitTrackee/FitTrackee/pulls/1210) - Translations update from Hosted Weblate (Polish)
+* [PR#1213](https://codeberg.org/FitTrackee/FitTrackee/pulls/1213) - Init Tamil translations files
+
+### Misc
+
+* [#1166](https://codeberg.org/FitTrackee/FitTrackee/issues/1166) - Drop support for Node 20
+* [PR#1214](https://codeberg.org/FitTrackee/FitTrackee/pulls/1214) - update token expiration duration
+
+Thanks to the contributors:
+- [@easytigrrr](https://github.com/easytigrrr)
+- [@fxgsell](https://codeberg.org/fxgsell)
+- [@tebriel](https://codeberg.org/tebriel)
 
 
 ## Version 1.3.4 (2026/07/29)
@@ -1263,7 +1648,7 @@ This version introduces major changes:
 - This release contains database migrations (see upgrade instructions in [documentation](https://docs.fittrackee.org/en/installation/upgrade.html)).
 
 **Notes:** 
-- This version drops support **Python** 3.9 and **PostgreSQL** 12
+- This version drops for support **Python** 3.9 and **PostgreSQL** 12
  
 ### Features and enhancements
 

@@ -264,6 +264,27 @@ class TestGetUserPublicWorkoutsRssFeed(ApiTestCaseMixin, MediaMixin):
 
         assert "enclosure" not in response.data.decode()
 
+    def test_it_does_not_return_workout_when_suspended(
+        self,
+        app: "Flask",
+        user_1: "User",
+        sport_1_cycling: "Sport",
+        workout_cycling_user_1: "Workout",
+    ) -> None:
+        workout_cycling_user_1.workout_visibility = VisibilityLevel.PUBLIC
+        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        client = app.test_client()
+        now = datetime.now(timezone.utc)
+
+        with travel(now, tick=False):
+            response = client.get(self.route.format(username=user_1.username))
+
+        assert response.status_code == 200
+        assert response.mimetype == "application/rss+xml"
+        assert response.data.decode() == expected_en_empty_feed.format(
+            username=user_1.username, last_date=format_datetime(now)
+        )
+
 
 class TestGetUserPublicWorkoutsAtomFeed(ApiTestCaseMixin, MediaMixin):
     route = "/users/{username}/workouts.atom"

@@ -20,7 +20,7 @@ from fittrackee.federation.utils import (
 
 # revision identifiers, used by Alembic.
 revision = '8842c351a2d8'
-down_revision = '2e3a59ebbc59'
+down_revision = '3a601e964fc7'
 branch_labels = None
 depends_on = None
 

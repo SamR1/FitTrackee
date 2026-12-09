@@ -1,37 +1,68 @@
+import math
+import os
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 from uuid import uuid4
 
 import jwt
 from flask import current_app
+from flask_jwt_extended import (
+    create_access_token,
+    get_current_user,
+    get_jwt,
+    verify_jwt_in_request,
+)
 
 from fittrackee.utils import clean
 
+from ..exceptions import InvalidJWT
 
-def get_user_token(
-    user_id: int, password_reset: Optional[bool] = False
+if TYPE_CHECKING:
+    from fittrackee.users.models import User
+
+DEFAULT_SESSION_LIFETIME = 60  # 60 minutes
+MAX_SESSION_LIFETIME = 60 * 24  # 1 day
+
+
+def get_user_token(*, user_id: int, version: int) -> str:
+    token = create_access_token(
+        identity=str(user_id),
+        additional_claims={"type": "auth", "version": version},
+    )
+    return token
+
+
+def check_auth_token(optional_auth_user: bool) -> Optional["User"]:
+    auth_user = None
+    try:
+        verify_jwt_in_request(optional=optional_auth_user)
+        auth_user = get_current_user()
+    except jwt.DecodeError:
+        pass
+    if auth_user:
+        payload = get_jwt()
+        if payload["type"] != "auth":
+            raise InvalidJWT()
+        if payload.get("version") != auth_user.token_version:
+            raise InvalidJWT()
+    return auth_user
+
+
+def get_password_reset_token(
+    user_id: int, type_claim: str = "password_reset"
 ) -> str:
-    """
-    Return authentication token for a given user.
-    Token expiration time depends on token type (authentication or password
-    reset)
-    """
-    expiration_days: float = (
-        0.0 if password_reset else current_app.config["TOKEN_EXPIRATION_DAYS"]
-    )
-    expiration_seconds: float = (
-        current_app.config["PASSWORD_TOKEN_EXPIRATION_SECONDS"]
-        if password_reset
-        else current_app.config["TOKEN_EXPIRATION_SECONDS"]
-    )
     now = datetime.now(timezone.utc)
     payload = {
         "exp": (
-            now + timedelta(days=expiration_days, seconds=expiration_seconds)
+            now
+            + timedelta(
+                seconds=current_app.config["PASSWORD_TOKEN_EXPIRATION_SECONDS"]
+            )
         ),
         "iat": now,
         "jti": str(uuid4()),
         "sub": str(user_id),
+        "type": type_claim,
     }
     return jwt.encode(
         payload,
@@ -40,16 +71,15 @@ def get_user_token(
     )
 
 
-def decode_user_token(auth_token: str) -> int:
-    """
-    Return user id from token
-    """
+def decode_password_reset_token(auth_token: str) -> dict:
     payload = jwt.decode(
         auth_token,
         current_app.config["SECRET_KEY"],
         algorithms=["HS256"],
     )
-    return int(payload["sub"])
+    if payload.get("type") != "password_reset":
+        raise InvalidJWT()
+    return payload
 
 
 def clean_blacklisted_tokens(days: int) -> int:
@@ -61,3 +91,21 @@ def clean_blacklisted_tokens(days: int) -> int:
         WHERE blacklisted_tokens.expired_at < :limit;
     """
     return clean(sql, days)
+
+
+def get_token_lifespan() -> int:
+    try:
+        token_lifespan = int(
+            os.getenv("JWT_SESSION_DURATION", DEFAULT_SESSION_LIFETIME)
+        )
+    except ValueError:
+        token_lifespan = DEFAULT_SESSION_LIFETIME
+    if token_lifespan == 0:
+        return DEFAULT_SESSION_LIFETIME
+    if token_lifespan > MAX_SESSION_LIFETIME:
+        return MAX_SESSION_LIFETIME
+    return token_lifespan
+
+
+def get_token_refresh(token_lifespan: int) -> int:
+    return math.ceil(token_lifespan * 0.50)

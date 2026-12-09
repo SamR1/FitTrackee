@@ -52,7 +52,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_2.username}/by_time",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -66,7 +66,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{suspended_user.username}/by_time",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -80,7 +80,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_time",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -97,7 +97,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             "/api/stats/1000/by_time",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_entity(response, "user")
@@ -120,7 +120,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 f"/api/stats/{user_1.username}/by_time"
                 f'?from="2018-04-01&to=2018-04-30'
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_500(response)
@@ -143,7 +143,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 f"/api/stats/{user_1.username}/by_time"
                 f"?from=2018-04-01&to=2018-04-30&time=hour"
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, "invalid time period", "fail")
@@ -166,7 +166,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 f"/api/stats/{user_1.username}/by_time?from=2018-04-01"
                 f"&to=2018-04-30&type={self.random_string()}"
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, "invalid stats type", "fail")
@@ -190,7 +190,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_time{input_type}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -256,7 +256,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1_paris.username}/by_time",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -299,7 +299,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1_full.username}/by_time",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -346,7 +346,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 f"/api/stats/{user_1.username}/by_time"
                 f"?from=2018-04-01&to=2018-04-30"
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -389,7 +389,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
         response = client.get(
             f"/api/stats/{user_1_paris.username}/by_time?"
             f"from=2018-04-01&to=2018-04-30",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -432,7 +432,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
         response = client.get(
             f"/api/stats/{user_1_full.username}/by_time?"
             f"from=2018-04-01&to=2018-04-30",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -466,7 +466,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_time?time=year",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -521,7 +521,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 f"/api/stats/{user_1.username}/by_time"
                 f"?from=2018-04-01&to=2018-04-30&time=year"
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -566,7 +566,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 f"/api/stats/{user_1_paris.username}/by_time"
                 f"?from=2018-04-01&to=2018-04-30&time=year"
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -611,7 +611,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 f"/api/stats/{user_1_full.username}/by_time"
                 f"?from=2018-04-01&to=2018-04-30&time=year"
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -645,7 +645,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_time?time=month",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -737,7 +737,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1_paris.username}/by_time?time=month",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -819,7 +819,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1_full.username}/by_time?time=month",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -906,7 +906,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 f"/api/stats/{user_1.username}/by_time"
                 f"?from=2018-04-01&to=2018-04-30&time=month"
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -951,7 +951,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 f"/api/stats/{user_1_paris.username}/by_time"
                 f"?from=2018-04-01&to=2018-04-30&time=month"
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -996,7 +996,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 f"/api/stats/{user_1_full.username}/by_time"
                 f"?from=2018-04-01&to=2018-04-30&time=month"
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1031,7 +1031,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_time?time=week",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1136,7 +1136,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 f"/api/stats/{user_1.username}/by_time"
                 f"?from=2018-04-01&to=2018-04-30&time=week"
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1179,7 +1179,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
         response = client.get(
             f"/api/stats/{user_1_paris.username}/by_time"
             f"?from=2018-04-01&to=2018-04-30&time=week",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1222,7 +1222,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
         response = client.get(
             f"/api/stats/{user_1_full.username}/by_time"
             f"?from=2018-04-01&to=2018-04-30&time=week",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1257,7 +1257,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_time?time=weekm",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1374,7 +1374,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 f"/api/stats/{user_1.username}/by_time"
                 f"?from=2018-04-01&to=2018-04-30&time=weekm"
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1424,7 +1424,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 f"/api/stats/{user_1_paris.username}/by_time"
                 f"?from=2017-03-27&to=2017-04-02&time=weekm"
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1436,7 +1436,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 f"/api/stats/{user_1_paris.username}/by_time"
                 f"?from=2017-04-03&to=2017-04-09&time=weekm"
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1469,7 +1469,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_time?time=day",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1595,7 +1595,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_time?time=day",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1672,7 +1672,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 f"/api/stats/{user_1.username}/by_time"
                 f"?from=2018-01-01&to=2018-01-07&time=day"
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1707,7 +1707,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
         response = client.get(
             f"/api/stats/{user_1_paris.username}/by_time"
             f"?from=2018-01-01&to=2018-01-07&time=day",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1742,7 +1742,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
         response = client.get(
             f"/api/stats/{user_1_full.username}/by_time"
             f"?from=2018-01-01&to=2018-01-07&time=day",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1767,7 +1767,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_time?type=average",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1777,6 +1777,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
             "2017": {
                 "1": {
                     "average_ascent": 110.0,
+                    "average_cadence": None,
                     "average_descent": 140.0,
                     "average_distance": 7.5,
                     "average_duration": 2240,
@@ -1787,6 +1788,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
             "2018": {
                 "1": {
                     "average_ascent": 85.0,
+                    "average_cadence": None,
                     "average_descent": 125.0,
                     "average_distance": 7.8,
                     "average_duration": 2324,
@@ -1795,6 +1797,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 },
                 "2": {
                     "average_ascent": None,
+                    "average_cadence": None,
                     "average_descent": None,
                     "average_distance": 12.0,
                     "average_duration": 6000,
@@ -1821,7 +1824,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_time?type=average",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1831,6 +1834,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
             "2017": {
                 "1": {
                     "average_ascent": 110.0,
+                    "average_cadence": None,
                     "average_descent": 140.0,
                     "average_distance": 7.5,
                     "average_duration": 2240,
@@ -1841,6 +1845,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
             "2018": {
                 "1": {
                     "average_ascent": 85.0,
+                    "average_cadence": None,
                     "average_descent": 125.0,
                     "average_distance": 7.8,
                     "average_duration": 2324,
@@ -1849,6 +1854,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 },
                 "2": {
                     "average_ascent": None,
+                    "average_cadence": None,
                     "average_descent": None,
                     "average_distance": 12.0,
                     "average_duration": 6000,
@@ -1877,7 +1883,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_time?type=average",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1887,6 +1893,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
             "2017": {
                 "1": {
                     "average_ascent": 110.0,
+                    "average_cadence": None,
                     "average_descent": 140.0,
                     "average_distance": 7.5,
                     "average_duration": 2240,
@@ -1897,6 +1904,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
             "2018": {
                 "1": {
                     "average_ascent": 85.0,
+                    "average_cadence": None,
                     "average_descent": 125.0,
                     "average_distance": 7.8,
                     "average_duration": 2324,
@@ -1905,6 +1913,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 },
                 "2": {
                     "average_ascent": None,
+                    "average_cadence": None,
                     "average_descent": None,
                     "average_distance": 12.0,
                     "average_duration": 6000,
@@ -1930,7 +1939,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_time?time=year&type=average",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1940,6 +1949,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
             "2017": {
                 "1": {
                     "average_ascent": 110.0,
+                    "average_cadence": None,
                     "average_descent": 140.0,
                     "average_distance": 7.5,
                     "average_duration": 2240,
@@ -1950,6 +1960,7 @@ class TestGetStatsByTime(ApiTestCaseMixin):
             "2018": {
                 "1": {
                     "average_ascent": 85.0,
+                    "average_cadence": None,
                     "average_descent": 125.0,
                     "average_distance": 7.8,
                     "average_duration": 2324,
@@ -1958,10 +1969,79 @@ class TestGetStatsByTime(ApiTestCaseMixin):
                 },
                 "2": {
                     "average_ascent": None,
+                    "average_cadence": None,
                     "average_descent": None,
                     "average_distance": 12.0,
                     "average_duration": 6000,
                     "average_pace": 500,
+                    "total_workouts": 1,
+                },
+            },
+        }
+
+    def test_it_returns_average_cadence_depending_on_sport(
+        self,
+        app: Flask,
+        user_1: User,
+        seven_workouts_user_1: List[Workout],
+        workout_running_user_1: Workout,
+        workout_outdoor_tennis_user_1: Workout,
+    ) -> None:
+        workout_running_user_1.ave_cadence = 100
+        seven_workouts_user_1[0].ave_cadence = 100
+        seven_workouts_user_1[1].ave_cadence = 80
+        seven_workouts_user_1[3].ave_cadence = 110
+        workout_outdoor_tennis_user_1.ave_cadence = 100
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"/api/stats/{user_1.username}/by_time?time=year&type=average",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = json.loads(response.data.decode())
+        assert response.status_code == 200
+        assert "success" in data["status"]
+        assert data["data"]["statistics"] == {
+            "2017": {
+                "1": {
+                    "average_ascent": 110.0,
+                    "average_cadence": 90.0,
+                    "average_descent": 140.0,
+                    "average_distance": 7.5,
+                    "average_duration": 2240,
+                    "average_speed": 14.0,
+                    "total_workouts": 2,
+                }
+            },
+            "2018": {
+                "1": {
+                    "average_ascent": 85.0,
+                    "average_cadence": 110.0,
+                    "average_descent": 125.0,
+                    "average_distance": 7.8,
+                    "average_duration": 2324,
+                    "average_speed": 18.79,
+                    "total_workouts": 5,
+                },
+                "2": {
+                    "average_ascent": None,
+                    "average_cadence": 200.0,
+                    "average_descent": None,
+                    "average_distance": 12.0,
+                    "average_duration": 6000,
+                    "average_pace": 500,
+                    "total_workouts": 1,
+                },
+                "3": {
+                    "average_ascent": None,
+                    "average_cadence": None,
+                    "average_descent": None,
+                    "average_distance": 2.5,
+                    "average_duration": 3600,
+                    "average_speed": 2.5,
                     "total_workouts": 1,
                 },
             },
@@ -2001,7 +2081,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_2.username}/by_sport",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -2015,7 +2095,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{suspended_user.username}/by_sport",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -2031,13 +2111,16 @@ class TestGetStatsBySport(ApiTestCaseMixin):
         workout_running_user_1: Workout,
         workout_cycling_user_2: Workout,
     ) -> None:
+        workout_running_user_1.ave_cadence = 100
+        seven_workouts_user_1[1].ave_cadence = 100
+        seven_workouts_user_1[3].ave_cadence = 80
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_sport",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2046,6 +2129,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
         assert data["data"]["statistics"] == {
             "1": {  # sport_1_cycling
                 "average_ascent": 93.33,
+                "average_cadence": 90,
                 "average_descent": 130.0,
                 "average_distance": 7.71,
                 "average_duration": "0:38:20",
@@ -2060,6 +2144,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
             },
             "2": {  # sport_2_running
                 "average_ascent": None,
+                "average_cadence": 200,
                 "average_descent": None,
                 "average_distance": 12.0,
                 "average_duration": "1:40:00",
@@ -2094,7 +2179,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_sport",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2103,6 +2188,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
         assert data["data"]["statistics"] == {
             "1": {
                 "average_ascent": 93.33,
+                "average_cadence": None,
                 "average_descent": 130.0,
                 "average_distance": 7.71,
                 "average_duration": "0:38:20",
@@ -2117,6 +2203,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
             },
             "2": {
                 "average_ascent": None,
+                "average_cadence": None,
                 "average_descent": None,
                 "average_distance": 12.0,
                 "average_duration": "1:40:00",
@@ -2151,7 +2238,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_sport",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2160,6 +2247,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
         assert data["data"]["statistics"] == {
             "1": {
                 "average_ascent": 93.33,
+                "average_cadence": None,
                 "average_descent": 130.0,
                 "average_distance": 7.71,
                 "average_duration": "0:38:20",
@@ -2174,6 +2262,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
             },
             "2": {
                 "average_ascent": None,
+                "average_cadence": None,
                 "average_descent": None,
                 "average_distance": 12.0,
                 "average_duration": "1:40:00",
@@ -2210,7 +2299,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_sport",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2219,6 +2308,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
         assert data["data"]["statistics"] == {
             "1": {
                 "average_ascent": 93.33,
+                "average_cadence": None,
                 "average_descent": 130.0,
                 "average_distance": 7.71,
                 "average_duration": "0:38:20",
@@ -2233,6 +2323,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
             },
             "2": {
                 "average_ascent": None,
+                "average_cadence": None,
                 "average_descent": None,
                 "average_distance": 12.0,
                 "average_duration": "1:40:00",
@@ -2264,7 +2355,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_sport",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2273,6 +2364,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
         assert data["data"]["statistics"] == {
             "1": {
                 "average_ascent": seven_workouts_user_1[6].ascent,
+                "average_cadence": None,
                 "average_descent": seven_workouts_user_1[6].descent,
                 "average_distance": float(seven_workouts_user_1[6].distance),  # type: ignore
                 "average_duration": str(seven_workouts_user_1[6].moving),
@@ -2287,6 +2379,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
             },
             "2": {
                 "average_ascent": workout_running_user_1.ascent,
+                "average_cadence": None,
                 "average_descent": workout_running_user_1.descent,
                 "average_distance": float(workout_running_user_1.distance),  # type: ignore
                 "average_duration": str(workout_running_user_1.moving),
@@ -2320,7 +2413,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_sport",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2329,6 +2422,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
         assert data["data"]["statistics"] == {
             "1": {
                 "average_ascent": 93.33,
+                "average_cadence": None,
                 "average_descent": 130.0,
                 "average_distance": 7.71,
                 "average_duration": "0:38:20",
@@ -2343,6 +2437,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
             },
             "2": {
                 "average_ascent": None,
+                "average_cadence": None,
                 "average_descent": None,
                 "average_distance": 12.0,
                 "average_duration": "1:40:00",
@@ -2370,7 +2465,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_sport",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2394,7 +2489,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_sport?sport_id={sport_1_cycling.id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2403,6 +2498,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
         assert data["data"]["statistics"] == {
             "1": {
                 "average_ascent": 93.33,
+                "average_cadence": None,
                 "average_descent": 130.0,
                 "average_distance": 7.71,
                 "average_duration": "0:38:20",
@@ -2434,7 +2530,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_sport?sport_id={sport_1_cycling.id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2443,6 +2539,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
         assert data["data"]["statistics"] == {
             "1": {
                 "average_ascent": 40.0,
+                "average_cadence": None,
                 "average_descent": 20.0,
                 "average_distance": 9.0,
                 "average_duration": "1:15:00",
@@ -2471,7 +2568,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_sport?sport_id={sport_5_outdoor_tennis.id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2480,6 +2577,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
         assert data["data"]["statistics"] == {
             f"{sport_5_outdoor_tennis.id}": {
                 "average_ascent": None,
+                "average_cadence": None,
                 "average_descent": None,
                 "average_distance": 2.5,
                 "average_duration": "1:00:00",
@@ -2507,7 +2605,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_sport?sport_id=1",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2531,7 +2629,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
 
         response = client.get(
             f"/api/stats/{user_1.username}/by_sport?sport_id=999",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_404_with_entity(response, "sport")
@@ -2551,7 +2649,7 @@ class TestGetStatsBySport(ApiTestCaseMixin):
 
         response = client.get(
             f'/api/stats/{user_1.username}/by_sport?sport_id="999',
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_500(response)
@@ -2590,7 +2688,7 @@ class TestGetAllStats(ApiTestCaseMixin):
 
         response = client.get(
             "/api/stats/all",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -2604,7 +2702,7 @@ class TestGetAllStats(ApiTestCaseMixin):
 
         response = client.get(
             "/api/stats/all",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2624,7 +2722,7 @@ class TestGetAllStats(ApiTestCaseMixin):
 
         response = client.get(
             "/api/stats/all",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2653,7 +2751,7 @@ class TestGetAllStats(ApiTestCaseMixin):
 
         response = client.get(
             "/api/stats/all",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2677,7 +2775,7 @@ class TestGetAllStats(ApiTestCaseMixin):
 
         response = client.get(
             "/api/stats/all",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -2706,7 +2804,7 @@ class TestGetAllStats(ApiTestCaseMixin):
 
         response = client.get(
             "/api/stats/all",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)

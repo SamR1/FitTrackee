@@ -1,6 +1,6 @@
 import json
 from datetime import datetime, timedelta, timezone
-from typing import TYPE_CHECKING, List
+from typing import TYPE_CHECKING, List, Set, Tuple
 from unittest.mock import patch
 
 import pytest
@@ -13,7 +13,12 @@ from fittrackee.constants import PaceSpeedDisplay
 from fittrackee.equipments.models import Equipment
 from fittrackee.users.models import User, UserSportPreference
 from fittrackee.visibility_levels import VisibilityLevel
+from fittrackee.workouts.constants import (
+    DEFAULT_HEATMAP_ZOOM,
+    MAX_HEATMAP_ZOOM,
+)
 from fittrackee.workouts.models import Sport, Workout, WorkoutSegment
+from fittrackee.workouts.utils.heatmap import get_cell_size, get_cells_shift
 
 from ..mixins import WorkoutMixin
 from ..utils import jsonify_dict
@@ -37,7 +42,7 @@ class TestGetWorkouts(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -66,7 +71,7 @@ class TestGetWorkouts(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -129,7 +134,7 @@ class TestGetWorkouts(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -172,7 +177,7 @@ class TestGetWorkouts(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -194,7 +199,7 @@ class TestGetWorkouts(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -240,7 +245,7 @@ class TestGetWorkoutsWithPagination(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -280,7 +285,7 @@ class TestGetWorkoutsWithPagination(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?page=1",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -320,7 +325,7 @@ class TestGetWorkoutsWithPagination(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?page=2",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -360,7 +365,7 @@ class TestGetWorkoutsWithPagination(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?page=3",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -388,7 +393,7 @@ class TestGetWorkoutsWithPagination(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?page=A",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -413,7 +418,7 @@ class TestGetWorkoutsWithPagination(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?per_page=10",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -450,7 +455,7 @@ class TestGetWorkoutsWithPagination(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?per_page=3",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -488,7 +493,7 @@ class TestGetWorkoutsWithOrder(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -524,7 +529,7 @@ class TestGetWorkoutsWithOrder(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?order=asc",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -560,7 +565,7 @@ class TestGetWorkoutsWithOrder(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?order=desc",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -598,7 +603,7 @@ class TestGetWorkoutsWithOrderBy(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?order_by=workout_date",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -634,7 +639,7 @@ class TestGetWorkoutsWithOrderBy(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?order_by=distance",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -668,7 +673,7 @@ class TestGetWorkoutsWithOrderBy(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?order_by=duration",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -714,7 +719,7 @@ class TestGetWorkoutsWithOrderBy(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?order_by=ave_speed",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -730,6 +735,114 @@ class TestGetWorkoutsWithOrderBy(WorkoutApiTestCaseMixin):
             "pages": 2,
             "total": 7,
         }
+
+    def test_it_gets_workouts_ordered_by_ascent_and_ascending_order(
+        self,
+        app: "Flask",
+        user_1: "User",
+        seven_workouts_user_1: List["Workout"],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            "/api/workouts?order_by=ascent&order=asc",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = json.loads(response.data.decode())
+        assert response.status_code == 200
+        assert "success" in data["status"]
+        assert [workout["ascent"] for workout in data["data"]["workouts"]] == [
+            None,
+            40.0,
+            80.0,
+            100.0,
+            100.0,
+        ]
+
+    def test_it_gets_workouts_ordered_by_ascent_and_descending_order(
+        self,
+        app: "Flask",
+        user_1: "User",
+        seven_workouts_user_1: List["Workout"],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            "/api/workouts?order_by=ascent&order=desc",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = json.loads(response.data.decode())
+        assert response.status_code == 200
+        assert "success" in data["status"]
+        assert [workout["ascent"] for workout in data["data"]["workouts"]] == [
+            120.0,
+            120.0,
+            100.0,
+            100.0,
+            80.0,
+        ]
+
+    def test_it_gets_workouts_ordered_by_descent_and_ascending_order(
+        self,
+        app: "Flask",
+        user_1: "User",
+        seven_workouts_user_1: List["Workout"],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            "/api/workouts?order_by=descent&order=asc",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = json.loads(response.data.decode())
+        assert response.status_code == 200
+        assert "success" in data["status"]
+        assert [
+            workout["descent"] for workout in data["data"]["workouts"]
+        ] == [
+            None,
+            20.0,
+            80.0,
+            100.0,
+            180.0,
+        ]
+
+    def test_it_gets_workouts_ordered_by_descent_and_descending_order(
+        self,
+        app: "Flask",
+        user_1: "User",
+        seven_workouts_user_1: List["Workout"],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            "/api/workouts?order_by=descent&order=desc",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = json.loads(response.data.decode())
+        assert response.status_code == 200
+        assert "success" in data["status"]
+        assert [
+            workout["descent"] for workout in data["data"]["workouts"]
+        ] == [
+            200.0,
+            200.0,
+            180.0,
+            100.0,
+            80.0,
+        ]
 
 
 class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
@@ -748,7 +861,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?from=2018-02-01&to=2018-02-28",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -788,7 +901,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?from=2018-03-01&to=2018-03-30",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -816,7 +929,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?from=2018-04-01",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -853,7 +966,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?to=2017-12-31",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -889,7 +1002,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?distance_from=5&distance_to=8.1",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -925,7 +1038,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?duration_from=00:52&duration_to=01:20",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -965,7 +1078,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             f"/api/workouts?{input_duration}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, error_message="invalid duration")
@@ -983,7 +1096,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?ave_speed_from=5&ave_speed_to=10",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1019,7 +1132,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?max_speed_from=10&max_speed_to=20",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1053,7 +1166,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?sport_id=2",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1085,7 +1198,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?title=3 of 7",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1109,7 +1222,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?title=no_such_title",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1138,7 +1251,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             f"/api/workouts?equipment_id={equipment_bike_user_1.short_id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1177,7 +1290,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?equipment_id=none",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1225,7 +1338,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             f"/api/workouts?notes={notes}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1252,7 +1365,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?notes=",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1286,7 +1399,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             f"/api/workouts?description={description}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1313,7 +1426,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?description=",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1344,7 +1457,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?workout_visibility=followers_only",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1365,7 +1478,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?workout_visibility=invalid",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, "invalid value for visibility")
@@ -1385,7 +1498,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?ave_pace_from=08:00&ave_pace_to=09:00",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1419,7 +1532,7 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?max_pace_from=10:00&max_pace_to=11:00",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1438,6 +1551,195 @@ class TestGetWorkoutsWithFilters(WorkoutApiTestCaseMixin):
             "total": 1,
         }
 
+    def test_it_gets_workouts_with_ascent_filter(
+        self,
+        app: "Flask",
+        user_1: "User",
+        seven_workouts_user_1: List["Workout"],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            "/api/workouts?ascent_from=100&ascent_to=120",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = json.loads(response.data.decode())
+        assert response.status_code == 200
+        assert "success" in data["status"]
+        assert [workout["ascent"] for workout in data["data"]["workouts"]] == [
+            120.0,
+            100.0,
+            100.0,
+            120.0,
+        ]
+        assert data["pagination"] == {
+            "has_next": False,
+            "has_prev": False,
+            "page": 1,
+            "pages": 1,
+            "total": 4,
+        }
+
+    def test_it_gets_workouts_with_ascent_to_only(
+        self,
+        app: "Flask",
+        user_1: "User",
+        seven_workouts_user_1: List["Workout"],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            "/api/workouts?ascent_to=50",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = json.loads(response.data.decode())
+        assert response.status_code == 200
+        assert "success" in data["status"]
+        assert [workout["ascent"] for workout in data["data"]["workouts"]] == [
+            None,
+            40.0,
+        ]
+        assert data["pagination"] == {
+            "has_next": False,
+            "has_prev": False,
+            "page": 1,
+            "pages": 1,
+            "total": 2,
+        }
+
+    def test_it_gets_workouts_with_ascent_from_only(
+        self,
+        app: "Flask",
+        user_1: "User",
+        seven_workouts_user_1: List["Workout"],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            "/api/workouts?ascent_from=120",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = json.loads(response.data.decode())
+        assert response.status_code == 200
+        assert "success" in data["status"]
+        assert [workout["ascent"] for workout in data["data"]["workouts"]] == [
+            120.0,
+            120.0,
+        ]
+        assert data["pagination"] == {
+            "has_next": False,
+            "has_prev": False,
+            "page": 1,
+            "pages": 1,
+            "total": 2,
+        }
+
+    def test_it_gets_workouts_with_descent_filter(
+        self,
+        app: "Flask",
+        user_1: "User",
+        seven_workouts_user_1: List["Workout"],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            "/api/workouts?descent_from=70&descent_to=90",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = json.loads(response.data.decode())
+        assert response.status_code == 200
+        assert "success" in data["status"]
+        assert [
+            workout["descent"] for workout in data["data"]["workouts"]
+        ] == [
+            80.0,
+        ]
+        assert data["pagination"] == {
+            "has_next": False,
+            "has_prev": False,
+            "page": 1,
+            "pages": 1,
+            "total": 1,
+        }
+
+    def test_it_gets_workouts_with_descent_to_only(
+        self,
+        app: "Flask",
+        user_1: "User",
+        seven_workouts_user_1: List["Workout"],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            "/api/workouts?descent_to=90",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = json.loads(response.data.decode())
+        assert response.status_code == 200
+        assert "success" in data["status"]
+        assert [
+            workout["descent"] for workout in data["data"]["workouts"]
+        ] == [
+            None,
+            20.0,
+            80.0,
+        ]
+        assert data["pagination"] == {
+            "has_next": False,
+            "has_prev": False,
+            "page": 1,
+            "pages": 1,
+            "total": 3,
+        }
+
+    def test_it_gets_workouts_with_descent_from_only(
+        self,
+        app: "Flask",
+        user_1: "User",
+        seven_workouts_user_1: List["Workout"],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            "/api/workouts?descent_from=150",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = json.loads(response.data.decode())
+        assert response.status_code == 200
+        assert "success" in data["status"]
+        assert [
+            workout["descent"] for workout in data["data"]["workouts"]
+        ] == [
+            180.0,
+            200.0,
+            200.0,
+        ]
+        assert data["pagination"] == {
+            "has_next": False,
+            "has_prev": False,
+            "page": 1,
+            "pages": 1,
+            "total": 3,
+        }
+
 
 class TestGetWorkoutsWithLocationFilters(WorkoutApiTestCaseMixin):
     def test_it_does_not_return_workouts_when_to_far_from_given_coordinates(
@@ -1454,7 +1756,7 @@ class TestGetWorkoutsWithLocationFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?coordinates=44.564511,6.08716&radius=12",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1478,7 +1780,7 @@ class TestGetWorkoutsWithLocationFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?coordinates=44.564511,6.087168&radius=20",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1507,7 +1809,7 @@ class TestGetWorkoutsWithLocationFilters(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?coordinates=44.564511,6.087168&radius=-1",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -1530,7 +1832,7 @@ class TestGetWorkoutsWithFiltersAndPagination(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?from=2017-01-01&page=2",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1566,7 +1868,7 @@ class TestGetWorkoutsWithFiltersAndPagination(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?from=2017-01-01&page=2&order=asc",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1602,7 +1904,7 @@ class TestGetWorkoutsWithFiltersAndPagination(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?title=of 7",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1640,7 +1942,7 @@ class TestGetWorkoutsWithEquipments(WorkoutApiTestCaseMixin):
 
         response = client.get(
             f"/api/workouts{input_params}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1662,7 +1964,7 @@ class TestGetWorkoutsWithEquipments(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts?return_equipments=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -1687,7 +1989,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1728,7 +2030,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1774,7 +2076,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1819,7 +2121,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1874,7 +2176,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1948,7 +2250,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -1985,7 +2287,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2017,7 +2319,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2078,7 +2380,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?with_statistics=true&per_page=10",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2126,7 +2428,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?with_statistics=true&page=2",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2188,7 +2490,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?from=2018-02-01&to=2018-02-28&with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2229,7 +2531,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?distance_from=5&distance_to=8.1&with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2270,7 +2572,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?duration_from=00:52&duration_to=01:20&with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2312,7 +2614,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?ave_speed_from=5&ave_speed_to=10&with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2368,7 +2670,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?max_speed_from=10&max_speed_to=20&with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2412,7 +2714,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?sport_id=2&with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2454,7 +2756,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?title=3 of 7&with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2503,7 +2805,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             f"/api/workouts?equipment_id={equipment_bike_user_1.short_id}&with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2556,7 +2858,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             f"/api/workouts?notes={notes}&with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2608,7 +2910,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             f"/api/workouts?description={description}&with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2657,7 +2959,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?workout_visibility=followers_only&with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2703,7 +3005,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2752,7 +3054,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2807,7 +3109,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?with_statistics=true&page=2",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2878,7 +3180,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2940,7 +3242,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -2998,7 +3300,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -3050,7 +3352,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -3102,7 +3404,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -3156,7 +3458,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             "/api/workouts?with_statistics=true",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -3206,7 +3508,7 @@ class TestGetWorkoutsWithStatistics(WorkoutApiTestCaseMixin, WorkoutMixin):
 
         response = client.get(
             f"/api/workouts?with_statistics=true&per_page=1&sport_id={sport_2_running.id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         data = json.loads(response.data.decode())
@@ -3288,7 +3590,7 @@ class TestGetWorkoutsFeatureCollection(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts/collection",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_403(response)
@@ -3304,7 +3606,7 @@ class TestGetWorkoutsFeatureCollection(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts/collection",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -3337,7 +3639,7 @@ class TestGetWorkoutsFeatureCollection(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts/collection",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -3374,7 +3676,7 @@ class TestGetWorkoutsFeatureCollection(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts/collection",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -3445,7 +3747,7 @@ class TestGetWorkoutsFeatureCollection(WorkoutApiTestCaseMixin):
 
         response = client.get(
             f"/api/workouts/collection?sport_id={sport_2_running.id}",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -3475,7 +3777,7 @@ class TestGetWorkoutsFeatureCollection(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts/collection?duration_from=00h52&duration_to=01:20",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, error_message="invalid duration")
@@ -3496,7 +3798,7 @@ class TestGetWorkoutsFeatureCollection(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts/collection?coordinates=44.564511,6.087168&radius=-1",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -3520,7 +3822,7 @@ class TestGetWorkoutsFeatureCollection(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts/collection?workout_visibility=invalid",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, error_message="invalid value for visibility")
@@ -3581,9 +3883,7 @@ class TestGetWorkoutsForGlobalMap(WorkoutApiTestCaseMixin):
             app, suspended_user.email
         )
 
-        response = client.get(
-            self.route, headers=dict(Authorization=f"Bearer {auth_token}")
-        )
+        response = client.get(self.route, headers={"X-CSRF-TOKEN": auth_token})
 
         self.assert_403(response)
 
@@ -3601,9 +3901,7 @@ class TestGetWorkoutsForGlobalMap(WorkoutApiTestCaseMixin):
             app, user_2.email
         )
 
-        response = client.get(
-            self.route, headers=dict(Authorization=f"Bearer {auth_token}")
-        )
+        response = client.get(self.route, headers={"X-CSRF-TOKEN": auth_token})
 
         self.assert_no_features(response)
 
@@ -3619,9 +3917,7 @@ class TestGetWorkoutsForGlobalMap(WorkoutApiTestCaseMixin):
             app, user_1.email
         )
 
-        response = client.get(
-            self.route, headers=dict(Authorization=f"Bearer {auth_token}")
-        )
+        response = client.get(self.route, headers={"X-CSRF-TOKEN": auth_token})
 
         self.assert_no_features(response)
 
@@ -3642,7 +3938,7 @@ class TestGetWorkoutsForGlobalMap(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts/global-map",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -3700,7 +3996,7 @@ class TestGetWorkoutsForGlobalMap(WorkoutApiTestCaseMixin):
 
         response = client.get(
             "/api/workouts/global-map",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_no_features(response)
@@ -3729,7 +4025,7 @@ class TestGetWorkoutsForGlobalMap(WorkoutApiTestCaseMixin):
                 f"{self.route}?sport_ids="
                 f"{sport_1_cycling.id},{sport_3_cycling_transport.id}"
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -3779,7 +4075,7 @@ class TestGetWorkoutsForGlobalMap(WorkoutApiTestCaseMixin):
 
         response = client.get(
             f"{self.route}?sport_ids=1,invalid",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(response, error_message="invalid sport_ids")
@@ -3805,7 +4101,7 @@ class TestGetWorkoutsForGlobalMap(WorkoutApiTestCaseMixin):
 
         response = client.get(
             f"{self.route}?from=2018-04-01",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -3835,7 +4131,7 @@ class TestGetWorkoutsForGlobalMap(WorkoutApiTestCaseMixin):
 
         response = client.get(
             f"{self.route}?to=2018-04-01",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -3855,7 +4151,7 @@ class TestGetWorkoutsForGlobalMap(WorkoutApiTestCaseMixin):
 
         response = client.get(
             f"{self.route}?to=2018-04",
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         self.assert_400(
@@ -3882,7 +4178,7 @@ class TestGetWorkoutsForGlobalMap(WorkoutApiTestCaseMixin):
 
         response = client.get(
             self.route,
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -3892,6 +4188,456 @@ class TestGetWorkoutsForGlobalMap(WorkoutApiTestCaseMixin):
         assert data["data"]["features"][0]["properties"]["id"] == (
             workout_running_user_1_with_coordinates.short_id
         )
+
+    def test_expected_scope_is_workouts_read(
+        self, app: Flask, user_1: User
+    ) -> None:
+        self.assert_response_scope(
+            app=app,
+            user=user_1,
+            client_method="get",
+            endpoint=self.route,
+            invalid_scope="workouts:write",
+            expected_endpoint_scope="workouts:read",
+        )
+
+
+class TestGetWorkoutsHeatmap(WorkoutApiTestCaseMixin):
+    route = "/api/workouts/heatmap"
+
+    @staticmethod
+    def assert_no_features(response: "TestResponse") -> None:
+        assert response.status_code == 200
+        data = json.loads(response.data.decode())
+        assert data == {
+            "data": {
+                "cells": [],
+                "cell_size": get_cell_size(
+                    get_cells_shift(DEFAULT_HEATMAP_ZOOM)
+                ),
+            },
+            "status": "success",
+        }
+
+    def test_it_returns_401_if_user_is_not_authenticated(
+        self, app: "Flask"
+    ) -> None:
+        client = app.test_client()
+
+        response = client.get(self.route)
+
+        data = json.loads(response.data.decode())
+        assert response.status_code == 401
+        assert "error" in data["status"]
+        assert "provide a valid auth token" in data["message"]
+
+    def test_it_returns_error_when_user_is_suspended(
+        self,
+        app: "Flask",
+        user_1: "User",
+        suspended_user: "User",
+        sport_1_cycling: "Sport",
+        workout_cycling_user_1: "Workout",
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, suspended_user.email
+        )
+
+        response = client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_403(response)
+
+    def test_it_returns_empty_collection_when_no_workouts_for_auth_user(
+        self,
+        app: "Flask",
+        user_1: "User",
+        user_2: "User",
+        sport_1_cycling: "Sport",
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_0_coordinates: List[List],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2.email
+        )
+
+        response = client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_no_features(response)
+
+    def test_it_returns_empty_collection_when_only_workouts_without_files(
+        self,
+        app: "Flask",
+        user_1: "User",
+        sport_1_cycling: "Sport",
+        workout_cycling_user_1: "Workout",
+        another_workout_cycling_user_1: "Workout",
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_no_features(response)
+
+    @staticmethod
+    def get_cells(response: "TestResponse") -> Set[Tuple]:
+        data = json.loads(response.data.decode())
+        return {(cell[0], cell[1]) for cell in data["data"]["cells"]}
+
+    def test_it_returns_one_cell_per_grid_square_crossed_by_segments(
+        self,
+        app: "Flask",
+        user_1: "User",
+        sport_1_cycling: "Sport",
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_0_coordinates: List[List],
+        workout_cycling_user_1_segment_1_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_1_coordinates: List[List],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"{self.route}?zoom={MAX_HEATMAP_ZOOM}",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        data = json.loads(response.data.decode())
+        assert "success" in data["status"]
+        cells = data["data"]["cells"]
+        assert len(cells) > 1
+        for cell in cells:
+            assert cell[2] == 1
+        assert data["data"]["cell_size"] > 0
+
+    def test_it_returns_cells_crossed_by_all_workout_segments(
+        self,
+        app: "Flask",
+        user_1: "User",
+        sport_1_cycling: "Sport",
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_0_coordinates: List[List],
+        workout_cycling_user_1_segment_1_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_1_coordinates: List[List],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+        route = f"{self.route}?zoom={MAX_HEATMAP_ZOOM}"
+        headers = {"X-CSRF-TOKEN": auth_token}
+
+        all_segments_cells = self.get_cells(client.get(route, headers=headers))
+
+        # cells of the second segment only
+        db.session.delete(workout_cycling_user_1_segment_0_with_coordinates)
+        db.session.commit()
+        second_segment_cells = self.get_cells(
+            client.get(route, headers=headers)
+        )
+
+        assert second_segment_cells
+        assert second_segment_cells < all_segments_cells
+
+    def test_it_increases_cell_count_when_workouts_overlap(
+        self,
+        app: "Flask",
+        user_1: "User",
+        sport_1_cycling: "Sport",
+        sport_2_running: "Sport",
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_1_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_1_coordinates: List[List],
+        workout_running_user_1_with_coordinates: "Workout",
+        workout_running_user_1_segment_with_coordinates: "WorkoutSegment",
+    ) -> None:
+        """
+        the running workout follows the beginning of the cycling one, so
+        their shared cells are crossed twice
+        """
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+        headers = {"X-CSRF-TOKEN": auth_token}
+        route = f"{self.route}?zoom={MAX_HEATMAP_ZOOM}"
+
+        response = client.get(route, headers=headers)
+
+        assert response.status_code == 200
+        data = json.loads(response.data.decode())
+        counts = {cell[2] for cell in data["data"]["cells"]}
+        assert counts == {1, 2}
+
+        # the cells crossed twice are those of the running workout
+        running_cells = self.get_cells(
+            client.get(
+                f"{route}&sport_ids={sport_2_running.id}", headers=headers
+            )
+        )
+        shared_cells = {
+            (cell[0], cell[1])
+            for cell in data["data"]["cells"]
+            if cell[2] == 2
+        }
+        assert shared_cells == running_cells
+
+    def test_it_does_not_return_suspended_workout(
+        self,
+        app: "Flask",
+        user_1: "User",
+        sport_1_cycling: "Sport",
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_0_coordinates: List[List],
+    ) -> None:
+        workout_cycling_user_1_with_coordinates.suspended_at = datetime.now(
+            tz=timezone.utc
+        )
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_no_features(response)
+
+    def test_it_returns_less_cells_when_zoom_is_lower(
+        self,
+        app: "Flask",
+        user_1: "User",
+        sport_1_cycling: "Sport",
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_0_coordinates: List[List],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        cells_count = []
+        for zoom in [1, MAX_HEATMAP_ZOOM]:
+            response = client.get(
+                f"{self.route}?zoom={zoom}",
+                headers={"X-CSRF-TOKEN": auth_token},
+            )
+            assert response.status_code == 200
+            data = json.loads(response.data.decode())
+            cells_count.append(len(data["data"]["cells"]))
+
+        # merged down to a single cell when zooming out
+        assert cells_count[0] == 1
+        assert cells_count[0] < cells_count[1]
+
+    def test_it_filters_workouts_on_sport_ids(
+        self,
+        app: "Flask",
+        user_1: "User",
+        sport_1_cycling: "Sport",
+        sport_2_running: "Sport",
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_0_coordinates: List[List],
+        workout_running_user_1_with_coordinates: "Workout",
+        workout_running_user_1_segment_with_coordinates: "WorkoutSegment",
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        headers = {"X-CSRF-TOKEN": auth_token}
+        route = f"{self.route}?zoom={MAX_HEATMAP_ZOOM}"
+
+        response = client.get(
+            f"{route}&sport_ids={sport_2_running.id}", headers=headers
+        )
+
+        assert response.status_code == 200
+        running_cells = self.get_cells(response)
+        cycling_cells = self.get_cells(
+            client.get(
+                f"{route}&sport_ids={sport_1_cycling.id}", headers=headers
+            )
+        )
+        all_cells = self.get_cells(client.get(route, headers=headers))
+
+        assert running_cells
+        assert running_cells != all_cells
+        assert running_cells | cycling_cells == all_cells
+
+    def test_it_filters_workouts_on_bounding_box(
+        self,
+        app: "Flask",
+        user_1: "User",
+        sport_1_cycling: "Sport",
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_0_coordinates: List[List],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"{self.route}?bbox=1.0,1.0,2.0,2.0",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_no_features(response)
+
+    def test_it_returns_workouts_intersecting_bounding_box(
+        self,
+        app: "Flask",
+        user_1: "User",
+        sport_1_cycling: "Sport",
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_0_coordinates: List[List],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"{self.route}?bbox=6.0,44.6,6.1,44.7",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        data = json.loads(response.data.decode())
+        # the count does not depend on how many cells the track spans
+        assert data["data"]["cells"]
+        assert {cell[2] for cell in data["data"]["cells"]} == {1}
+
+    def test_it_returns_workouts_created_after_from_date(
+        self,
+        app: "Flask",
+        user_1: "User",
+        sport_1_cycling: "Sport",
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_0_coordinates: List[List],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"{self.route}?from=2019-01-01",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_no_features(response)
+
+    @pytest.mark.parametrize(
+        "input_zoom", ["-1", "abc", str(MAX_HEATMAP_ZOOM + 1)]
+    )
+    def test_it_returns_400_when_zoom_is_invalid(
+        self, app: "Flask", user_1: "User", input_zoom: str
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"{self.route}?zoom={input_zoom}",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_400(response, error_message="invalid zoom")
+
+    @pytest.mark.parametrize(
+        "input_bbox",
+        ["1,2,3", "a,b,c,d", "200,0,201,1", "0,-91,1,91", "2,0,1,1"],
+    )
+    def test_it_returns_400_when_bbox_is_invalid(
+        self, app: "Flask", user_1: "User", input_bbox: str
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"{self.route}?bbox={input_bbox}",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_400(response, error_message="invalid bbox")
+
+    def test_it_returns_400_when_sport_ids_are_invalid(
+        self, app: "Flask", user_1: "User"
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"{self.route}?sport_ids=invalid",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_400(response, error_message="invalid sport_ids")
+
+    def test_it_returns_400_when_date_format_is_invalid(
+        self, app: "Flask", user_1: "User"
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"{self.route}?from=2019-01",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_400(
+            response, error_message="invalid date format, expecting '%Y-%m-%d'"
+        )
+
+    def test_it_merges_cells_further_when_a_view_returns_too_many(
+        self,
+        app: "Flask",
+        user_1: User,
+        sport_1_cycling: "Sport",
+        workout_cycling_user_1_with_coordinates: "Workout",
+        workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
+        workout_cycling_user_1_segment_0_coordinates: List[List],
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+        headers = {"X-CSRF-TOKEN": auth_token}
+        route = f"{self.route}?zoom={MAX_HEATMAP_ZOOM}"
+
+        response = client.get(route, headers=headers)
+        cells = json.loads(response.data.decode())["data"]
+
+        with patch("fittrackee.workouts.workouts.MAX_HEATMAP_CELLS", 2):
+            limited_response = client.get(route, headers=headers)
+
+        assert limited_response.status_code == 200
+        limited = json.loads(limited_response.data.decode())["data"]
+        # coarser cells, rather than a heatmap missing its quieter paths
+        assert len(cells["cells"]) > 2
+        assert limited["cell_size"] > cells["cell_size"]
+        assert len(limited["cells"]) <= 2
 
     def test_expected_scope_is_workouts_read(
         self, app: Flask, user_1: User

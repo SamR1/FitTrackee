@@ -39,7 +39,7 @@ class TestFederationUpdateWorkout(ApiTestCaseMixin):
             f"/api/workouts/{workout_cycling_user_1.short_id}",
             content_type="application/json",
             data=json.dumps(dict(sport_id=2, title=self.random_string())),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -81,7 +81,7 @@ class TestFederationUpdateWorkout(ApiTestCaseMixin):
                     workout_visibility=workout_visibility.value,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -134,7 +134,7 @@ class TestFederationUpdateWorkout(ApiTestCaseMixin):
                     workout_visibility=new_workout_visibility.value,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
@@ -181,7 +181,7 @@ class TestFederationUpdateWorkout(ApiTestCaseMixin):
                     workout_visibility=new_workout_visibility.value,
                 )
             ),
-            headers=dict(Authorization=f"Bearer {auth_token}"),
+            headers={"X-CSRF-TOKEN": auth_token},
         )
 
         assert response.status_code == 200
