@@ -4,7 +4,7 @@
   "COMMENT_LEVELS": {
     "followers_only": "Nur Follower",
     "private": "Privat (nur erwähnte Nutzer)",
-    "public": "Öffentlich (Jeder)"
+    "public": "Öffentlich (jeder)"
   },
   "HR_VISIBILITY": "Sichtbarkeit der Herzfrequenz",
   "LEVELS": {
@@ -13,8 +13,8 @@
     "public": "Öffentlich (jeder)"
   },
   "MAP_VISIBILITY": "Sichtbarkeit der Karte",
-  "MEDIA_VISIBILITY": "Sichtbarkeit von Medien",
+  "MEDIA_VISIBILITY": "Sichtbarkeit der Medien",
   "VISIBILITY": "Sichtbarkeit",
-  "WORKOUTS_VISIBILITY": "Sichtbarkeit von Workoutdaten",
-  "WORKOUT_VISIBILITY": "Sichtbarkeit des workouts"
+  "WORKOUTS_VISIBILITY": "Sichtbarkeit der Aktivitätsdaten",
+  "WORKOUT_VISIBILITY": "Sichtbarkeit der Aktivität"
 }
