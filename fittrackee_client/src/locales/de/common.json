@@ -5,7 +5,7 @@
   "CONFIRMATION": "Bestätigung",
   "CONTACT": "Kontakt",
   "CREATION_DATE": "Erstelldatum",
-  "DATA_IS_LOADING": "Lade Daten…",
+  "DATA_IS_LOADING": "Daten werden geladen …",
   "DAY": "Tag | Tage",
   "DESCRIPTION": "Beschreibung",
   "DISABLED": "deaktiviert",
@@ -35,10 +35,10 @@
   "PREVIOUS": "Vorhergehende",
   "REPORT_PLACEHOLDER": "den Grund für die Meldung angeben",
   "REPORT_SUBMITTED": "Meldung übermittelt.",
-  "SCROLL_DOWN": "nach unten scrollen",
+  "SCROLL_DOWN": "Nach unten scrollen",
   "SCROLL_UP": "Nach oben scrollen",
   "SECONDS": "Sekunde|Sekunden",
-  "SEE_REPORT": "Siehe Bericht {0}.",
+  "SEE_REPORT": "Siehe Meldung {0}.",
   "SELECTS": {
     "ORDER": {
       "ASC": "aufsteigend",
@@ -52,6 +52,7 @@
       "LABEL": "pro Seite"
     }
   },
+  "TILE_PROVIDERS": "Kartenanbieter | Kartenanbieter",
   "TOTAL": "insgesamt",
   "TOTAL_DURATION_WITH_PAUSES": "Gesamtdauer mit Pause",
   "TYPE": "Typ",
