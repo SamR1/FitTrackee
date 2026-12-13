@@ -8,16 +8,17 @@ msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
 "POT-Creation-Date: 2026-11-01 21:06+0100\n"
-"PO-Revision-Date: 2026-11-01 09:51+0000\n"
+"PO-Revision-Date: 2026-12-13 12:15+0000\n"
 "Last-Translator: PeterPwr <peterpwr@users.noreply.hosted.weblate.org>\n"
 "Language: de\n"
-"Language-Team: German <https://hosted.weblate.org/projects/fittrackee"
-"/fittrackee-api-emails/de/>\n"
+"Language-Team: German <https://hosted.weblate.org/projects/fittrackee/"
+"fittrackee-api-emails/de/>\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: fittrackee/emails/templates/layout.html:232
 #: fittrackee/emails/templates/layout.txt:1
@@ -585,7 +586,7 @@ msgstr "Trail"
 
 #: fittrackee/feeds/feeds/constants.py:32
 msgid "Triathlon"
-msgstr ""
+msgstr "Triathlon"
 
 #: fittrackee/feeds/feeds/constants.py:33
 msgid "Walking"
@@ -636,4 +637,3 @@ msgstr "Abstieg"
 #: fittrackee/feeds/templates/workout/body.html:4
 msgid "Description"
 msgstr "Beschreibung"
-
