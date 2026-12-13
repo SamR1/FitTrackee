@@ -4,8 +4,10 @@
   "ACCOUNT_CONFIRMATION_SENT": "Prüfe deine E-Mail. Eine neue Bestätigungs-E-Mail wurde an die angegebene Adresse geschickt.",
   "ACCOUNT_SUSPENDED_AT": "Konto um {0} gesperrt.",
   "ACTIVE_ACCOUNT": "Das Konto ist aktiv",
-  "ACTIVE_USER": "aktiver Benutzer | aktive Benutzer",
+  "ACTIVE_USER": "aktiver Nutzer | aktive Nutzer",
   "ADMIN_WILL_REVIEW_AND_ACTIVATE_ACCOUNT": "Dein Konto wird von einem Administrator geprüft und bei Eignung aktiviert.",
+  "ALL_OAUTH2_TOKENS_WILL_BE_REVOKED": "Falls du Drittanbieter-Apps eingerichtet hast, werden alle OAuth2-Token widerrufen. Du musst die Apps erneut autorisieren, um sie weiter zu nutzen.",
+  "ALL_SESSIONS_WILL_BE_REVOKED": "Du wirst in allen Sitzungen abgemeldet.",
   "ALREADY_HAVE_ACCOUNT": "Hast du bereits ein Konto?",
   "APPEAL": "Einspruch",
   "APPEAL_APPROVED": "Einspruch bewilligt.",
@@ -25,9 +27,9 @@
     "ONLY_ONE_EXPORT_PER_DAY": "Du kannst alle 24 Stunden ein Archiv anfragen",
     "REQUEST_ANOTHER_EXPORT": "bitte frage einen anderen Export an"
   },
-  "FILTER_ON_USERNAME": "Nach Benutzernamen filtern",
+  "FILTER_ON_USERNAME": "Nach Nutzernamen filtern",
   "HIDE_PASSWORD": "Passwort verbergen",
-  "INVALID_TOKEN": "Ungültiges Token, bitte fordere ein neues Passworts an.",
+  "INVALID_TOKEN": "Ungültiges Token. Fordere bitte einen neuen Link zum Zurücksetzen deines Passworts an.",
   "I_WANT_TO_DELETE_MY_ACCOUNT": "Ich möchte mein Konto löschen",
   "LANGUAGE": "Sprache | Sprachen",
   "LAST_PRIVACY_POLICY_TO_VALIDATE": "Die Datenschutzrichtlinie wurde aktualisiert, bitte {0} sie vor dem Fortfahren.",
@@ -38,28 +40,29 @@
   "NEW_PASSWORD": "Neues Passwort",
   "NO_SPORT_FOUND": "Keinen Sport gefunden.",
   "NO_USERS_FOUND": "Keine Nutzer gefunden.",
-  "NO_WARNING_FOUND": "Keine Warnung gefunden.",
+  "NO_WARNING_FOUND": "Keine Verwarnung gefunden.",
   "ONLY_USERS_FROM_THIS_INSTANCE_ARE_DISPLAYED": ", nur {0} von dieser Instanz werden angezeigt",
+  "OTHER_SESSIONS_WILL_BE_REVOKED": "Wenn du dein Passwort änderst, wirst du in allen anderen Sitzungen abgemeldet.",
   "PASSWORD": "Passwort",
   "PASSWORD_FORGOTTEN": "Passwort vergessen?",
   "PASSWORD_INFO": "Mindestens 8 Zeichen sind erforderlich.",
   "PASSWORD_RESET": "Passwort zurücksetzen",
-  "PASSWORD_SENT_EMAIL_TEXT": "Prüfe Deine E-Mail. Wenn Deine Adresse in der Datenbank enthalten ist, wirst du eine E-Mail mit einem Link erhalten um Dein Passwort zurückzusetzen.",
+  "PASSWORD_SENT_EMAIL_TEXT": "Prüfe deine E-Mail. Wenn deine Adresse in der Datenbank enthalten ist, wirst du eine E-Mail mit einem Link erhalten um dein Passwort zurückzusetzen.",
   "PASSWORD_STRENGTH": {
     "AVERAGE": "mittel",
     "GOOD": "gut",
     "LABEL": "Passwortstärke",
-    "STRONG": "start",
+    "STRONG": "stark",
     "SUGGESTIONS": {
       "allUppercase": "Schreibe einige, aber nicht alle Buchstaben groß.",
       "anotherWord": "Füge weitere weniger gebräuchliche Wörter hinzu.",
-      "associatedYears": "Vermeide Jahreszahlen, die mit Dir in Verbindung gebracht werden.",
+      "associatedYears": "Vermeide Jahreszahlen, die mit dir in Verbindung gebracht werden.",
       "capitalization": "Schreibe mehr als nur den ersten Buchstaben groß.",
-      "dates": "Vermeide Daten und Jahreszahlen, die mit Dir in Verbindung gebracht werden.",
+      "dates": "Vermeide Daten und Jahreszahlen, die mit dir in Verbindung gebracht werden.",
       "l33t": "Vermeide vorhersehbare Buchstabenersetzungen wie {'@'} für a.",
       "longerKeyboardPattern": "Verwende längere Tastaturmuster und ändere mehrmals die Schreibrichtung.",
       "noNeed": "Du kannst sichere Passwörter erstellen, ohne Symbole, Zahlen oder Großbuchstaben zu verwenden.",
-      "pwned": "Wenn Du dieses Passwort auch anderweitig verwendest, solltest Du es ändern.",
+      "pwned": "Wenn du dieses Passwort auch anderweitig verwendest, solltest du es ändern.",
       "recentYears": "Vermeide Angabe von letzten Jahreszahlen.",
       "repeated": "Vermeide wiederholungen von Wörtern und Zeichen.",
       "reverseWords": "Vermeide umgekehrte Schreibweisen gebräuchlicher Wörter.",
@@ -74,22 +77,22 @@
     "ACCOUNT_EDITION": "Kontobearbeitung",
     "ARCHIVE_UPLOADS": {
       "ARCHIVE": "ZIP-Archiv",
-      "CONFIRM_TASK_ABORT": "Möchten Sie diesen Archiv-Upload-Vorgang wirklich abbrechen?",
-      "CONFIRM_TASK_DELETION": "Möchten Sie diese Archiv-Upload-Aufgabe wirklich löschen?",
-      "CREATED_WORKOUTS": "Erstellte Workouts",
+      "CONFIRM_TASK_ABORT": "Möchtest du diesen Archiv-Upload wirklich abbrechen?",
+      "CONFIRM_TASK_DELETION": "Möchtest du diese Archiv-Upload-Aufgabe wirklich löschen?",
+      "CREATED_WORKOUTS": "Erstellte Aktivitäten",
       "ERRORED_FILES": "Fehlerhafte Datei | Fehlerhafte Dateien",
       "FILES_COUNT": "{count} Dateien",
       "NOT_FOUND": "Kein Archiv-Upload gefunden.",
       "PROGRESS": "Fortschritt"
     },
-    "ASCENT_DATA": "Anstiegs-bezogene Daten (Aufnahmen, gesamt)",
+    "ASCENT_DATA": "Anstiegsdaten (Rekorde und Gesamtanstieg)",
     "BACK_TO_PROFILE": "Zurück zum Profil",
     "BIO": "Biographie",
     "BIRTH_DATE": "Geburtsdatum",
     "CHANGES_CAN_BE_APPLIED_WHEN_REFRESH_WITH_CLI": "Die Änderungen können angewendet werden, wenn eine Aktualisierung mit dem Kommandozeilenschnittstelle (CLI) durchgeführt wird.",
-    "CHANGES_ONLY_TO_NEW_OR_REFRESHED_WORKOUTS": "Die Änderungen gelten nur für neue oder aktualisierte Trainings.",
-    "CHANGES_ONLY_TO_NEW_WORKOUTS": "Die Änderungen gelten nur für neue Trainings.",
-    "CREATED_REPORTS": "Erstellte Berichte",
+    "CHANGES_ONLY_TO_NEW_OR_REFRESHED_WORKOUTS": "Die Änderungen gelten nur für neue oder aktualisierte Aktivitäten.",
+    "CHANGES_ONLY_TO_NEW_WORKOUTS": "Die Änderungen gelten nur für neue Aktivitäten.",
+    "CREATED_REPORTS": "Erstellte Meldungen",
     "DATE_FORMAT": "Datumsanzeigeformat",
     "EDIT": "Profil bearbeiten",
     "EDIT_ACCOUNT": "Konto bearbeiten",
@@ -97,6 +100,12 @@
     "EDIT_NOTIFICATION_PREFERENCES": "Benachrichtigungseinstellungen bearbeiten",
     "EDIT_PREFERENCES": "Einstellungen ändern",
     "EDIT_SPORTS_PREFERENCES": "Einstellungen für Sportarten ändern",
+    "ELEVATIONS_DATA_SOURCE_LABEL": "Quelle der Höhendaten beim Anlegen einer Aktivität",
+    "ELEVATIONS_PROCESSING": {
+      "LABEL": "Verarbeitung der Höhendaten beim Anlegen einer Aktivität",
+      "flat_window": "Daten glätten",
+      "none": "Keine Verarbeitung"
+    },
     "ELEVATION_CHART_START": {
       "LABEL": "Höhendiagramm startet bei",
       "MIN_ALT": "Minimale Höhe",
@@ -107,18 +116,18 @@
       "CONFIRM_EQUIPMENT_DELETION": "Bist du sicher, dass du die Ausrüstung {0} löschen möchtest?",
       "DESCRIPTION": "Beschreibung",
       "DISABLED_BY_ADMIN": "vom Admin deaktiviert",
-      "EQUIPMENT_ASSOCIATED_WITH_WORKOUTS": "Diese Ausrüstung ist mit Workouts assoziiert.",
+      "EQUIPMENT_ASSOCIATED_WITH_WORKOUTS": "Diese Ausrüstung ist mit Aktivitäten verknüpft.",
       "IS_ACTIVE": "aktiv",
       "LABEL": "Bezeichnung",
       "YOUR_EQUIPMENTS": "Deine Ausrüstung"
     },
     "EQUIPMENTS_EDITION": "Ausrüstungsbearbeitung",
-    "ERRORED_EMAIL_UPDATE": "Bitte {0} um Deine E-Mail Adresse nochmals zu ändern oder kontaktiere den Administrator",
+    "ERRORED_EMAIL_UPDATE": "Bitte {0} um deine E-Mail Adresse nochmals zu ändern oder kontaktiere den Administrator",
     "FIRST_DAY_OF_WEEK": "Erster Tag der Woche",
     "FIRST_NAME": "Vorname",
     "FOLLOW_REQUESTS_APPROVAL": {
       "AUTOMATICALLY": "Automatisch",
-      "LABEL": "Genehmigung von Follower-Anfragen",
+      "LABEL": "Genehmigung von Folgeanfragen",
       "MANUALLY": "Manuell"
     },
     "INTERFACE": "Schnittstelle",
@@ -127,7 +136,7 @@
     "LATEST_SANCTIONS_RECEIVED": "Letzte erhaltene Sanktionen",
     "LOCATION": "Ort",
     "MESSAGES": {
-      "warning_about_large_number_of_workouts_on_map": "Warnung anzeigen, wenn eine große Trainingsanzahl auf der Karte gezeigt wird"
+      "warning_about_large_number_of_workouts_on_map": "Warnung anzeigen, wenn viele Aktivitäten auf der Karte angezeigt werden"
     },
     "MESSAGES_EDITION": "Einstellungen für Nachrichten",
     "MESSAGES_PREFERENCES": "Nachrichteneinstellungen",
@@ -139,8 +148,8 @@
       "follow_request": "Neue Folgeanfrage",
       "follow_request_approved": "Folgeanfrage akzeptiert",
       "mention": "Neue Erwähnung",
-      "workout_comment": "Kommentar zu Workout erhalten",
-      "workout_like": "Like zu Workout erhalten"
+      "workout_comment": "Jemand kommentiert deine Aktivität",
+      "workout_like": "Jemandem gefällt deine Aktivität"
     },
     "NOTIFICATIONS_EDITION": "Benachrichtigungseinstellungen bearbeiten",
     "NOTIFICATION_PREFERENCES": "Benachrichtigungseinstellungen",
@@ -153,19 +162,20 @@
     "PICTURE_UPDATE": "Bild aktualisieren",
     "PREFERENCES_EDITION": "Einstellungsausgabe",
     "PRIVACY-POLICY_EDITION": "Datenschutzrichtlinie",
+    "PROCESS_ONLY_MISSING_ELEVATIONS": "Bei der Auswahl der Datenquelle und der Verarbeitung nur Aktivitäten mit fehlenden Höhendaten berücksichtigen",
     "PROFILE_EDITION": "Profilbearbeitung",
     "PROFILE_IN_USERS_DIRECTORY": {
       "DISPLAYED": "Sichtbar",
       "HIDDEN": "Versteckt",
-      "LABEL": "Profil im Benutzerverzeichnis"
+      "LABEL": "Profil im Nutzerverzeichnis"
     },
     "REGISTRATION_DATE": "Registrierungsdatum",
     "REPORTS_FROM_OTHER_USERS": "Meldungen anderer Nutzer",
     "SANCTIONS": {
-      "comment_suspension": "Kommentar-Sperrung ({date})",
-      "user_suspension": "Konto-Sperrung ({date})",
-      "user_warning": "Warnung ({date})",
-      "workout_suspension": "Workout-Sperrung ({date})"
+      "comment_suspension": "Kommentarsperrung ({date})",
+      "user_suspension": "Kontosperrung ({date})",
+      "user_warning": "Verwarnung ({date})",
+      "workout_suspension": "Sperrung der Aktivität ({date})"
     },
     "SANCTIONS_RECEIVED": "Erhaltene Sanktionen",
     "SANCTION_APPEAL": {
@@ -174,6 +184,7 @@
       "REJECTED": "Einspruch wurde abgelehnt"
     },
     "SEGMENTS_CREATION_EVENT": {
+      "HELP": "Bei Aktivitäten in Sportarten mit mehreren Teilaktivitäten wird diese Einstellung ignoriert.",
       "LABEL": "Pausenereignisse lösen eine Segmenterzeugung aus (nur bei .fit-Dateien)",
       "all": "Alle Pausenereignisse",
       "none": "Keine",
@@ -206,7 +217,7 @@
       "ACCOUNT": "Konto",
       "APPS": "Anwendungen",
       "ARCHIVE-UPLOADS": "Archiv-Uploads",
-      "BLOCKED-USERS": "gesperrte Nutzer",
+      "BLOCKED-USERS": "Blockierte Nutzer",
       "EQUIPMENTS": "Ausrüstung",
       "FOLLOW-REQUESTS": "Folgeanfragen",
       "MESSAGES": "Nachrichten",
@@ -239,10 +250,17 @@
       "LABEL": "Strategie zur Berechnung der Höchstgeschwindigkeit",
       "RAW_SPEED": "Rau"
     },
+    "VISIBILITY_LEVELS_CAN_BE_OVERRIDEN_BY_SPORT_PREFERENCES": "Die Sichtbarkeitseinstellungen für die jeweilige Sportart können diese Einstellungen überschreiben.",
     "WORKOUT_CHARTS_DISPLAY": {
-      "LABEL": "Anzeige der Trainingsanalyse",
+      "LABEL": "Anzeige der Diagramme zur Aktivitätsanalyse",
       "MULTIPLE": "Daten jeweils in einem eigenem Diagramm anzeigen",
       "ONE": "Alle Daten in einem gemeinsamen Diagramm anzeigen"
+    },
+    "WORKOUT_STATS_FROM_FILE": {
+      "CALCULATED": "Berechnet",
+      "FROM_FILE": "Aus Datei",
+      "HELP": "Bei „Aus Datei“ werden Dauer, Geschwindigkeit bzw. Pace, Höhe sowie An- und Abstieg aus der .fit-Datei übernommen.\nDie Einstellungen zur Berechnung der Höchstgeschwindigkeit sowie zur Quelle und Verarbeitung der Höhendaten werden ignoriert.",
+      "LABEL": "Aktivitätsstatistiken (nur bei .fit-Dateien)"
     }
   },
   "READ_AND_ACCEPT_PRIVACY_POLICY": "Ich habe die {0} gelesen und stimme ihr zu.",
@@ -250,7 +268,7 @@
   "REGISTER_DISABLED": "Entschuldigung, die Registrierung ist deaktiviert.",
   "RELATIONSHIPS": {
     "BLOCKED": "blockiert",
-    "FOLLOWER": "Follower | Followers",
+    "FOLLOWER": "Follower | Follower",
     "FOLLOWING": "folgen | folgen",
     "FOLLOWS_YOU": "folgt",
     "NO_FOLLOWERS": "Noch keine Follower.",
@@ -287,9 +305,9 @@
   "USER": "Nutzer | Nutzer",
   "USERNAME": "Nutzername",
   "USERNAME_INFO": "3 bis 30 Zeichen sind erforderlich, nur alphanumerische Zeichen und der Unterstrich _ sind erlaubt.",
-  "USER_PICTURE": "Benutzerbild",
+  "USER_PICTURE": "Profilbild",
   "USER_PROFILE": "Nutzerprofil",
-  "WARNING_REASON": "Grund für die Warnung",
+  "WARNING_REASON": "Grund für die Verwarnung",
   "YOU": "Eigenes Konto",
   "YOUR_ACCOUNT_HAS_BEEN_SUSPENDED": "Das Konto wurde gesperrt",
   "YOU_CAN_APPEAL_ONCE": "Nur ein Einspruch ist möglich.",
