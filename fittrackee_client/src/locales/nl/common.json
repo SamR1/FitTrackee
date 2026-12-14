@@ -52,6 +52,7 @@
       "LABEL": "per pagina"
     }
   },
+  "TILE_PROVIDERS": "Tegel aanbieder | Tegel aanbieders",
   "TOTAL": "totaal",
   "TOTAL_DURATION_WITH_PAUSES": "totale duur inclusief pauzes",
   "TYPE": "type",
