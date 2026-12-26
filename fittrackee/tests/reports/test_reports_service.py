@@ -199,7 +199,7 @@ class TestReportServiceCreateForComment(CommentMixin):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         report_service = ReportService()
 
         with pytest.raises(
@@ -351,7 +351,7 @@ class TestReportServiceCreateForWorkout(RandomMixin):
         workout_cycling_user_2: Workout,
     ) -> None:
         workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
         report_service = ReportService()
 
         with pytest.raises(
@@ -482,7 +482,7 @@ class TestReportServiceCreateForUser(RandomMixin):
         sport_1_cycling: Sport,
         workout_cycling_user_2: Workout,
     ) -> None:
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         report_service = ReportService()
 
         with pytest.raises(
@@ -891,7 +891,7 @@ class TestReportServiceCreateReportActionForUser(
         report = self.create_report_for_user(
             report_service, reporter=user_2, reported_user=user_3
         )
-        user_3.suspended_at = datetime.now(timezone.utc)
+        user_3.suspends()
         db.session.flush()
 
         with pytest.raises(
@@ -913,7 +913,7 @@ class TestReportServiceCreateReportActionForUser(
         report = self.create_report_for_user(
             report_service, reporter=user_2, reported_user=user_3
         )
-        user_3.suspended_at = datetime.now(timezone.utc)
+        user_3.suspends()
         db.session.flush()
 
         report_service.create_report_action(
@@ -1026,7 +1026,7 @@ class TestReportServiceCreateReportActionForUser(
         report = self.create_report_for_user(
             report_service, reporter=user_2, reported_user=user_3
         )
-        user_3.suspended_at = datetime.now(timezone.utc)
+        user_3.suspends()
         db.session.flush()
 
         report_service.create_report_action(
@@ -1270,7 +1270,7 @@ class TestReportServiceCreateReportActionForComment(
             commenter=user_3,
             workout=workout_cycling_user_2,
         )
-        report.reported_comment.suspended_at = datetime.now(timezone.utc)
+        report.reported_comment.suspends()
         db.session.flush()
 
         with pytest.raises(
@@ -1371,7 +1371,7 @@ class TestReportServiceCreateReportActionForComment(
             commenter=user_3,
             workout=workout_cycling_user_2,
         )
-        report.reported_comment.suspended_at = datetime.now(timezone.utc)
+        report.reported_comment.suspends()
         db.session.flush()
         now = datetime.now(timezone.utc)
 
@@ -1435,7 +1435,7 @@ class TestReportServiceCreateReportActionForComment(
             commenter=user_3,
             workout=workout_cycling_user_2,
         )
-        report.reported_comment.suspended_at = datetime.now(timezone.utc)
+        report.reported_comment.suspends()
         db.session.flush()
         now = datetime.now(timezone.utc)
 
@@ -1480,7 +1480,7 @@ class TestReportServiceCreateReportActionForComment(
             comment_id=report.reported_comment_id,
         )
         db.session.add(comment_suspension)
-        report.reported_comment.suspended_at = datetime.now(timezone.utc)
+        report.reported_comment.suspends()
         appeal = self.create_action_appeal(comment_suspension.id, user_3)
         db.session.flush()
         now = datetime.now(timezone.utc)
@@ -1568,7 +1568,7 @@ class TestReportServiceCreateReportActionForWorkout(
             reporter=user_3,
             workout=workout_cycling_user_2,
         )
-        report.reported_workout.suspended_at = datetime.now(timezone.utc)
+        report.reported_workout.suspends()
         db.session.flush()
 
         with pytest.raises(
@@ -1666,7 +1666,7 @@ class TestReportServiceCreateReportActionForWorkout(
             reporter=user_3,
             workout=workout_cycling_user_2,
         )
-        report.reported_workout.suspended_at = datetime.now(timezone.utc)
+        report.reported_workout.suspends()
         db.session.flush()
         now = datetime.now(timezone.utc)
 
@@ -1729,7 +1729,7 @@ class TestReportServiceCreateReportActionForWorkout(
             reporter=user_3,
             workout=workout_cycling_user_2,
         )
-        report.reported_workout.suspended_at = datetime.now(timezone.utc)
+        report.reported_workout.suspends()
         db.session.flush()
         now = datetime.now(timezone.utc)
 
@@ -1773,7 +1773,7 @@ class TestReportServiceCreateReportActionForWorkout(
             workout_id=report.reported_workout_id,
         )
         db.session.add(workout_suspension)
-        report.reported_workout.suspended_at = datetime.now(timezone.utc)
+        report.reported_workout.suspends()
         appeal = self.create_action_appeal(workout_suspension.id, user_2)
         db.session.flush()
         now = datetime.now(timezone.utc)
@@ -1884,7 +1884,7 @@ class TestReportServiceProcessAppeal(
             user_1_admin, user_2
         )
         appeal = self.create_action_appeal(suspension_action.id, user_2)
-        user_2.suspended_at = None
+        user_2.unsuspends()
         report_service = ReportService()
 
         with pytest.raises(
@@ -1904,7 +1904,7 @@ class TestReportServiceProcessAppeal(
             user_1_admin, user_2
         )
         appeal = self.create_action_appeal(suspension_action.id, user_2)
-        user_2.suspended_at = None
+        user_2.unsuspends()
         report_service = ReportService()
 
         with pytest.raises(
@@ -2090,7 +2090,7 @@ class TestReportServiceProcessAppeal(
         db.session.flush()
         appeal = self.create_action_appeal(suspension_action.id, user_3)
         db.session.flush()
-        comment.suspended_at = None
+        comment.unsuspends()
         db.session.commit()
         report_service = ReportService()
 
@@ -2125,7 +2125,7 @@ class TestReportServiceProcessAppeal(
         db.session.flush()
         appeal = self.create_action_appeal(suspension_action.id, user_3)
         db.session.flush()
-        comment.suspended_at = None
+        comment.unsuspends()
         db.session.commit()
         report_service = ReportService()
 
@@ -2160,7 +2160,7 @@ class TestReportServiceProcessAppeal(
         suspension_action = self.create_report_workout_action(
             user_1_admin, user_2, workout_cycling_user_2
         )
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
         workout_suspended_at = workout_cycling_user_2.suspended_at
         db.session.flush()
         appeal = self.create_action_appeal(suspension_action.id, user_2)
@@ -2196,7 +2196,7 @@ class TestReportServiceProcessAppeal(
         suspension_action = self.create_report_workout_action(
             user_1_admin, user_2, workout_cycling_user_2
         )
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
         db.session.flush()
         appeal = self.create_action_appeal(suspension_action.id, user_2)
         db.session.commit()

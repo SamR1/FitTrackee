@@ -426,7 +426,7 @@ class TestGetUsersAsAdmin(ApiTestCaseMixin):
         user_4: User,
     ) -> None:
         user_2.hide_profile_in_users_directory = True
-        user_4.suspended_at = datetime.now(timezone.utc)
+        user_4.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_admin.email
         )
@@ -525,7 +525,7 @@ class TestGetUsersAsAdmin(ApiTestCaseMixin):
     def test_it_gets_users_list_regardless_suspended_status(
         self, app: Flask, user_1_admin: User, user_2: User, user_3: User
     ) -> None:
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_admin.email
         )
@@ -597,7 +597,7 @@ class TestGetUsersAsAdmin(ApiTestCaseMixin):
         user_3: User,
     ) -> None:
         user_2.hide_profile_in_users_directory = True
-        user_3.suspended_at = datetime.now(timezone.utc)
+        user_3.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_admin.email
         )
@@ -1204,8 +1204,8 @@ class TestGetUsersPaginationAsAdmin(ApiTestCaseMixin):
         user_3: User,
     ) -> None:
         # default order is ascending
-        user_2.suspended_at = datetime.now(timezone.utc) - timedelta(days=2)
-        user_3.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends(datetime.now(timezone.utc) - timedelta(days=2))
+        user_3.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_admin.email
         )
@@ -1240,8 +1240,8 @@ class TestGetUsersPaginationAsAdmin(ApiTestCaseMixin):
         user_2: User,
         user_3: User,
     ) -> None:
-        user_2.suspended_at = datetime.now(timezone.utc) - timedelta(days=2)
-        user_3.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends(datetime.now(timezone.utc) - timedelta(days=2))
+        user_3.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_admin.email
         )
@@ -1276,8 +1276,8 @@ class TestGetUsersPaginationAsAdmin(ApiTestCaseMixin):
         user_2: User,
         user_3: User,
     ) -> None:
-        user_2.suspended_at = datetime.now(timezone.utc) - timedelta(days=2)
-        user_3.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends(datetime.now(timezone.utc) - timedelta(days=2))
+        user_3.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_admin.email
         )
@@ -1553,7 +1553,7 @@ class TestGetUsersAsModerator(ApiTestCaseMixin):
         input_params: str,
     ) -> None:
         user_2.hide_profile_in_users_directory = True
-        user_4.suspended_at = datetime.now(timezone.utc)
+        user_4.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_moderator.email
         )
@@ -1640,7 +1640,7 @@ class TestGetUsersAsUser(ApiTestCaseMixin):
         input_params: str,
     ) -> None:
         user_2.hide_profile_in_users_directory = True
-        user_4.suspended_at = datetime.now(timezone.utc)
+        user_4.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )
@@ -3412,7 +3412,7 @@ class TestGetUserLatestWorkouts(ApiTestCaseMixin, ReportMixin, CommentMixin):
         workout_cycling_user_2: Workout,
     ) -> None:
         workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -3548,7 +3548,7 @@ class TestGetUserLatestWorkouts(ApiTestCaseMixin, ReportMixin, CommentMixin):
         workout_cycling_user_1: Workout,
         workout_cycling_user_2: Workout,
     ) -> None:
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email

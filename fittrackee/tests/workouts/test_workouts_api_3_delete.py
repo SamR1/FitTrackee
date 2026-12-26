@@ -1,5 +1,5 @@
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 import pytest
 from flask import Flask
@@ -226,7 +226,7 @@ class TestDeleteWorkoutWithGpx(
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
 
         response = client.delete(
@@ -572,7 +572,7 @@ class TestDeleteWorkoutWithoutGpx(
         sport_1_cycling: Sport,
         workout_cycling_user_1: Workout,
     ) -> None:
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email

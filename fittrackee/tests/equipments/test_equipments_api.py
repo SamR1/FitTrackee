@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from typing import Tuple
 from unittest.mock import patch
 
@@ -41,7 +41,7 @@ class TestGetEquipments(ApiTestCaseMixin):
     def test_it_does_not_return_error_if_user_suspended(
         self, app: Flask, user_1: User
     ) -> None:
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )
@@ -234,7 +234,7 @@ class TestGetEquipment(ApiTestCaseMixin):
         equipment_bike_user_1: Equipment,
         equipment_shoes_user_1: Equipment,
     ) -> None:
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )

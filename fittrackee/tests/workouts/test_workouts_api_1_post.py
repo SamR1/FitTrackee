@@ -2727,7 +2727,7 @@ class TestPostWorkoutSuspensionAppeal(WorkoutApiTestCaseMixin, ReportMixin):
         sport_1_cycling: "Sport",
         workout_cycling_user_1: "Workout",
     ) -> None:
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -2754,7 +2754,7 @@ class TestPostWorkoutSuspensionAppeal(WorkoutApiTestCaseMixin, ReportMixin):
         workout_cycling_user_1: "Workout",
         input_data: Dict,
     ) -> None:
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
         self.create_report_workout_action(
             user_2_admin, user_1, workout_cycling_user_1
         )
@@ -2780,7 +2780,7 @@ class TestPostWorkoutSuspensionAppeal(WorkoutApiTestCaseMixin, ReportMixin):
         sport_1_cycling: "Sport",
         workout_cycling_user_1: "Workout",
     ) -> None:
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
         action = self.create_report_workout_action(
             user_2_admin, user_1, workout_cycling_user_1
         )
@@ -2816,7 +2816,7 @@ class TestPostWorkoutSuspensionAppeal(WorkoutApiTestCaseMixin, ReportMixin):
         sport_1_cycling: "Sport",
         workout_cycling_user_1: "Workout",
     ) -> None:
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
         action = self.create_report_workout_action(
             user_2_admin, user_1, workout_cycling_user_1
         )

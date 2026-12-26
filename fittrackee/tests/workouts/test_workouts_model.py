@@ -100,7 +100,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
         expected_report_action = self.create_report_workout_action(
             user_1_admin, user_2, workout_cycling_user_2
         )
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
 
         assert (
             workout_cycling_user_2.suspension_action == expected_report_action
@@ -117,7 +117,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
         self.create_report_workout_action(
             user_1_admin, user_2, workout_cycling_user_2
         )
-        workout_cycling_user_2.suspended_at = None
+        workout_cycling_user_2.unsuspends()
 
         assert workout_cycling_user_2.suspension_action is None
 
@@ -1017,7 +1017,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
         input_workout_visibility: VisibilityLevel,
     ) -> None:
         workout_cycling_user_1.workout_visibility = input_workout_visibility
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
         expected_report_action = self.create_report_workout_action(
             user_2_admin, user_1, workout_cycling_user_1
         )
@@ -1252,7 +1252,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
         user_2_admin: User,
         workout_cycling_user_1: Workout,
     ) -> None:
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
         self.create_report_workout_action(
             user_2_admin, user_1, workout_cycling_user_1
         )
@@ -2370,7 +2370,7 @@ class TestWorkoutModelAsFollower(CommentMixin, WorkoutModelTestCase):
             workout_cycling_user_1,
             text_visibility=VisibilityLevel.FOLLOWERS,
         )
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
 
         with pytest.raises(WorkoutForbiddenException):
             workout_cycling_user_1.serialize(
@@ -2396,7 +2396,7 @@ class TestWorkoutModelAsFollower(CommentMixin, WorkoutModelTestCase):
         self.create_report_workout_action(
             user_2_admin, user_1, workout_cycling_user_1
         )
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
 
         serialized_workout = workout_cycling_user_1.serialize(
             user=user_3, light=False
@@ -3024,7 +3024,7 @@ class TestWorkoutModelAsUser(CommentMixin, WorkoutModelTestCase):
         input_for_report: bool,
     ) -> None:
         workout_cycling_user_1.workout_visibility = VisibilityLevel.PUBLIC
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
         self.create_comment(
             user_3,
             workout_cycling_user_1,
@@ -3054,7 +3054,7 @@ class TestWorkoutModelAsUser(CommentMixin, WorkoutModelTestCase):
         self.create_report_workout_action(
             user_2_admin, user_1, workout_cycling_user_1
         )
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
 
         serialized_workout = workout_cycling_user_1.serialize(
             user=user_3, light=False
@@ -3674,7 +3674,7 @@ class TestWorkoutModelAsUnauthenticatedUser(
             workout_cycling_user_1,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
 
         with pytest.raises(WorkoutForbiddenException):
             workout_cycling_user_1.serialize(for_report=input_for_report)
@@ -4107,7 +4107,7 @@ class TestWorkoutModelAsModerator(WorkoutModelTestCase):
         input_workout_visibility: VisibilityLevel,
     ) -> None:
         workout_cycling_user_2.workout_visibility = input_workout_visibility
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
 
         with pytest.raises(WorkoutForbiddenException):
             workout_cycling_user_2.serialize(
@@ -4132,7 +4132,7 @@ class TestWorkoutModelAsModerator(WorkoutModelTestCase):
         input_workout_visibility: VisibilityLevel,
     ) -> None:
         workout_cycling_user_2.workout_visibility = input_workout_visibility
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
         expected_report_action = self.create_report_workout_action(
             user_1_moderator, user_2, workout_cycling_user_2
         )

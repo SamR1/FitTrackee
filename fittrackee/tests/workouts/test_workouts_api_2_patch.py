@@ -1,6 +1,6 @@
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
@@ -65,7 +65,7 @@ class TestEditWorkout(WorkoutApiTestCaseMixin, MediaMixin):
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
 
         response = client.patch(

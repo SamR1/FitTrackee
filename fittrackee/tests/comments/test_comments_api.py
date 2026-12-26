@@ -297,7 +297,7 @@ class TestPostWorkoutComment(CommentMixin, ApiTestCaseMixin):
         user_2.approves_follow_request_from(user_1)
         workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
         comment_text = self.random_string()
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -621,7 +621,7 @@ class TestGetWorkoutCommentAsUser(CommentMixin, ApiTestCaseMixin):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -653,7 +653,7 @@ class TestGetWorkoutCommentAsUser(CommentMixin, ApiTestCaseMixin):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -682,7 +682,7 @@ class TestGetWorkoutCommentAsUser(CommentMixin, ApiTestCaseMixin):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -789,7 +789,7 @@ class TestGetWorkoutCommentAsFollower(CommentMixin, ApiTestCaseMixin):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.FOLLOWERS,
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -822,7 +822,7 @@ class TestGetWorkoutCommentAsFollower(CommentMixin, ApiTestCaseMixin):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PRIVATE,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -897,7 +897,7 @@ class TestGetWorkoutCommentAsOwner(CommentMixin, ApiTestCaseMixin):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PRIVATE,
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -927,7 +927,7 @@ class TestGetWorkoutCommentAsOwner(CommentMixin, ApiTestCaseMixin):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PRIVATE,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -995,7 +995,7 @@ class TestGetWorkoutCommentAsUnauthenticatedUser(
             workout_cycling_user_1,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         db.session.commit()
         client = app.test_client()
 
@@ -1217,7 +1217,7 @@ class TestGetWorkoutCommentsAsUser(GetWorkoutCommentsTestCase):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -1330,7 +1330,7 @@ class TestGetWorkoutCommentsAsFollower(GetWorkoutCommentsTestCase):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.FOLLOWERS,
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -1402,7 +1402,7 @@ class TestGetWorkoutCommentsAsOwner(GetWorkoutCommentsTestCase):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PRIVATE,
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -1492,7 +1492,7 @@ class TestGetWorkoutComments(GetWorkoutCommentsTestCase):
                 workout_cycling_user_2,
                 text_visibility=VisibilityLevel.PUBLIC,
             )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -1750,7 +1750,7 @@ class TestDeleteWorkoutComment(ApiTestCaseMixin, CommentMixin):
             workout_cycling_user_1,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -2001,7 +2001,7 @@ class TestPatchWorkoutComment(ApiTestCaseMixin, CommentMixin):
             workout_cycling_user_1,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -2272,7 +2272,7 @@ class TestPostWorkoutCommentSuspensionAppeal(
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -2307,7 +2307,7 @@ class TestPostWorkoutCommentSuspensionAppeal(
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         self.create_report_comment_action(user_2_admin, user_1, comment)
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
@@ -2337,7 +2337,7 @@ class TestPostWorkoutCommentSuspensionAppeal(
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         action = self.create_report_comment_action(
             user_2_admin, user_1, comment
         )
@@ -2379,7 +2379,7 @@ class TestPostWorkoutCommentSuspensionAppeal(
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         action = self.create_report_comment_action(
             user_2_admin, user_1, comment
         )

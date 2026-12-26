@@ -273,7 +273,7 @@ class TestPostCommentReport(ReportTestCase):
             workout_cycling_user_1,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )
@@ -570,7 +570,7 @@ class TestPostWorkoutReport(ReportTestCase):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -818,7 +818,7 @@ class TestPostUserReport(ReportTestCase):
         sport_1_cycling: Sport,
         workout_cycling_user_2: Workout,
     ) -> None:
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -2283,7 +2283,7 @@ class TestPostReportActionForUserAction(ReportTestCase):
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_moderator.email
         )
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         db.session.commit()
 
         response = client.post(
@@ -2329,7 +2329,7 @@ class TestPostReportActionForUserAction(ReportTestCase):
         self, app: Flask, user_1_moderator: User, user_2: User, user_3: User
     ) -> None:
         report = self.create_report(reporter=user_3, reported_object=user_2)
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_moderator.email
@@ -2362,7 +2362,7 @@ class TestPostReportActionForUserAction(ReportTestCase):
     ) -> None:
         report = self.create_report(reporter=user_3, reported_object=user_2)
         if input_action_type == "user_unsuspension":
-            user_2.suspended_at = datetime.now(timezone.utc)
+            user_2.suspends()
             db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_moderator.email
@@ -2500,7 +2500,7 @@ class TestPostReportActionForUserAction(ReportTestCase):
         reports_send_email_mock: MagicMock,
     ) -> None:
         report = self.create_report(reporter=user_3, reported_object=user_2)
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_moderator.email
@@ -2716,7 +2716,7 @@ class TestPostReportActionForWorkoutAction(ReportTestCase):
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_moderator.email
         )
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
         db.session.commit()
 
         response = client.post(
@@ -2750,7 +2750,7 @@ class TestPostReportActionForWorkoutAction(ReportTestCase):
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_moderator.email
         )
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
 
         response = client.post(
             self.route.format(report_id=report.id),
@@ -2887,7 +2887,7 @@ class TestPostReportActionForWorkoutAction(ReportTestCase):
         report = self.create_report(
             reporter=user_3, reported_object=workout_cycling_user_2
         )
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_moderator.email
@@ -3080,7 +3080,7 @@ class TestPostReportActionForCommentAction(ReportTestCase):
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_moderator.email
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         db.session.commit()
         now = datetime.now(timezone.utc)
 
@@ -3117,7 +3117,7 @@ class TestPostReportActionForCommentAction(ReportTestCase):
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_moderator.email
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
 
         response = client.post(
             self.route.format(report_id=report.id),
@@ -3265,7 +3265,7 @@ class TestPostReportActionForCommentAction(ReportTestCase):
             with_mentions=True,
         )
         report = self.create_report(reporter=user_2, reported_object=comment)
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_moderator.email
@@ -3415,7 +3415,7 @@ class TestProcessReportActionAppeal(
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_moderator.email
         )
-        user_2.suspended_at = None
+        user_2.unsuspends()
         db.session.commit()
 
         response = client.patch(
@@ -3766,7 +3766,7 @@ class TestProcessReportActionAppeal(
         db.session.flush()
         appeal = self.create_action_appeal(suspension_action.id, user_3)
         db.session.flush()
-        comment.suspended_at = None
+        comment.unsuspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_moderator.email
@@ -3800,7 +3800,7 @@ class TestProcessReportActionAppeal(
         suspension_action = self.create_report_workout_action(
             user_1_moderator, user_2, workout_cycling_user_2
         )
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
         db.session.flush()
         appeal = self.create_action_appeal(suspension_action.id, user_2)
         db.session.commit()
@@ -3838,7 +3838,7 @@ class TestProcessReportActionAppeal(
         suspension_action = self.create_report_workout_action(
             user_1_moderator, user_2, workout_cycling_user_2
         )
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
         db.session.flush()
         appeal = self.create_action_appeal(suspension_action.id, user_2)
         db.session.commit()
@@ -3869,7 +3869,7 @@ class TestProcessReportActionAppeal(
         suspension_action = self.create_report_workout_action(
             user_1_moderator, user_2, workout_cycling_user_2
         )
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
         db.session.flush()
         appeal = self.create_action_appeal(suspension_action.id, user_2)
         db.session.commit()
@@ -3899,11 +3899,11 @@ class TestProcessReportActionAppeal(
         suspension_action = self.create_report_workout_action(
             user_1_moderator, user_2, workout_cycling_user_2
         )
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
         db.session.flush()
         appeal = self.create_action_appeal(suspension_action.id, user_2)
         db.session.commit()
-        workout_cycling_user_2.suspended_at = None
+        workout_cycling_user_2.unsuspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_moderator.email

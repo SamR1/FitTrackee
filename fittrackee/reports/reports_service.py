@@ -236,14 +236,14 @@ class ReportService:
                     raise InvalidReportActionException(
                         f"{object_type} already suspended"
                     )
-                reported_object.suspended_at = now
+                reported_object.suspends(now)
 
             else:
                 if reported_object.suspended_at is None:
                     raise InvalidReportActionException(
                         f"{object_type} already reactivated"
                     )
-                reported_object.suspended_at = None
+                reported_object.unsuspends()
                 appeal = (
                     ReportActionAppeal.query.join(ReportAction)
                     .filter(
@@ -325,7 +325,7 @@ class ReportService:
                     **content_id,
                 )
                 db.session.add(new_report_action)
-                content.suspended_at = None
+                content.unsuspends()
         else:
             if (
                 action.action_type == "user_suspension"

@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from typing import TYPE_CHECKING, List, Set, Tuple
 from unittest.mock import patch
 
@@ -191,7 +191,7 @@ class TestGetWorkouts(WorkoutApiTestCaseMixin):
         workout_cycling_user_1: Workout,
         workout_running_user_1: Workout,
     ) -> None:
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -3986,9 +3986,7 @@ class TestGetWorkoutsForGlobalMap(WorkoutApiTestCaseMixin):
         workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
         workout_cycling_user_1_segment_0_coordinates: List[List],
     ) -> None:
-        workout_cycling_user_1_with_coordinates.suspended_at = datetime.now(
-            tz=timezone.utc
-        )
+        workout_cycling_user_1_with_coordinates.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -4404,9 +4402,7 @@ class TestGetWorkoutsHeatmap(WorkoutApiTestCaseMixin):
         workout_cycling_user_1_segment_0_with_coordinates: "WorkoutSegment",
         workout_cycling_user_1_segment_0_coordinates: List[List],
     ) -> None:
-        workout_cycling_user_1_with_coordinates.suspended_at = datetime.now(
-            tz=timezone.utc
-        )
+        workout_cycling_user_1_with_coordinates.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email

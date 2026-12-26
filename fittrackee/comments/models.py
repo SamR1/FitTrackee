@@ -184,6 +184,14 @@ class Comment(BaseModel):
             .first()
         )
 
+    def suspends(self, suspended_at: datetime | None = None) -> None:
+        if not suspended_at:
+            suspended_at = datetime.now(tz=timezone.utc)
+        self.suspended_at = suspended_at
+
+    def unsuspends(self) -> None:
+        self.suspended_at = None
+
     def handle_mentions(self) -> Tuple[str, Set["User"]]:
         from .utils import handle_mentions
 

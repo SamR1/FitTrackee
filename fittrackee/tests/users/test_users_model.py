@@ -2008,7 +2008,7 @@ class TestUserFollowers:
         follow_request_from_user_2_to_user_1.updated_at = datetime.now(
             timezone.utc
         )
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
 
         assert user_1.followers.all() == []
 
@@ -2054,7 +2054,7 @@ class TestUserFollowing:
         follow_request_from_user_1_to_user_2.updated_at = datetime.now(
             timezone.utc
         )
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
 
         assert user_1.following.all() == []
 
@@ -2393,7 +2393,7 @@ class TestUsersWithSuspensions(ReportMixin):
             user_id=user_2.id,
         )
         db.session.add(report_action)
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         db.session.commit()
 
         assert user_3.suspension_action is None
@@ -2420,7 +2420,7 @@ class TestUsersWithSuspensions(ReportMixin):
             report_id=report_id,
             user_id=user_2.id,
         )
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         db.session.add(expected_report_action)
         db.session.commit()
 
@@ -2460,7 +2460,7 @@ class TestUsersWithSuspensions(ReportMixin):
             user_id=user_2.id,
         )
         db.session.add(report_action)
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         db.session.commit()
 
         serialized_user = user_2.serialize(current_user=user_1_admin)
@@ -2482,7 +2482,7 @@ class TestUsersWithSuspensions(ReportMixin):
             user_id=user_2.id,
         )
         db.session.add(report_action)
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         db.session.commit()
 
         serialized_user = user_2.serialize(current_user=user_3)
