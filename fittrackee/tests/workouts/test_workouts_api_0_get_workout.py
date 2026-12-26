@@ -762,6 +762,37 @@ class TestGetWorkoutGeoJsonAsFollower(
             response, workout_cycling_user_1_with_coordinates.short_id
         )
 
+    def test_it_returns_404_when_workout_user_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        workout_cycling_user_1_with_coordinates: Workout,
+        workout_cycling_user_1_segment_0_with_coordinates: WorkoutSegment,
+        follow_request_from_user_2_to_user_1: FollowRequest,
+    ) -> None:
+        self.init_test_data_for_follower(
+            workout_cycling_user_1_with_coordinates,
+            map_visibility=VisibilityLevel.FOLLOWERS,
+            follower=user_2,
+            followed=user_1,
+        )
+        user_1.suspends()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2.email
+        )
+
+        response = client.get(
+            self.route.format(
+                workout_uuid=workout_cycling_user_1_with_coordinates.short_id
+            ),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_workout_for_geojson_is_not_found(
+            response, workout_cycling_user_1_with_coordinates.short_id
+        )
+
 
 class TestGetWorkoutGeoJsonAsUser(
     GetWorkoutGeoJSONTestCase, GetWorkoutGpxPublicVisibilityMixin
@@ -855,6 +886,35 @@ class TestGetWorkoutGeoJsonAsUser(
             response, workout_cycling_user_1_with_coordinates.short_id
         )
 
+    def test_it_returns_404_when_workout_user_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        workout_cycling_user_1_with_coordinates: Workout,
+        workout_cycling_user_1_segment_0_with_coordinates: WorkoutSegment,
+        follow_request_from_user_2_to_user_1: FollowRequest,
+    ) -> None:
+        self.init_test_data_for_public_workout(
+            workout_cycling_user_1_with_coordinates,
+            map_visibility=VisibilityLevel.PUBLIC,
+        )
+        user_1.suspends()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2.email
+        )
+
+        response = client.get(
+            self.route.format(
+                workout_uuid=workout_cycling_user_1_with_coordinates.short_id
+            ),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_workout_for_geojson_is_not_found(
+            response, workout_cycling_user_1_with_coordinates.short_id
+        )
+
 
 class TestGetWorkoutGeoJsonAsUnauthenticatedUser(
     GetWorkoutGeoJSONTestCase, GetWorkoutGpxPublicVisibilityMixin
@@ -924,6 +984,31 @@ class TestGetWorkoutGeoJsonAsUnauthenticatedUser(
             map_visibility=VisibilityLevel.PUBLIC,
         )
         workout_cycling_user_1_with_coordinates.suspends()
+        client = app.test_client()
+
+        response = client.get(
+            self.route.format(
+                workout_uuid=workout_cycling_user_1_with_coordinates.short_id
+            ),
+        )
+
+        self.assert_workout_for_geojson_is_not_found(
+            response, workout_cycling_user_1_with_coordinates.short_id
+        )
+
+    def test_it_returns_404_when_workout_user_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        workout_cycling_user_1_with_coordinates: Workout,
+        workout_cycling_user_1_segment_0_with_coordinates: WorkoutSegment,
+        follow_request_from_user_2_to_user_1: FollowRequest,
+    ) -> None:
+        self.init_test_data_for_public_workout(
+            workout_cycling_user_1_with_coordinates,
+            map_visibility=VisibilityLevel.PUBLIC,
+        )
+        user_1.suspends()
         client = app.test_client()
 
         response = client.get(
@@ -1599,6 +1684,38 @@ class TestGetWorkoutChartDataAsFollower(
             response, workout_cycling_user_1_with_coordinates.short_id
         )
 
+    def test_it_returns_404_when_workout_user_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        workout_cycling_user_1_with_coordinates: Workout,
+        workout_cycling_user_1_segment_0_with_coordinates: WorkoutSegment,
+        follow_request_from_user_2_to_user_1: FollowRequest,
+    ) -> None:
+        self.init_test_data_for_follower(
+            workout_cycling_user_1_with_coordinates,
+            analysis_visibility=VisibilityLevel.PUBLIC,
+            map_visibility=VisibilityLevel.PUBLIC,
+            follower=user_2,
+            followed=user_1,
+        )
+        user_1.suspends()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2.email
+        )
+
+        response = client.get(
+            self.route.format(
+                workout_uuid=workout_cycling_user_1_with_coordinates.short_id
+            ),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_workout_for_chart_data_is_not_found(
+            response, workout_cycling_user_1_with_coordinates.short_id
+        )
+
 
 class TestGetWorkoutChartDataAsUser(
     GetWorkoutChartDataTestCase, GetWorkoutGpxPublicVisibilityMixin
@@ -1781,6 +1898,36 @@ class TestGetWorkoutChartDataAsUser(
             response, workout_cycling_user_1_with_coordinates.short_id
         )
 
+    def test_it_returns_404_when_workout_user_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        workout_cycling_user_1_with_coordinates: Workout,
+        workout_cycling_user_1_segment_0_with_coordinates: WorkoutSegment,
+        follow_request_from_user_2_to_user_1: FollowRequest,
+    ) -> None:
+        self.init_test_data_for_public_workout(
+            workout_cycling_user_1_with_coordinates,
+            analysis_visibility=VisibilityLevel.PUBLIC,
+            map_visibility=VisibilityLevel.PUBLIC,
+        )
+        user_1.suspends()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2.email
+        )
+
+        response = client.get(
+            self.route.format(
+                workout_uuid=workout_cycling_user_1_with_coordinates.short_id
+            ),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_workout_for_chart_data_is_not_found(
+            response, workout_cycling_user_1_with_coordinates.short_id
+        )
+
 
 class TestGetWorkoutChartDataAsUnauthenticatedUser(
     GetWorkoutChartDataTestCase, GetWorkoutGpxPublicVisibilityMixin
@@ -1902,6 +2049,32 @@ class TestGetWorkoutChartDataAsUnauthenticatedUser(
             map_visibility=VisibilityLevel.PUBLIC,
         )
         workout_cycling_user_1_with_coordinates.suspends()
+        client = app.test_client()
+
+        response = client.get(
+            self.route.format(
+                workout_uuid=workout_cycling_user_1_with_coordinates.short_id
+            ),
+        )
+
+        self.assert_workout_for_chart_data_is_not_found(
+            response, workout_cycling_user_1_with_coordinates.short_id
+        )
+
+    def test_it_returns_404_when_workout_user_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        workout_cycling_user_1_with_coordinates: Workout,
+        workout_cycling_user_1_segment_0_with_coordinates: WorkoutSegment,
+        follow_request_from_user_2_to_user_1: FollowRequest,
+    ) -> None:
+        self.init_test_data_for_public_workout(
+            workout_cycling_user_1_with_coordinates,
+            analysis_visibility=VisibilityLevel.PUBLIC,
+            map_visibility=VisibilityLevel.PUBLIC,
+        )
+        user_1.suspends()
         client = app.test_client()
 
         response = client.get(
@@ -2450,6 +2623,33 @@ class TestGetWorkoutMap(WorkoutApiTestCaseMixin):
         workout_cycling_user_1.analysis_visibility = VisibilityLevel.FOLLOWERS
         workout_cycling_user_1.map_visibility = VisibilityLevel.FOLLOWERS
         workout_cycling_user_1.suspends()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2.email
+        )
+
+        response = client.get(
+            f"/api/workouts/map/{map_ip}",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_404_with_message(response, "Map file does not exist")
+
+    def test_it_returns_404_when_workout_user_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        workout_cycling_user_1: Workout,
+        follow_request_from_user_2_to_user_1: FollowRequest,
+    ) -> None:
+        user_1.approves_follow_request_from(user_2)
+        map_ip = self.random_string()
+        workout_cycling_user_1.map = self.random_string()
+        workout_cycling_user_1.map_id = map_ip
+        workout_cycling_user_1.workout_visibility = VisibilityLevel.FOLLOWERS
+        workout_cycling_user_1.analysis_visibility = VisibilityLevel.FOLLOWERS
+        workout_cycling_user_1.map_visibility = VisibilityLevel.FOLLOWERS
+        user_1.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_2.email
         )
