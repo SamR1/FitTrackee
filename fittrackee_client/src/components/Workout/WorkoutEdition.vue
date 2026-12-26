@@ -933,7 +933,7 @@
   watch(
     () => authUser.value,
     (newAuthUser: IAuthUserProfile) => {
-      if (newAuthUser && isCreation) {
+      if (newAuthUser && isCreation.value) {
         workoutForm.workoutVisibility = newAuthUser.workouts_visibility
         workoutForm.analysisVisibility = newAuthUser.analysis_visibility
         workoutForm.mapVisibility = newAuthUser.map_visibility
