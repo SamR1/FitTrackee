@@ -78,6 +78,7 @@ def get_tiles_providers() -> Dict[str, TileProviderBase]:
         ),
         "osm_fr": OSMTileProvider(
             name="OpenStreetMap (fr)",
+            subdomains=SUBDOMAINS,
             url_template="https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png",
             link="https://www.openstreetmap.fr/fonds-de-carte",
         ),
