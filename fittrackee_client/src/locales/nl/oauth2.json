@@ -9,6 +9,7 @@
     "REDIRECT_URL": "Doorverwijs URL",
     "SCOPE": {
       "LABEL": "Omvang",
+      "application:read_DESCRIPTION": "kent lees-toegang toe aan de applicatie configuratie.",
       "application:write_DESCRIPTION": "geeft toestemming tot aanpassen van de applicatie instellingen.",
       "equipments:read_DESCRIPTION": "geef leestoegang tot <code>equipments</code> eindpunten.",
       "equipments:write_DESCRIPTION": "geef schrijftoegang tot <code>equipments</code> eindpunten.",

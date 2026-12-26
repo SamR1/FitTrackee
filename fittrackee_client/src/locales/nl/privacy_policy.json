@@ -8,6 +8,10 @@
       "CONTENT": "Eventuele aanpassingen aan het privacybeleid zullen op deze pagina worden weergegeven.\nDit document valt onder volgende licentie [CC-BY-SA](https://creativecommons.org/licenses/by-sa/4.0/). Een aanpassing van dit origineel privacybeleid [Discourse](https://github.com/discourse/discourse).",
       "TITLE": "Aanpassingen aan ons Privacybeleid"
     },
+    "COOKIES": {
+      "CONTENT": "Ja. Cookies zijn kleine bestanden die een site of zijn diensten aanbieder naar de harde schijf van je computer stuurt via je web browser (als je dit toestaat).\nWe gebruiken enkel cookies die noodzakelijk zin om FitTrackee correct te laten werken (inloggen).\n**Als u cookies volledig uitschakelt, zal FitTrackee niet meer correct werken (b.v. u kan dan niet meer inloggen).**",
+      "TITLE": "Gebruiken wij 'cookies'?"
+    },
     "DATA_COLLECTED": {
       "CONTENT": "De volgende informatie wordt verzameld:\n- Account informatie (gebruikersnaam, email en wachtwoord). U kan ook bijkomende informatie opgeven zoals: naam, voornaam, geboortedatum, locatie, biografie en een profiel-afbeelding.\n- [GPX](https://en.wikipedia.org/wiki/GPS_Exchange_Format) bestanden. Deze bestanden bevatten gegevens over uw activiteiten (coördinaten, datums, afstand, duur, maximum en minimum snelheden, hoogtegegevens, titel, beschrijving, hartslag, …). Als u bepaalde gegevens hiervan niet wil delen, verwijder deze dan uit het bestand alvorens deze te uploaden.\n- Sportgerelateerde gegevens (soort sport, titel, beschrijving, datum, duur, afstand, geklommen afstand, gedaalde afstand, notities).\n- Followers and following users.\n- Comments and likes.\n- Technische informatie (de browsernaam en naam van het besturingssysteem).",
       "TITLE": "Welke informatie wordt er door ons verzameld?"
