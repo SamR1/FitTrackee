@@ -258,9 +258,16 @@ class WorkoutUpdateService(CheckWorkoutMixin, WorkoutMediaAttachmentsMixin):
                 self.workout.id,
             )
         if "media_visibility" in self.workout_data:
-            self.workout.media_visibility = self.workout_data[
-                "media_visibility"
-            ]
+            self.workout.media_visibility = get_calculated_visibility(
+                visibility=self.workout_data["media_visibility"],
+                parent_visibility=self.workout.workout_visibility,
+            )
+        elif "workout_visibility" in self.workout_data:
+            # recalculate media_visibility if not provided
+            self.workout.media_visibility = get_calculated_visibility(
+                visibility=self.workout.media_visibility,
+                parent_visibility=self.workout.workout_visibility,
+            )
 
         if self.with_file:
             if self.workout_data.get("analysis_visibility"):
@@ -271,6 +278,13 @@ class WorkoutUpdateService(CheckWorkoutMixin, WorkoutMediaAttachmentsMixin):
                     visibility=analysis_visibility,
                     parent_visibility=self.workout.workout_visibility,
                 )
+            elif "workout_visibility" in self.workout_data:
+                # recalculate analysis_visibility if not provided
+                self.workout.analysis_visibility = get_calculated_visibility(
+                    visibility=self.workout.analysis_visibility,
+                    parent_visibility=self.workout.workout_visibility,
+                )
+
             if self.workout_data.get("map_visibility") is not None:
                 map_visibility = VisibilityLevel(
                     self.workout_data.get("map_visibility")
@@ -279,6 +293,18 @@ class WorkoutUpdateService(CheckWorkoutMixin, WorkoutMediaAttachmentsMixin):
                     visibility=map_visibility,
                     parent_visibility=self.workout.analysis_visibility,
                 )
+            elif (
+                "analysis_visibility" in self.workout_data
+                or "workout_visibility" in self.workout_data
+            ):
+                # recalculate map_visibility if not provided
+                self.workout.map_visibility = get_calculated_visibility(
+                    visibility=self.workout.map_visibility,
+                    parent_visibility=self.workout.analysis_visibility,
+                )
+
             return
 
+        self.workout.analysis_visibility = VisibilityLevel.PRIVATE
+        self.workout.map_visibility = VisibilityLevel.PRIVATE
         self._update_workout_without_file()
