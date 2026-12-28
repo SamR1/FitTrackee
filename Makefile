@@ -230,8 +230,8 @@ run:
 
 GUNICORN_LOG := gunicorn.log
 run-server:
-	echo 'Running on http://$(HOST):$(PORT)'
-	$(GUNICORN) -b $(HOST):$(PORT) "fittrackee:create_app()" --error-logfile $(GUNICORN_LOG)
+	echo 'Running on $(GUNICORN_BIND)'
+	$(GUNICORN) -b $(GUNICORN_BIND) "fittrackee:create_app()" --error-logfile $(GUNICORN_LOG)
 
 run-workers:
 	$(DRAMATIQ) fittrackee.tasks:broker --processes=$(WORKERS_PROCESSES) --log-file=$(DRAMATIQ_LOG)

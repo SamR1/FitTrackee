@@ -267,6 +267,10 @@ Images are available on `DockerHub <https://hub.docker.com/r/fittrackee/fittrack
 
     To disable logging to file, set ``GUNICORN_LOG`` to ``-`` and do not set ``APP_LOG``. In this case, ``/usr/src/app/logs`` directory is not necessary, see comments in docker-compose.yml example.
 
+.. note::
+
+    To listen on a Unix socket instead of a TCP port, set ``GUNICORN_BIND`` to ``unix:/tmp/fittrackee.sock`` for example.
+
 - create ``.env`` from example (``.env.docker.example``) and update it (see `Environment variables <environments_variables.html>`__).
 
 - to start the application:

@@ -47,9 +47,10 @@ Examples:
     Environment="MAP_ATTRIBUTION="
     Environment="WEATHER_API_KEY="
     Environment="STATICMAP_CACHE_DIR="
+    Environment="GUNICORN_BIND=127.0.0.1:5000"
+    Environment="GUNICORN_LOG=/home/<USER>/<FITTRACKEE DIRECTORY>/gunicorn.log"
     WorkingDirectory=/home/<USER>/<FITTRACKEE DIRECTORY>
-    ExecStart=/home/<USER>/<FITTRACKEE DIRECTORY>/.venv/bin/gunicorn -b 127.0.0.1:5000 "fittrackee:create_app()" --error-logfile /home/<USER>/<FITTRACKEE DIRECTORY>/gunicorn.log
-    Restart=always
+    ExecStart=/home/<USER>/<FITTRACKEE DIRECTORY>/.venv/bin/gunicorn -b "${GUNICORN_BIND}" "fittrackee:create_app()" --error-logfile "${GUNICORN_LOG}"
 
     [Install]
     WantedBy=multi-user.target
