@@ -2,18 +2,30 @@
   <router-link
     v-if="user.username"
     class="user-name"
+    :class="{
+      'suspended-user': isUserSuspended,
+    }"
     :to="{
       name: $route.path.startsWith('/admin') ? 'UserFromAdmin' : 'User',
       params: { username: user.username },
     }"
     :title="user.username"
   >
-    {{ user.username }}
+    <span
+      :class="{
+        'suspended-user-name': isUserSuspended,
+      }"
+    >
+      {{ user.username }}
+    </span>
+    <span v-if="isUserSuspended" class="suspended-user-info">
+      ({{ $t('user.SUSPENDED_ACCOUNT') }})
+    </span>
   </router-link>
 </template>
 
 <script setup lang="ts">
-  import { toRefs } from 'vue'
+  import { computed, toRefs } from 'vue'
 
   import type { IUserLightProfile, IUserProfile } from '@/types/user'
 
@@ -22,6 +34,9 @@
   }
   const props = defineProps<Props>()
   const { user } = toRefs(props)
+  const isUserSuspended = computed<boolean>(
+    () => user.value.suspended_at !== null
+  )
 </script>
 
 <style scoped lang="scss">
