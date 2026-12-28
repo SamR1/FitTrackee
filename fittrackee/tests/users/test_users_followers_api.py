@@ -43,7 +43,7 @@ class TestFollowersAsSuspendedUser(ApiTestCaseMixin):
         user_1: User,
         user_2: User,
     ) -> None:
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )
@@ -136,7 +136,7 @@ class TestFollowersAsUser(FollowersAsUserTestCase):
         follow_request_from_user_2_to_user_1: FollowRequest,
     ) -> None:
         self.approves_follow_requests([follow_request_from_user_2_to_user_1])
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         db.session.commit()
 
         client, auth_token = self.get_test_client_and_auth_token(
@@ -253,7 +253,7 @@ class TestFollowersAsAdmin(FollowersAsUserTestCase):
                 follow_request_from_user_3_to_user_2,
             ]
         )
-        user_3.suspended_at = datetime.now(timezone.utc)
+        user_3.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_admin.email
@@ -388,7 +388,7 @@ class TestFollowingAsSuspendedUser(ApiTestCaseMixin):
         user_1: User,
         user_2: User,
     ) -> None:
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )
@@ -488,7 +488,7 @@ class TestFollowingAsUser(FollowersAsUserTestCase):
                 follow_request_from_user_3_to_user_1,
             ]
         )
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -605,7 +605,7 @@ class TestFollowingAsAdmin(FollowersAsUserTestCase):
                 follow_request_from_user_3_to_user_1,
             ]
         )
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_admin.email

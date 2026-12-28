@@ -4737,7 +4737,7 @@ class TestGetUserSuspension(UserSuspensionTestCase):
         self, app: Flask, user_1_admin: User, user_2: User
     ) -> None:
         action = self.create_report_user_action(user_1_admin, user_2)
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_2.email
@@ -4810,7 +4810,7 @@ class TestPostUserSuspensionAppeal(UserSuspensionTestCase):
         self, app: Flask, user_1_admin: User, user_2: User, input_data: Dict
     ) -> None:
         self.create_report_user_action(user_1_admin, user_2)
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_2.email
@@ -4829,7 +4829,7 @@ class TestPostUserSuspensionAppeal(UserSuspensionTestCase):
         self, app: Flask, user_1_admin: User, user_2: User
     ) -> None:
         action = self.create_report_user_action(user_1_admin, user_2)
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_2.email
@@ -4858,7 +4858,7 @@ class TestPostUserSuspensionAppeal(UserSuspensionTestCase):
         self, app: Flask, user_1_admin: User, user_2: User
     ) -> None:
         action = self.create_report_user_action(user_1_admin, user_2)
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         db.session.commit()
         appeal = ReportActionAppeal(
             action_id=action.id,
@@ -4994,7 +4994,7 @@ class TestGetUserSanction(UserSuspensionTestCase, CommentMixin):
         action = self.create_report_user_action(
             user_1_admin, user_2, action_type="user_suspension"
         )
-        user_2.suspended_at = None
+        user_2.unsuspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_2.email
         )

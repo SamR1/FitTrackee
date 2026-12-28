@@ -506,11 +506,10 @@ class ReportMixin(RandomMixin):
         report_action = self.create_report_action(
             admin, user, action_type=action_type, report_id=report_id
         )
-        user.suspended_at = (
-            datetime.now(timezone.utc)
-            if action_type == "user_suspension"
-            else None
-        )
+        if action_type == "user_suspension":
+            user.suspends()
+        else:
+            user.unsuspends()
         db.session.commit()
         return report_action
 
@@ -550,11 +549,10 @@ class ReportMixin(RandomMixin):
             user_id=user.id,
         )
         db.session.add(report_action)
-        comment.suspended_at = (
-            datetime.now(timezone.utc)
-            if action_type == "comment_suspension"
-            else None
-        )
+        if action_type == "comment_suspension":
+            comment.suspends()
+        else:
+            comment.unsuspends()
         return report_action
 
     def create_report_comment_actions(

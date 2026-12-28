@@ -415,9 +415,14 @@ def get_single_user(
 
 
 @users_blueprint.route("/users/<user_name>/picture", methods=["GET"])
+@require_auth(
+    scopes=["users:read"], optional_auth_user=True, allow_suspended_user=True
+)
 @limiter.exempt
-def get_picture(user_name: str) -> Any:
+def get_picture(auth_user: User | None, user_name: str) -> Any:
     """get user picture
+
+    **Scope**: ``users:read``
 
     **Example request**:
 
@@ -447,6 +452,11 @@ def get_picture(user_name: str) -> Any:
         ).first()
         if not user:
             return UserNotFoundErrorResponse()
+        if user.suspended_at and (
+            not auth_user
+            or (auth_user.id != user.id and not auth_user.has_moderator_rights)
+        ):
+            return NotFoundErrorResponse("No picture.")
         if user.picture is not None:
             picture_path = get_absolute_file_path(user.picture)
             return send_file(picture_path)
@@ -1515,7 +1525,7 @@ def get_user_sanctions(
 @users_blueprint.route("/users/<user_name>/workouts", methods=["GET"])
 @require_auth(scopes=["workouts:read"], optional_auth_user=True)
 def get_user_latest_workouts(
-    auth_user: User, user_name: str
+    auth_user: User | None, user_name: str
 ) -> Union[Dict, HttpResponse]:
     """
     Get user last 5 visible workouts.
@@ -1656,7 +1666,9 @@ def get_user_latest_workouts(
     if not user:
         appLog.error(f"Error: user {user_name} not found")
         return UserNotFoundErrorResponse()
-    if user.suspended_at:
+    if user.suspended_at and (
+        not auth_user or not auth_user.has_moderator_rights
+    ):
         return {"status": "success", "data": {"workouts": []}}
 
     workouts_query = Workout.query.filter(

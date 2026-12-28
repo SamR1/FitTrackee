@@ -2,8 +2,21 @@
   <div class="box workout-user">
     <div class="user-img-name">
       <UserPicture :user="user" />
-      <router-link class="user-name" :to="`/users/${user.username}?from=users`">
-        {{ user.username }}
+      <router-link
+        class="user-name"
+        :class="{ 'suspended-user': isUserSuspended }"
+        :to="`/users/${user.username}?from=users`"
+      >
+        <span
+          :class="{
+            'suspended-user-name': isUserSuspended,
+          }"
+        >
+          {{ user.username }}
+        </span>
+        <span v-if="isUserSuspended" class="suspended-user-info">
+          ({{ $t('user.SUSPENDED_ACCOUNT') }})
+        </span>
       </router-link>
     </div>
     <UserStats :user="user" />
@@ -11,7 +24,7 @@
 </template>
 
 <script setup lang="ts">
-  import { toRefs } from 'vue'
+  import { computed, toRefs } from 'vue'
 
   import UserPicture from '@/components/User/UserPicture.vue'
   import UserStats from '@/components/User/UserStats.vue'
@@ -22,6 +35,9 @@
   }
   const props = defineProps<Props>()
   const { user } = toRefs(props)
+  const isUserSuspended = computed<boolean>(
+    () => user.value.suspended_at !== null
+  )
 </script>
 
 <style scoped lang="scss">

@@ -426,7 +426,7 @@ class TestGetUsersAsAdmin(ApiTestCaseMixin):
         user_4: User,
     ) -> None:
         user_2.hide_profile_in_users_directory = True
-        user_4.suspended_at = datetime.now(timezone.utc)
+        user_4.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_admin.email
         )
@@ -525,7 +525,7 @@ class TestGetUsersAsAdmin(ApiTestCaseMixin):
     def test_it_gets_users_list_regardless_suspended_status(
         self, app: Flask, user_1_admin: User, user_2: User, user_3: User
     ) -> None:
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_admin.email
         )
@@ -597,7 +597,7 @@ class TestGetUsersAsAdmin(ApiTestCaseMixin):
         user_3: User,
     ) -> None:
         user_2.hide_profile_in_users_directory = True
-        user_3.suspended_at = datetime.now(timezone.utc)
+        user_3.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_admin.email
         )
@@ -1204,8 +1204,8 @@ class TestGetUsersPaginationAsAdmin(ApiTestCaseMixin):
         user_3: User,
     ) -> None:
         # default order is ascending
-        user_2.suspended_at = datetime.now(timezone.utc) - timedelta(days=2)
-        user_3.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends(datetime.now(timezone.utc) - timedelta(days=2))
+        user_3.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_admin.email
         )
@@ -1240,8 +1240,8 @@ class TestGetUsersPaginationAsAdmin(ApiTestCaseMixin):
         user_2: User,
         user_3: User,
     ) -> None:
-        user_2.suspended_at = datetime.now(timezone.utc) - timedelta(days=2)
-        user_3.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends(datetime.now(timezone.utc) - timedelta(days=2))
+        user_3.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_admin.email
         )
@@ -1276,8 +1276,8 @@ class TestGetUsersPaginationAsAdmin(ApiTestCaseMixin):
         user_2: User,
         user_3: User,
     ) -> None:
-        user_2.suspended_at = datetime.now(timezone.utc) - timedelta(days=2)
-        user_3.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends(datetime.now(timezone.utc) - timedelta(days=2))
+        user_3.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_admin.email
         )
@@ -1553,7 +1553,7 @@ class TestGetUsersAsModerator(ApiTestCaseMixin):
         input_params: str,
     ) -> None:
         user_2.hide_profile_in_users_directory = True
-        user_4.suspended_at = datetime.now(timezone.utc)
+        user_4.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1_moderator.email
         )
@@ -1640,7 +1640,7 @@ class TestGetUsersAsUser(ApiTestCaseMixin):
         input_params: str,
     ) -> None:
         user_2.hide_profile_in_users_directory = True
-        user_4.suspended_at = datetime.now(timezone.utc)
+        user_4.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )
@@ -1793,6 +1793,67 @@ class TestGetUserPicture(ApiTestCaseMixin):
         response = client.get("/api/users/not_existing/picture")
 
         self.assert_404_with_entity(response, "user")
+
+    def test_it_does_not_return_picture_when_user_is_suspended(
+        self, app: Flask, suspended_user: User
+    ) -> None:
+        suspended_user.picture = f"pictures/{suspended_user.id}/image.png"
+        client = app.test_client()
+
+        with patch(
+            "fittrackee.users.users.send_file",
+            return_value="file",
+        ) as send_file_mock:
+            response = client.get(
+                f"/api/users/{suspended_user.username}/picture"
+            )
+
+        send_file_mock.assert_not_called()
+        self.assert_404_with_message(response, "No picture.")
+
+    def test_it_returns_picture_when_auth_user_is_suspended_user(
+        self, app: Flask, suspended_user: User
+    ) -> None:
+        suspended_user.picture = f"pictures/{suspended_user.id}/image.png"
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, suspended_user.email
+        )
+
+        with patch(
+            "fittrackee.users.users.send_file",
+            return_value="file",
+        ) as send_file_mock:
+            response = client.get(
+                f"/api/users/{suspended_user.username}/picture",
+                headers={"X-CSRF-TOKEN": auth_token},
+            )
+
+        assert response.status_code == 200
+        send_file_mock.assert_called_once_with(
+            f"{app.config['UPLOAD_FOLDER']}/{suspended_user.picture}"
+        )
+
+    def test_it_returns_picture_when_auth_user_has_moderation_rights(
+        self, app: Flask, suspended_user: User, user_2_moderator: User
+    ) -> None:
+        suspended_user.picture = f"pictures/{suspended_user.id}/image.png"
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2_moderator.email
+        )
+
+        with patch(
+            "fittrackee.users.users.send_file",
+            return_value="file",
+        ) as send_file_mock:
+            response = client.get(
+                f"/api/users/{suspended_user.username}/picture",
+                headers={"X-CSRF-TOKEN": auth_token},
+            )
+
+        assert response.status_code == 200
+        send_file_mock.assert_called_once_with(
+            f"{app.config['UPLOAD_FOLDER']}/{suspended_user.picture}"
+        )
 
 
 class TestUpdateUser(ReportMixin, ApiTestCaseMixin):
@@ -3412,7 +3473,7 @@ class TestGetUserLatestWorkouts(ApiTestCaseMixin, ReportMixin, CommentMixin):
         workout_cycling_user_2: Workout,
     ) -> None:
         workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
-        user_2.suspended_at = datetime.now(timezone.utc)
+        user_2.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -3426,6 +3487,54 @@ class TestGetUserLatestWorkouts(ApiTestCaseMixin, ReportMixin, CommentMixin):
         assert response.status_code == 200
         data = json.loads(response.data.decode())
         assert "success" in data["status"]
+        assert data["data"]["workouts"] == []
+
+    def test_it_returns_workout_when_auth_user_has_moderation_rights(
+        self,
+        app: Flask,
+        user_1_moderator: User,
+        user_2: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        user_2.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1_moderator.email
+        )
+
+        response = client.get(
+            self.route.format(username=user_2.username),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        data = json.loads(response.data.decode())
+        assert len(data["data"]["workouts"]) == 1
+
+    def test_it_does_not_return_workout_when_visibility_does_not_allow_it(
+        self,
+        app: Flask,
+        user_1_moderator: User,
+        user_2: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.FOLLOWERS
+        user_2.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1_moderator.email
+        )
+
+        response = client.get(
+            self.route.format(username=user_2.username),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        data = json.loads(response.data.decode())
         assert data["data"]["workouts"] == []
 
     def test_it_returns_only_public_workout_when_user_is_not_authenticated(
@@ -3548,7 +3657,7 @@ class TestGetUserLatestWorkouts(ApiTestCaseMixin, ReportMixin, CommentMixin):
         workout_cycling_user_1: Workout,
         workout_cycling_user_2: Workout,
     ) -> None:
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email

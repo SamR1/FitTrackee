@@ -1,5 +1,4 @@
 import json
-from datetime import datetime, timezone
 from unittest.mock import patch
 
 import pytest
@@ -147,7 +146,7 @@ class TestCommentLikePost(CommentMixin, ApiTestCaseMixin):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.FOLLOWERS,
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -175,7 +174,7 @@ class TestCommentLikePost(CommentMixin, ApiTestCaseMixin):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -428,7 +427,7 @@ class TestCommentUndoLikePost(CommentMixin, ApiTestCaseMixin):
         )
         like = CommentLike(user_id=user_1.id, comment_id=comment.id)
         db.session.add(like)
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
 
         response = client.post(

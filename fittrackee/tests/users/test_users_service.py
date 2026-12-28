@@ -560,7 +560,7 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
         self, app: Flask, user_1: User, user_2_admin: User
     ) -> None:
         report = self.generate_user_report(user_2_admin, user_1)
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         user_manager_service = UserManagerService(
             username=user_1.username,
             moderator_id=user_2_admin.id,
@@ -614,7 +614,7 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
         self, app: Flask, user_1: User, user_2_admin: User
     ) -> None:
         report = self.generate_user_report(user_2_admin, user_1)
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         user_manager_service = UserManagerService(
             username=user_1.username,
             moderator_id=user_2_admin.id,
@@ -633,7 +633,7 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
     ) -> None:
         report = self.generate_user_report(user_2_admin, user_1)
         suspended_at = datetime.now(timezone.utc)
-        user_1.suspended_at = suspended_at
+        user_1.suspends(suspended_at)
         user_manager_service = UserManagerService(
             username=user_1.username,
             moderator_id=user_2_admin.id,
@@ -665,7 +665,7 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
             moderator_id=user_1_admin.id, username=user_2.username
         )
         if input_suspended is False:
-            user_2.suspended_at = datetime.now(timezone.utc)
+            user_2.suspends()
             db.session.commit()
         now = datetime.now(timezone.utc)
 

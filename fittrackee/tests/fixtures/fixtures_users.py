@@ -170,7 +170,7 @@ def suspended_user() -> User:
     user.is_active = True
     user.hide_profile_in_users_directory = False
     user.accepted_policy_date = datetime.now(timezone.utc)
-    user.suspended_at = datetime.now(timezone.utc)
+    user.suspends()
     db.session.add(user)
     db.session.commit()
     return user

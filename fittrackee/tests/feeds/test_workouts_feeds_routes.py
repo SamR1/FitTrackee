@@ -272,7 +272,7 @@ class TestGetUserPublicWorkoutsRssFeed(ApiTestCaseMixin, MediaMixin):
         workout_cycling_user_1: "Workout",
     ) -> None:
         workout_cycling_user_1.workout_visibility = VisibilityLevel.PUBLIC
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
         client = app.test_client()
         now = datetime.now(timezone.utc)
 

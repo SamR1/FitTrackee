@@ -133,16 +133,16 @@ class UserManagerService:
             user_updated = True
 
         now = datetime.now(timezone.utc)
-        if suspended is True:
+        if suspended:
             if user.suspended_at:
                 raise UserAlreadySuspendedException()
-            user.suspended_at = now
+            user.suspends(now)
             user.role = UserRole.USER.value
             user_updated = True
         if suspended is False:
             if user.suspended_at is None:
                 raise UserAlreadyReactivatedException()
-            user.suspended_at = None
+            user.unsuspends()
             user_updated = True
         if self.moderator_id and report_id and suspended is not None:
             report_action = ReportAction(

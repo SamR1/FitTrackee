@@ -139,7 +139,7 @@ class TestWorkoutCommentModel(ReportMixin, CommentMixin):
         expected_report_action = self.create_report_comment_actions(
             user_1_admin, user_2, comment
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
 
         assert comment.suspension_action == expected_report_action
 
@@ -190,7 +190,7 @@ class TestWorkoutCommentModelSerializeForCommentOwner(
             text_visibility=input_visibility,
         )
         if suspended:
-            comment.suspended_at = datetime.now(timezone.utc)
+            comment.suspends()
             suspended_at = {
                 "suspended": True,
                 "suspended_at": comment.suspended_at,
@@ -202,7 +202,7 @@ class TestWorkoutCommentModelSerializeForCommentOwner(
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "workout_id": workout_cycling_user_1.short_id,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -231,7 +231,7 @@ class TestWorkoutCommentModelSerializeForCommentOwner(
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "workout_id": None,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -259,7 +259,7 @@ class TestWorkoutCommentModelSerializeForCommentOwner(
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "workout_id": None,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -285,13 +285,13 @@ class TestWorkoutCommentModelSerializeForCommentOwner(
         expected_report_action = self.create_report_comment_actions(
             user_2_admin, user_1, comment
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
 
         serialized_comment = comment.serialize(user_1)
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "workout_id": None,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -372,7 +372,7 @@ class TestWorkoutCommentModelSerializeForFollower(CommentMixin):
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_2),
             "workout_id": workout_cycling_user_1.short_id,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -406,7 +406,7 @@ class TestWorkoutCommentModelSerializeForFollower(CommentMixin):
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_2),
             "workout_id": None,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -416,6 +416,41 @@ class TestWorkoutCommentModelSerializeForFollower(CommentMixin):
             "modification_date": comment.modification_date,
             "likes_count": 0,
             "liked": False,
+        }
+
+    def test_it_serializes_comment_for_follower_when_comment_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_1: Workout,
+        follow_request_from_user_2_to_user_1: FollowRequest,
+    ) -> None:
+        user_1.approves_follow_request_from(user_2)
+        workout_cycling_user_1.workout_visibility = VisibilityLevel.FOLLOWERS
+        comment = self.create_comment(
+            user_1,
+            workout_cycling_user_1,
+            text_visibility=VisibilityLevel.FOLLOWERS,
+        )
+        comment.suspends()
+
+        serialized_comment = comment.serialize(user_2)
+
+        assert serialized_comment == {
+            "id": comment.short_id,
+            "user": user_1.serialize(current_user=user_2),
+            "workout_id": workout_cycling_user_1.short_id,
+            "text": None,  # the text is not returned
+            "text_html": None,
+            "text_visibility": comment.text_visibility,
+            "created_at": comment.created_at,
+            "modification_date": comment.modification_date,
+            "mentions": [],
+            "likes_count": 0,
+            "liked": False,
+            "suspended": True,
         }
 
 
@@ -463,7 +498,7 @@ class TestWorkoutCommentModelSerializeForUser(CommentMixin):
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_2),
             "workout_id": workout_cycling_user_1.short_id,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -496,7 +531,7 @@ class TestWorkoutCommentModelSerializeForUser(CommentMixin):
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_2),
             "workout_id": None,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -527,7 +562,7 @@ class TestWorkoutCommentModelSerializeForUser(CommentMixin):
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_2),
             "workout_id": None,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -539,13 +574,46 @@ class TestWorkoutCommentModelSerializeForUser(CommentMixin):
             "liked": False,
         }
 
+    def test_it_serializes_comment_when_comment_is_suspended_and_visible_to_user(  # noqa
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_1: Workout,
+    ) -> None:
+        workout_cycling_user_1.workout_visibility = VisibilityLevel.PUBLIC
+        comment = self.create_comment(
+            user_1,
+            workout_cycling_user_1,
+            text_visibility=VisibilityLevel.PUBLIC,
+        )
+        comment.suspends()
+
+        serialized_comment = comment.serialize(user_2)
+
+        assert serialized_comment == {
+            "id": comment.short_id,
+            "user": user_1.serialize(current_user=user_2),
+            "workout_id": workout_cycling_user_1.short_id,
+            "text": None,  # the text is not returned
+            "text_html": None,
+            "text_visibility": comment.text_visibility,
+            "created_at": comment.created_at,
+            "modification_date": comment.modification_date,
+            "mentions": [],
+            "likes_count": 0,
+            "liked": False,
+            "suspended": True,
+        }
+
 
 class TestWorkoutCommentModelSerializeForModerator(CommentMixin):
     @pytest.mark.parametrize(
         "input_visibility",
         [VisibilityLevel.FOLLOWERS, VisibilityLevel.PRIVATE],
     )
-    def test_it_raises_error_when_comment_is_visible(
+    def test_it_raises_error_when_comment_is_not_visible(
         self,
         app: Flask,
         user_1_moderator: User,
@@ -581,6 +649,9 @@ class TestWorkoutCommentModelSerializeForModerator(CommentMixin):
         input_visibility: VisibilityLevel,
         suspended: bool,
     ) -> None:
+        """
+        report flag overrides comment visibility
+        """
         workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
         comment = self.create_comment(
             user_3,
@@ -590,7 +661,7 @@ class TestWorkoutCommentModelSerializeForModerator(CommentMixin):
             with_mentions=True,
         )
         if suspended:
-            comment.suspended_at = datetime.now(timezone.utc)
+            comment.suspends()
             suspended_at = {
                 "suspended": True,
                 "suspended_at": comment.suspended_at,
@@ -604,7 +675,7 @@ class TestWorkoutCommentModelSerializeForModerator(CommentMixin):
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_3.serialize(),
+            "user": user_3.serialize(current_user=user_1_moderator),
             "workout_id": workout_cycling_user_2.short_id,
             "text": comment.text,
             "text_html": comment.handle_mentions()[0],
@@ -617,7 +688,7 @@ class TestWorkoutCommentModelSerializeForModerator(CommentMixin):
             **suspended_at,
         }
 
-    def test_it_does_not_return_content_when_comment_is_suspended(
+    def test_it_returns_content_when_comment_is_suspended_and_visible_to_user(
         self,
         app: Flask,
         user_1_moderator: User,
@@ -634,24 +705,12 @@ class TestWorkoutCommentModelSerializeForModerator(CommentMixin):
             text_visibility=VisibilityLevel.PUBLIC,
             with_mentions=True,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
 
         serialized_comment = comment.serialize(user_1_moderator)
 
-        assert serialized_comment == {
-            "id": comment.short_id,
-            "user": user_3.serialize(),
-            "workout_id": workout_cycling_user_2.short_id,
-            "text": None,
-            "text_html": None,
-            "text_visibility": comment.text_visibility,
-            "created_at": comment.created_at,
-            "mentions": [],
-            "suspended": True,
-            "modification_date": comment.modification_date,
-            "likes_count": 0,
-            "liked": False,
-        }
+        assert serialized_comment["text"] == comment.text
+        assert serialized_comment["suspended"] is True
 
 
 class TestWorkoutCommentModelSerializeForAdmin(CommentMixin):
@@ -683,6 +742,9 @@ class TestWorkoutCommentModelSerializeForAdmin(CommentMixin):
         sport_1_cycling: Sport,
         workout_cycling_user_2: Workout,
     ) -> None:
+        """
+        report flag overrides comment visibility
+        """
         workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
         comment = self.create_comment(
             user_3,
@@ -691,13 +753,13 @@ class TestWorkoutCommentModelSerializeForAdmin(CommentMixin):
             text_visibility=VisibilityLevel.FOLLOWERS,
             with_mentions=True,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
 
         serialized_comment = comment.serialize(user_1_admin, for_report=True)
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_3.serialize(),
+            "user": user_3.serialize(current_user=user_1_admin),
             "workout_id": workout_cycling_user_2.short_id,
             "text": comment.text,
             "text_html": comment.handle_mentions()[0],
@@ -710,6 +772,30 @@ class TestWorkoutCommentModelSerializeForAdmin(CommentMixin):
             "suspended": True,
             "suspended_at": comment.suspended_at,
         }
+
+    def test_it_returns_content_when_comment_is_suspended_and_visible_to_user(
+        self,
+        app: Flask,
+        user_1_admin: User,
+        user_2: User,
+        user_3: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        comment = self.create_comment(
+            user_3,
+            workout_cycling_user_2,
+            text=f"@{user_2.username}",
+            text_visibility=VisibilityLevel.PUBLIC,
+            with_mentions=True,
+        )
+        comment.suspends()
+
+        serialized_comment = comment.serialize(user_1_admin)
+
+        assert serialized_comment["text"] == comment.text
+        assert serialized_comment["suspended"] is True
 
 
 class TestWorkoutCommentModelSerializeForUnauthenticatedUser(CommentMixin):
@@ -794,6 +880,38 @@ class TestWorkoutCommentModelSerializeForUnauthenticatedUser(CommentMixin):
             "modification_date": comment.modification_date,
             "likes_count": 0,
             "liked": False,
+        }
+
+    def test_it_serializes_comment_when_comment_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_1: Workout,
+    ) -> None:
+        workout_cycling_user_1.workout_visibility = VisibilityLevel.PUBLIC
+        comment = self.create_comment(
+            user_1,
+            workout_cycling_user_1,
+            text_visibility=VisibilityLevel.PUBLIC,
+        )
+        comment.suspends()
+
+        serialized_comment = comment.serialize()
+
+        assert serialized_comment == {
+            "id": comment.short_id,
+            "user": user_1.serialize(),
+            "workout_id": workout_cycling_user_1.short_id,
+            "text": None,  # text is not visible
+            "text_html": None,
+            "text_visibility": comment.text_visibility,
+            "created_at": comment.created_at,
+            "mentions": [],
+            "modification_date": comment.modification_date,
+            "likes_count": 0,
+            "liked": False,
+            "suspended": True,
         }
 
 
@@ -989,7 +1107,7 @@ class TestWorkoutCommentModelSerializeForMentionedUser(CommentMixin):
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_2),
             "workout_id": workout_cycling_user_1.short_id,
             "text": comment.text,
             "text_html": comment.handle_mentions()[0],
@@ -999,6 +1117,44 @@ class TestWorkoutCommentModelSerializeForMentionedUser(CommentMixin):
             "modification_date": comment.modification_date,
             "likes_count": 0,
             "liked": False,
+        }
+
+    def test_it_serializes_suspended_comment_when_comment_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_1: Workout,
+        user_2: User,
+        follow_request_from_user_1_to_user_2: FollowRequest,
+        follow_request_from_user_2_to_user_1: FollowRequest,
+    ) -> None:
+        user_1.approves_follow_request_from(user_2)
+        user_2.approves_follow_request_from(user_1)
+        workout_cycling_user_1.workout_visibility = VisibilityLevel.PUBLIC
+        comment = self.create_comment(
+            user_1,
+            workout_cycling_user_1,
+            text=f"@{user_2.username} {self.random_string()}",
+            text_visibility=VisibilityLevel.FOLLOWERS,
+        )
+        comment.suspends()
+
+        serialized_comment = comment.serialize(user_2)
+
+        assert serialized_comment == {
+            "id": comment.short_id,
+            "user": user_1.serialize(current_user=user_2),
+            "workout_id": workout_cycling_user_1.short_id,
+            "text": None,
+            "text_html": None,
+            "text_visibility": comment.text_visibility,
+            "created_at": comment.created_at,
+            "mentions": [],
+            "modification_date": comment.modification_date,
+            "likes_count": 0,
+            "liked": False,
+            "suspended": True,
         }
 
 

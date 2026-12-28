@@ -100,7 +100,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
         expected_report_action = self.create_report_workout_action(
             user_1_admin, user_2, workout_cycling_user_2
         )
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
 
         assert (
             workout_cycling_user_2.suspension_action == expected_report_action
@@ -117,7 +117,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
         self.create_report_workout_action(
             user_1_admin, user_2, workout_cycling_user_2
         )
-        workout_cycling_user_2.suspended_at = None
+        workout_cycling_user_2.unsuspends()
 
         assert workout_cycling_user_2.suspension_action is None
 
@@ -184,7 +184,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
             "suspended": False,
             "suspended_at": None,
             "title": None,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "weather_end": None,
             "weather_start": None,
             "with_analysis": False,
@@ -260,7 +260,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
             "suspended": False,
             "suspended_at": None,
             "title": None,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "weather_end": None,
             "weather_start": None,
             "with_analysis": False,
@@ -365,7 +365,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
             "suspended": False,
             "suspended_at": None,
             "title": None,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "weather_end": workout.weather_end,
             "weather_start": workout.weather_start,
             "with_analysis": True,
@@ -453,7 +453,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
             "suspended": False,
             "suspended_at": None,
             "title": None,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "weather_end": None,
             "weather_start": None,
             "with_analysis": True,
@@ -542,7 +542,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
             "suspended": False,
             "suspended_at": None,
             "title": None,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "weather_end": None,
             "weather_start": None,
             "with_analysis": True,
@@ -717,7 +717,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
             "suspended": False,
             "suspended_at": None,
             "title": None,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "weather_end": None,
             "weather_start": None,
             "with_analysis": True,
@@ -807,7 +807,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
             "suspended": False,
             "suspended_at": None,
             "title": None,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "weather_end": None,
             "weather_start": None,
             "with_analysis": True,
@@ -911,7 +911,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
             "suspended": False,
             "suspended_at": None,
             "title": None,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "weather_end": None,
             "weather_start": None,
             "with_analysis": True,
@@ -1017,7 +1017,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
         input_workout_visibility: VisibilityLevel,
     ) -> None:
         workout_cycling_user_1.workout_visibility = input_workout_visibility
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
         expected_report_action = self.create_report_workout_action(
             user_2_admin, user_1, workout_cycling_user_1
         )
@@ -1085,7 +1085,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
             "suspended_at": workout_cycling_user_1.suspended_at,
             "suspension": expected_report_action.serialize(user_1, full=False),
             "title": None,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "weather_end": None,
             "weather_start": None,
             "with_analysis": False,
@@ -1157,7 +1157,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
             "suspended": False,
             "suspended_at": None,
             "title": None,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "weather_end": None,
             "weather_start": None,
             "workout_date": workout_cycling_user_1.workout_date,
@@ -1233,7 +1233,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
             "suspended": False,
             "suspended_at": None,
             "title": None,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "weather_end": None,
             "weather_start": None,
             "workout_date": workout_cycling_user_1.workout_date,
@@ -1252,7 +1252,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
         user_2_admin: User,
         workout_cycling_user_1: Workout,
     ) -> None:
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
         self.create_report_workout_action(
             user_2_admin, user_1, workout_cycling_user_1
         )
@@ -1313,7 +1313,7 @@ class TestWorkoutModelForOwner(WorkoutModelTestCase):
                 current_user=user_1, full=False
             ),
             "title": None,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "weather_end": None,
             "weather_start": None,
             "workout_date": workout_cycling_user_1.workout_date,
@@ -2370,7 +2370,7 @@ class TestWorkoutModelAsFollower(CommentMixin, WorkoutModelTestCase):
             workout_cycling_user_1,
             text_visibility=VisibilityLevel.FOLLOWERS,
         )
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
 
         with pytest.raises(WorkoutForbiddenException):
             workout_cycling_user_1.serialize(
@@ -2396,7 +2396,7 @@ class TestWorkoutModelAsFollower(CommentMixin, WorkoutModelTestCase):
         self.create_report_workout_action(
             user_2_admin, user_1, workout_cycling_user_1
         )
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
 
         serialized_workout = workout_cycling_user_1.serialize(
             user=user_3, light=False
@@ -2432,7 +2432,7 @@ class TestWorkoutModelAsFollower(CommentMixin, WorkoutModelTestCase):
             "sport_id": workout_cycling_user_1.sport_id,
             "suspended": True,
             "title": "",
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_3),
             "weather_end": None,
             "weather_start": None,
             "with_analysis": False,
@@ -2635,7 +2635,7 @@ class TestWorkoutModelAsFollower(CommentMixin, WorkoutModelTestCase):
             "sport_id": workout_cycling_user_1.sport_id,
             "suspended": False,
             "title": None,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_3),
             "weather_end": None,
             "weather_start": None,
             "workout_date": workout_cycling_user_1.workout_date,
@@ -3024,7 +3024,7 @@ class TestWorkoutModelAsUser(CommentMixin, WorkoutModelTestCase):
         input_for_report: bool,
     ) -> None:
         workout_cycling_user_1.workout_visibility = VisibilityLevel.PUBLIC
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
         self.create_comment(
             user_3,
             workout_cycling_user_1,
@@ -3054,7 +3054,7 @@ class TestWorkoutModelAsUser(CommentMixin, WorkoutModelTestCase):
         self.create_report_workout_action(
             user_2_admin, user_1, workout_cycling_user_1
         )
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
 
         serialized_workout = workout_cycling_user_1.serialize(
             user=user_3, light=False
@@ -3090,7 +3090,7 @@ class TestWorkoutModelAsUser(CommentMixin, WorkoutModelTestCase):
             "sport_id": workout_cycling_user_1.sport_id,
             "suspended": True,
             "title": "",
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_3),
             "weather_end": None,
             "weather_start": None,
             "with_analysis": False,
@@ -3268,7 +3268,7 @@ class TestWorkoutModelAsUser(CommentMixin, WorkoutModelTestCase):
             "sport_id": workout_cycling_user_1.sport_id,
             "suspended": False,
             "title": None,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_3),
             "weather_end": None,
             "weather_start": None,
             "workout_date": workout_cycling_user_1.workout_date,
@@ -3674,7 +3674,7 @@ class TestWorkoutModelAsUnauthenticatedUser(
             workout_cycling_user_1,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        workout_cycling_user_1.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_1.suspends()
 
         with pytest.raises(WorkoutForbiddenException):
             workout_cycling_user_1.serialize(for_report=input_for_report)
@@ -3948,7 +3948,7 @@ class TestWorkoutModelAsModerator(WorkoutModelTestCase):
             "suspended": False,
             "suspended_at": None,
             "title": None,
-            "user": user_2.serialize(),
+            "user": user_2.serialize(current_user=user_1_moderator),
             "weather_end": None,
             "weather_start": None,
             "workout_date": workout_cycling_user_2.workout_date,
@@ -4039,7 +4039,7 @@ class TestWorkoutModelAsModerator(WorkoutModelTestCase):
             "suspended": False,
             "suspended_at": None,
             "title": None,
-            "user": user_2.serialize(),
+            "user": user_2.serialize(current_user=user_1_moderator),
             "weather_end": None,
             "weather_start": None,
             "workout_date": workout_cycling_user_2.workout_date,
@@ -4107,7 +4107,7 @@ class TestWorkoutModelAsModerator(WorkoutModelTestCase):
         input_workout_visibility: VisibilityLevel,
     ) -> None:
         workout_cycling_user_2.workout_visibility = input_workout_visibility
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
 
         with pytest.raises(WorkoutForbiddenException):
             workout_cycling_user_2.serialize(
@@ -4132,7 +4132,7 @@ class TestWorkoutModelAsModerator(WorkoutModelTestCase):
         input_workout_visibility: VisibilityLevel,
     ) -> None:
         workout_cycling_user_2.workout_visibility = input_workout_visibility
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
         expected_report_action = self.create_report_workout_action(
             user_1_moderator, user_2, workout_cycling_user_2
         )
@@ -4211,7 +4211,7 @@ class TestWorkoutModelAsModerator(WorkoutModelTestCase):
             "suspended": False,
             "suspended_at": None,
             "title": None,
-            "user": user_2.serialize(),
+            "user": user_2.serialize(current_user=user_1_moderator),
             "weather_end": None,
             "weather_start": None,
             "workout_date": workout_cycling_user_2.workout_date,
@@ -4300,7 +4300,7 @@ class TestWorkoutModelAsAdmin(WorkoutModelTestCase):
             "suspended": False,
             "suspended_at": None,
             "title": None,
-            "user": user_2.serialize(),
+            "user": user_2.serialize(current_user=user_1_admin),
             "weather_end": None,
             "weather_start": None,
             "workout_date": workout_cycling_user_2.workout_date,
@@ -4382,7 +4382,7 @@ class TestWorkoutModelAsAdmin(WorkoutModelTestCase):
             "suspended": False,
             "suspended_at": None,
             "title": None,
-            "user": user_2.serialize(),
+            "user": user_2.serialize(current_user=user_1_admin),
             "weather_end": None,
             "weather_start": None,
             "workout_date": workout_cycling_user_2.workout_date,

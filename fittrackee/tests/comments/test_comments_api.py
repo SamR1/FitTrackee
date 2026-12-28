@@ -297,7 +297,7 @@ class TestPostWorkoutComment(CommentMixin, ApiTestCaseMixin):
         user_2.approves_follow_request_from(user_1)
         workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
         comment_text = self.random_string()
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -621,7 +621,7 @@ class TestGetWorkoutCommentAsUser(CommentMixin, ApiTestCaseMixin):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        workout_cycling_user_2.suspended_at = datetime.now(timezone.utc)
+        workout_cycling_user_2.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -638,7 +638,7 @@ class TestGetWorkoutCommentAsUser(CommentMixin, ApiTestCaseMixin):
         assert data["status"] == "success"
         assert data["comment"] == jsonify_dict(comment.serialize(user_1))
 
-    def test_it_returns_403_when_user_is_suspended(
+    def test_it_returns_403_when_auth_user_is_suspended(
         self,
         app: Flask,
         user_1: User,
@@ -653,7 +653,7 @@ class TestGetWorkoutCommentAsUser(CommentMixin, ApiTestCaseMixin):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -666,6 +666,73 @@ class TestGetWorkoutCommentAsUser(CommentMixin, ApiTestCaseMixin):
         )
 
         self.assert_403(response)
+
+    def test_it_returns_404_when_comment_user_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        user_3: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        comment = self.create_comment(
+            user_3,
+            workout_cycling_user_2,
+            text_visibility=VisibilityLevel.PUBLIC,
+        )
+        user_3.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"/api/comments/{comment.short_id}",
+            content_type="application/json",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_404_with_message(
+            response,
+            f"workout comment not found (id: {comment.short_id})",
+        )
+
+    def test_it_returns_comment_when_workout_user_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        user_3: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        """
+        comment remains visible, just as for deleted workout
+        """
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        comment = self.create_comment(
+            user_3,
+            workout_cycling_user_2,
+            text_visibility=VisibilityLevel.PUBLIC,
+        )
+        user_2.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"/api/comments/{comment.short_id}",
+            content_type="application/json",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        data = json.loads(response.data.decode())
+        assert data["status"] == "success"
+        assert data["comment"] == jsonify_dict(comment.serialize(user_1))
 
     def test_it_returns_suspended_comment(
         self,
@@ -682,7 +749,7 @@ class TestGetWorkoutCommentAsUser(CommentMixin, ApiTestCaseMixin):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -697,7 +764,7 @@ class TestGetWorkoutCommentAsUser(CommentMixin, ApiTestCaseMixin):
         assert response.status_code == 200
         data = json.loads(response.data.decode())
         assert data["status"] == "success"
-        assert data["comment"] == jsonify_dict(comment.serialize())
+        assert data["comment"] == jsonify_dict(comment.serialize(user_1))
 
 
 class TestGetWorkoutCommentAsFollower(CommentMixin, ApiTestCaseMixin):
@@ -789,7 +856,7 @@ class TestGetWorkoutCommentAsFollower(CommentMixin, ApiTestCaseMixin):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.FOLLOWERS,
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -822,7 +889,7 @@ class TestGetWorkoutCommentAsFollower(CommentMixin, ApiTestCaseMixin):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PRIVATE,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -838,6 +905,77 @@ class TestGetWorkoutCommentAsFollower(CommentMixin, ApiTestCaseMixin):
             response,
             f"workout comment not found (id: {comment.short_id})",
         )
+
+    def test_it_returns_404_when_comment_user_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        user_3: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        user_1.send_follow_request_to(user_3)
+        user_3.approves_follow_request_from(user_1)
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        comment = self.create_comment(
+            user_3,
+            workout_cycling_user_2,
+            text_visibility=VisibilityLevel.FOLLOWERS,
+        )
+        user_3.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"/api/comments/{comment.short_id}",
+            content_type="application/json",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_404_with_message(
+            response,
+            f"workout comment not found (id: {comment.short_id})",
+        )
+
+    def test_it_returns_comment_when_workout_user_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        user_3: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        """
+        comment remains visible, just as for deleted workout
+        """
+        user_1.send_follow_request_to(user_3)
+        user_3.approves_follow_request_from(user_1)
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        comment = self.create_comment(
+            user_3,
+            workout_cycling_user_2,
+            text_visibility=VisibilityLevel.FOLLOWERS,
+        )
+        user_2.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"/api/comments/{comment.short_id}",
+            content_type="application/json",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        data = json.loads(response.data.decode())
+        assert data["status"] == "success"
+        assert data["comment"] == jsonify_dict(comment.serialize(user_1))
 
 
 class TestGetWorkoutCommentAsOwner(CommentMixin, ApiTestCaseMixin):
@@ -897,7 +1035,7 @@ class TestGetWorkoutCommentAsOwner(CommentMixin, ApiTestCaseMixin):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PRIVATE,
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -927,7 +1065,7 @@ class TestGetWorkoutCommentAsOwner(CommentMixin, ApiTestCaseMixin):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PRIVATE,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -995,7 +1133,7 @@ class TestGetWorkoutCommentAsUnauthenticatedUser(
             workout_cycling_user_1,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         db.session.commit()
         client = app.test_client()
 
@@ -1035,6 +1173,65 @@ class TestGetWorkoutCommentAsUnauthenticatedUser(
         assert data["status"] == "success"
         assert data["comment"] == jsonify_dict(comment.serialize())
 
+    def test_it_returns_404_when_comment_user_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        comment = self.create_comment(
+            user_1,
+            workout_cycling_user_2,
+            text_visibility=VisibilityLevel.PUBLIC,
+        )
+        user_1.suspends()
+        db.session.commit()
+        client = app.test_client()
+
+        response = client.get(
+            f"/api/comments/{comment.short_id}",
+            content_type="application/json",
+        )
+
+        self.assert_404_with_message(
+            response,
+            f"workout comment not found (id: {comment.short_id})",
+        )
+
+    def test_it_returns_comment_when_workout_user_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        """
+        comment remains visible, just as for deleted workout
+        """
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        comment = self.create_comment(
+            user_1,
+            workout_cycling_user_2,
+            text_visibility=VisibilityLevel.PUBLIC,
+        )
+        user_2.suspends()
+        db.session.commit()
+        client = app.test_client()
+
+        response = client.get(
+            f"/api/comments/{comment.short_id}",
+            content_type="application/json",
+        )
+
+        assert response.status_code == 200
+        data = json.loads(response.data.decode())
+        assert data["status"] == "success"
+        assert data["comment"] == jsonify_dict(comment.serialize())
+
     def test_expected_scope_is_workouts_read(
         self, app: Flask, user_1: User
     ) -> None:
@@ -1052,11 +1249,12 @@ class GetWorkoutCommentsTestCase(CommentMixin, ApiTestCaseMixin):
     @staticmethod
     def assert_comments_response(
         response: Response, expected_comments: List
-    ) -> None:
+    ) -> dict:
         data = json.loads(response.data.decode())
         assert response.status_code == 200
         assert "success" in data["status"]
         assert data["data"]["comments"] == expected_comments
+        return data
 
 
 class TestGetWorkoutCommentsAsUser(GetWorkoutCommentsTestCase):
@@ -1202,6 +1400,104 @@ class TestGetWorkoutCommentsAsUser(GetWorkoutCommentsTestCase):
 
         self.assert_comments_response(response, expected_comments=[])
 
+    def test_it_returns_comment_when_comment_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        user_3: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        comment = self.create_comment(
+            user_3,
+            workout_cycling_user_2,
+            text="some text",
+            text_visibility=VisibilityLevel.PUBLIC,
+        )
+        comment.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"/api/workouts/{workout_cycling_user_2.short_id}/comments",
+            content_type="application/json",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = self.assert_comments_response(
+            response,
+            expected_comments=[jsonify_dict(comment.serialize(user_1))],
+        )
+        # the text is not returned
+        assert data["data"]["comments"][0]["text"] is None
+        assert data["data"]["comments"][0]["suspended"] is True
+
+    def test_it_does_not_return_comment_when_comment_user_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        user_3: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        self.create_comment(
+            user_3,
+            workout_cycling_user_2,
+            text_visibility=VisibilityLevel.PUBLIC,
+        )
+        user_3.suspends()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"/api/workouts/{workout_cycling_user_2.short_id}/comments",
+            content_type="application/json",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_comments_response(response, expected_comments=[])
+
+    def test_it_returns_comment_with_multiple_mentions(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        user_3: User,
+        user_4: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        comment = self.create_comment(
+            user_1,
+            workout_cycling_user_2,
+            text=f"@{user_4.username} @{user_3.username} ",
+            text_visibility=VisibilityLevel.PUBLIC,
+            with_mentions=True,
+        )
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"/api/workouts/{workout_cycling_user_2.short_id}/comments",
+            content_type="application/json",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_comments_response(
+            response,
+            expected_comments=[jsonify_dict(comment.serialize(user_1))],
+        )
+
     def test_it_returns_403_when_user_is_suspended(
         self,
         app: Flask,
@@ -1217,7 +1513,7 @@ class TestGetWorkoutCommentsAsUser(GetWorkoutCommentsTestCase):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -1313,6 +1609,84 @@ class TestGetWorkoutCommentsAsFollower(GetWorkoutCommentsTestCase):
             expected_comments=[jsonify_dict(comment.serialize(user_1))],
         )
 
+    def test_it_returns_comment_when_comment_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        user_3: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        user_1.send_follow_request_to(user_3)
+        user_3.approves_follow_request_from(user_1)
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        comment = self.create_comment(
+            user_3,
+            workout_cycling_user_2,
+            text="some text",
+            text_visibility=VisibilityLevel.FOLLOWERS,
+        )
+        comment.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"/api/workouts/{workout_cycling_user_2.short_id}/comments",
+            content_type="application/json",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = self.assert_comments_response(
+            response,
+            expected_comments=[jsonify_dict(comment.serialize(user_1))],
+        )
+        # the text is not returned
+        assert data["data"]["comments"][0]["text"] is None
+        assert data["data"]["comments"][0]["suspended"] is True
+
+    def test_it_does_not_return_comment_when_comment_user_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        user_3: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        user_1.send_follow_request_to(user_3)
+        user_3.approves_follow_request_from(user_1)
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        # comment from suspended user
+        self.create_comment(
+            user_3,
+            workout_cycling_user_2,
+            text_visibility=VisibilityLevel.FOLLOWERS,
+        )
+        user_3.suspends()
+        # public comment for not suspended user
+        comment = self.create_comment(
+            user_1,
+            workout_cycling_user_2,
+            text_visibility=VisibilityLevel.PUBLIC,
+        )
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"/api/workouts/{workout_cycling_user_2.short_id}/comments",
+            content_type="application/json",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_comments_response(
+            response,
+            expected_comments=[jsonify_dict(comment.serialize(user_1))],
+        )
+
     def test_it_returns_403_when_user_is_suspended(
         self,
         app: Flask,
@@ -1330,7 +1704,7 @@ class TestGetWorkoutCommentsAsFollower(GetWorkoutCommentsTestCase):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.FOLLOWERS,
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -1386,6 +1760,42 @@ class TestGetWorkoutCommentsAsOwner(GetWorkoutCommentsTestCase):
             expected_comments=[jsonify_dict(comment.serialize(user_1))],
         )
 
+    def test_it_returns_comment_when_comment_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        text = "some text"
+        comment = self.create_comment(
+            user_1,
+            workout_cycling_user_2,
+            text=text,
+            text_visibility=VisibilityLevel.PUBLIC,
+        )
+        comment.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+
+        response = client.get(
+            f"/api/workouts/{workout_cycling_user_2.short_id}/comments",
+            content_type="application/json",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = self.assert_comments_response(
+            response,
+            expected_comments=[jsonify_dict(comment.serialize(user_1))],
+        )
+        # the text is returned
+        assert data["data"]["comments"][0]["text"] == text
+        assert data["data"]["comments"][0]["suspended"] is True
+
     def test_it_returns_403_when_user_is_suspended(
         self,
         app: Flask,
@@ -1402,7 +1812,7 @@ class TestGetWorkoutCommentsAsOwner(GetWorkoutCommentsTestCase):
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PRIVATE,
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -1415,6 +1825,110 @@ class TestGetWorkoutCommentsAsOwner(GetWorkoutCommentsTestCase):
         )
 
         self.assert_403(response)
+
+
+class TestGetWorkoutCommentsAsUserWithModerationRights(
+    GetWorkoutCommentsTestCase
+):
+    def test_it_does_not_return_comment_when_visibility_level_does_no_allow_it(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2_moderator: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        self.create_comment(
+            user_1,
+            workout_cycling_user_2,
+            text_visibility=VisibilityLevel.FOLLOWERS,
+        )
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2_moderator.email
+        )
+
+        response = client.get(
+            f"/api/workouts/{workout_cycling_user_2.short_id}/comments",
+            content_type="application/json",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_comments_response(response, expected_comments=[])
+
+    def test_it_returns_comment_when_comment_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2_moderator: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        text = "some text"
+        comment = self.create_comment(
+            user_1,
+            workout_cycling_user_2,
+            text=text,
+            text_visibility=VisibilityLevel.PUBLIC,
+        )
+        comment.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2_moderator.email
+        )
+
+        response = client.get(
+            f"/api/workouts/{workout_cycling_user_2.short_id}/comments",
+            content_type="application/json",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = self.assert_comments_response(
+            response,
+            expected_comments=[
+                jsonify_dict(comment.serialize(user_2_moderator))
+            ],
+        )
+        # the text is returned since user is a moderator
+        assert data["data"]["comments"][0]["text"] == text
+        assert data["data"]["comments"][0]["suspended"] is True
+
+    def test_it_returns_comment_when_comment_user_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2_moderator: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        comment = self.create_comment(
+            user_1,
+            workout_cycling_user_2,
+            text_visibility=VisibilityLevel.PUBLIC,
+        )
+        user_1.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2_moderator.email
+        )
+
+        response = client.get(
+            f"/api/workouts/{workout_cycling_user_2.short_id}/comments",
+            content_type="application/json",
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        data = self.assert_comments_response(
+            response,
+            expected_comments=[
+                jsonify_dict(comment.serialize(user_2_moderator))
+            ],
+        )
+        # the text is returned
+        assert data["data"]["comments"][0]["text"] is not None
 
 
 class TestGetWorkoutCommentsAsUnauthenticatedUser(GetWorkoutCommentsTestCase):
@@ -1471,8 +1985,64 @@ class TestGetWorkoutCommentsAsUnauthenticatedUser(GetWorkoutCommentsTestCase):
 
         self.assert_comments_response(
             response,
-            expected_comments=[jsonify_dict(comment.serialize(user_1))],
+            expected_comments=[jsonify_dict(comment.serialize())],
         )
+
+    def test_it_returns_comment_when_comment_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        comment = self.create_comment(
+            user_1,
+            workout_cycling_user_2,
+            text="some text",
+            text_visibility=VisibilityLevel.PUBLIC,
+        )
+        comment.suspends()
+        db.session.commit()
+        client = app.test_client()
+
+        response = client.get(
+            f"/api/workouts/{workout_cycling_user_2.short_id}/comments",
+            content_type="application/json",
+        )
+
+        data = self.assert_comments_response(
+            response,
+            expected_comments=[jsonify_dict(comment.serialize())],
+        )
+        # the text is not returned
+        assert data["data"]["comments"][0]["text"] is None
+        assert data["data"]["comments"][0]["suspended"] is True
+
+    def test_it_does_not_return_comment_when_comment_user_is_suspended(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        self.create_comment(
+            user_1,
+            workout_cycling_user_2,
+            text_visibility=VisibilityLevel.PUBLIC,
+        )
+        user_1.suspends()
+        client = app.test_client()
+
+        response = client.get(
+            f"/api/workouts/{workout_cycling_user_2.short_id}/comments",
+            content_type="application/json",
+        )
+
+        self.assert_comments_response(response, expected_comments=[])
 
 
 class TestGetWorkoutComments(GetWorkoutCommentsTestCase):
@@ -1492,7 +2062,7 @@ class TestGetWorkoutComments(GetWorkoutCommentsTestCase):
                 workout_cycling_user_2,
                 text_visibility=VisibilityLevel.PUBLIC,
             )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -1750,7 +2320,7 @@ class TestDeleteWorkoutComment(ApiTestCaseMixin, CommentMixin):
             workout_cycling_user_1,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -2001,7 +2571,7 @@ class TestPatchWorkoutComment(ApiTestCaseMixin, CommentMixin):
             workout_cycling_user_1,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -2272,7 +2842,7 @@ class TestPostWorkoutCommentSuspensionAppeal(
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
@@ -2307,7 +2877,7 @@ class TestPostWorkoutCommentSuspensionAppeal(
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         self.create_report_comment_action(user_2_admin, user_1, comment)
         db.session.commit()
         client, auth_token = self.get_test_client_and_auth_token(
@@ -2337,7 +2907,7 @@ class TestPostWorkoutCommentSuspensionAppeal(
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         action = self.create_report_comment_action(
             user_2_admin, user_1, comment
         )
@@ -2379,7 +2949,7 @@ class TestPostWorkoutCommentSuspensionAppeal(
             workout_cycling_user_2,
             text_visibility=VisibilityLevel.PUBLIC,
         )
-        comment.suspended_at = datetime.now(timezone.utc)
+        comment.suspends()
         action = self.create_report_comment_action(
             user_2_admin, user_1, comment
         )
