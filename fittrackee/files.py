@@ -122,9 +122,21 @@ def check_image_size(size: tuple[int, int]) -> None:
 
 def get_image_without_exif(image: "Image.Image") -> "Image.Image":
     check_image_size(image.size)
-    image_without_exif = Image.new(image.mode, image.size)
-    image_without_exif.putdata(image.get_flattened_data())
-    return image_without_exif
+    image.load()
+    for key in (
+        "exif",
+        "exif_transpose_operations",
+        "xmp",
+        "comment",
+        "photoshop",
+    ):
+        image.info.pop(key, None)
+    if hasattr(image, "text"):
+        image.text.clear()
+    exif = image.getexif()
+    if exif:
+        exif.clear()
+    return image
 
 
 def get_image_from_file_storage_without_exif(
