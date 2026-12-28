@@ -79,7 +79,7 @@ class TestMediaGet(MediaTestCase):
             f"media/{user_1.id}/{media.thumbnail}",
         )
 
-    def test_it_returns_404_if_map_file_is_not_visible_for_unauthenticated_user(  # noqa
+    def test_it_returns_404_if_media_is_not_visible_for_unauthenticated_user(
         self,
         app: "Flask",
         user_1: "User",
@@ -101,7 +101,7 @@ class TestMediaGet(MediaTestCase):
         mock.assert_not_called()
         self.assert_media_not_found(response)
 
-    def test_it_returns_404_if_map_file_is_not_visible_for_authenticated_user(
+    def test_it_returns_404_if_media_is_not_visible_for_authenticated_user(
         self,
         app: "Flask",
         user_1: "User",
@@ -192,6 +192,58 @@ class TestMediaGet(MediaTestCase):
             )
 
         self.assert_media_not_found(response)
+
+    def test_it_returns_404_when_user_is_suspended(
+        self,
+        app: "Flask",
+        user_1: "User",
+        workout_cycling_user_1: "Workout",
+    ) -> None:
+        media = self.create_media(user_1, workout_id=workout_cycling_user_1.id)
+        workout_cycling_user_1.workout_visibility = VisibilityLevel.PUBLIC
+        workout_cycling_user_1.media_visibility = VisibilityLevel.PUBLIC
+        user_1.suspends()
+        db.session.commit()
+        client = app.test_client()
+
+        with patch(
+            "fittrackee.media.routes.send_from_directory",
+            return_value="file",
+        ) as mock:
+            response = client.get(
+                self.route.format(filename=media.file_name),
+            )
+
+        mock.assert_not_called()
+        self.assert_media_not_found(response)
+
+    def test_it_returns_media_from_suspended_user_when_auth_user_has_admin_rights(  # noqa
+        self,
+        app: "Flask",
+        user_1: "User",
+        workout_cycling_user_1: "Workout",
+        user_2_moderator: "User",
+    ) -> None:
+        media = self.create_media(user_1, workout_id=workout_cycling_user_1.id)
+        workout_cycling_user_1.workout_visibility = VisibilityLevel.PUBLIC
+        workout_cycling_user_1.media_visibility = VisibilityLevel.PUBLIC
+        user_1.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2_moderator.email
+        )
+
+        with patch(
+            "fittrackee.media.routes.send_from_directory",
+            return_value="file",
+        ) as mock:
+            response = client.get(
+                self.route.format(filename=media.file_name),
+                headers={"X-CSRF-TOKEN": auth_token},
+            )
+
+        mock.assert_called_once()
+        assert response.status_code == 200
 
     def test_expected_scope_is_media_read(
         self, app: "Flask", user_1: "User"
