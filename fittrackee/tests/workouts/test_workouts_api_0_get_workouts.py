@@ -85,7 +85,7 @@ class TestGetWorkouts(WorkoutApiTestCaseMixin):
             == data["data"]["workouts"][0]["workout_date"]
         )
         assert data["data"]["workouts"][0]["user"] == jsonify_dict(
-            user_1.serialize()
+            user_1.serialize(current_user=user_1)
         )
         assert data["data"]["workouts"][0]["sport_id"] == sport_2_running.id
         assert data["data"]["workouts"][0]["distance"] == 12.0
@@ -101,7 +101,7 @@ class TestGetWorkouts(WorkoutApiTestCaseMixin):
             == data["data"]["workouts"][1]["workout_date"]
         )
         assert data["data"]["workouts"][1]["user"] == jsonify_dict(
-            user_1.serialize()
+            user_1.serialize(current_user=user_1)
         )
         assert data["data"]["workouts"][1]["sport_id"] == sport_1_cycling.id
         assert data["data"]["workouts"][1]["distance"] == 10.0

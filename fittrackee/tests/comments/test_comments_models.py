@@ -202,7 +202,7 @@ class TestWorkoutCommentModelSerializeForCommentOwner(
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "workout_id": workout_cycling_user_1.short_id,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -231,7 +231,7 @@ class TestWorkoutCommentModelSerializeForCommentOwner(
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "workout_id": None,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -259,7 +259,7 @@ class TestWorkoutCommentModelSerializeForCommentOwner(
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "workout_id": None,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -291,7 +291,7 @@ class TestWorkoutCommentModelSerializeForCommentOwner(
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_1),
             "workout_id": None,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -372,7 +372,7 @@ class TestWorkoutCommentModelSerializeForFollower(CommentMixin):
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_2),
             "workout_id": workout_cycling_user_1.short_id,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -406,7 +406,7 @@ class TestWorkoutCommentModelSerializeForFollower(CommentMixin):
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_2),
             "workout_id": None,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -463,7 +463,7 @@ class TestWorkoutCommentModelSerializeForUser(CommentMixin):
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_2),
             "workout_id": workout_cycling_user_1.short_id,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -496,7 +496,7 @@ class TestWorkoutCommentModelSerializeForUser(CommentMixin):
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_2),
             "workout_id": None,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -527,7 +527,7 @@ class TestWorkoutCommentModelSerializeForUser(CommentMixin):
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_2),
             "workout_id": None,
             "text": comment.text,
             "text_html": comment.text,  # no mention
@@ -604,7 +604,7 @@ class TestWorkoutCommentModelSerializeForModerator(CommentMixin):
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_3.serialize(),
+            "user": user_3.serialize(current_user=user_1_moderator),
             "workout_id": workout_cycling_user_2.short_id,
             "text": comment.text,
             "text_html": comment.handle_mentions()[0],
@@ -640,7 +640,7 @@ class TestWorkoutCommentModelSerializeForModerator(CommentMixin):
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_3.serialize(),
+            "user": user_3.serialize(current_user=user_1_moderator),
             "workout_id": workout_cycling_user_2.short_id,
             "text": None,
             "text_html": None,
@@ -697,7 +697,7 @@ class TestWorkoutCommentModelSerializeForAdmin(CommentMixin):
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_3.serialize(),
+            "user": user_3.serialize(current_user=user_1_admin),
             "workout_id": workout_cycling_user_2.short_id,
             "text": comment.text,
             "text_html": comment.handle_mentions()[0],
@@ -989,7 +989,7 @@ class TestWorkoutCommentModelSerializeForMentionedUser(CommentMixin):
 
         assert serialized_comment == {
             "id": comment.short_id,
-            "user": user_1.serialize(),
+            "user": user_1.serialize(current_user=user_2),
             "workout_id": workout_cycling_user_1.short_id,
             "text": comment.text,
             "text_html": comment.handle_mentions()[0],

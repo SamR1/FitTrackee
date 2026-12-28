@@ -288,7 +288,7 @@ class Comment(BaseModel):
 
         return {
             "id": self.short_id,
-            "user": self.user.serialize(),
+            "user": self.user.serialize(current_user=user),
             "workout_id": (
                 self.workout.short_id
                 if self.workout

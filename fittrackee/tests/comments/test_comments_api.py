@@ -697,7 +697,7 @@ class TestGetWorkoutCommentAsUser(CommentMixin, ApiTestCaseMixin):
         assert response.status_code == 200
         data = json.loads(response.data.decode())
         assert data["status"] == "success"
-        assert data["comment"] == jsonify_dict(comment.serialize())
+        assert data["comment"] == jsonify_dict(comment.serialize(user_1))
 
 
 class TestGetWorkoutCommentAsFollower(CommentMixin, ApiTestCaseMixin):
@@ -1471,7 +1471,7 @@ class TestGetWorkoutCommentsAsUnauthenticatedUser(GetWorkoutCommentsTestCase):
 
         self.assert_comments_response(
             response,
-            expected_comments=[jsonify_dict(comment.serialize(user_1))],
+            expected_comments=[jsonify_dict(comment.serialize())],
         )
 
 

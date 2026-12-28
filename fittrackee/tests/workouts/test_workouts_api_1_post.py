@@ -41,7 +41,7 @@ def assert_workout_data_with_gpx(data: Dict, user: User) -> None:
         == data["data"]["workouts"][0]["workout_date"]
     )
     assert data["data"]["workouts"][0]["user"] == jsonify_dict(
-        user.serialize()
+        user.serialize(current_user=user)
     )
     assert 1 == data["data"]["workouts"][0]["sport_id"]
     assert "0:04:10" == data["data"]["workouts"][0]["duration"]
@@ -118,7 +118,7 @@ def assert_workout_data_with_gpx_segments(data: Dict, user: User) -> None:
         == data["data"]["workouts"][0]["workout_date"]
     )
     assert data["data"]["workouts"][0]["user"] == jsonify_dict(
-        user.serialize()
+        user.serialize(current_user=user)
     )
     assert 1 == data["data"]["workouts"][0]["sport_id"]
     assert "0:04:10" == data["data"]["workouts"][0]["duration"]
@@ -203,7 +203,7 @@ def assert_workout_data_wo_gpx(data: Dict, user: User) -> None:
         == "Tue, 15 May 2018 14:05:00 GMT"
     )
     assert data["data"]["workouts"][0]["user"] == jsonify_dict(
-        user.serialize()
+        user.serialize(current_user=user)
     )
     assert data["data"]["workouts"][0]["sport_id"] == 1
     assert data["data"]["workouts"][0]["duration"] == "1:00:00"
@@ -1712,7 +1712,7 @@ class TestPostWorkoutWithZipArchive(
                 == data["data"]["workouts"][0]["workout_date"]
             )
             assert data["data"]["workouts"][0]["user"] == jsonify_dict(
-                user_1.serialize()
+                user_1.serialize(current_user=user_1)
             )
             assert 1 == data["data"]["workouts"][0]["sport_id"]
             assert "0:04:10" == data["data"]["workouts"][0]["duration"]

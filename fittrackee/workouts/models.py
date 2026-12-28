@@ -925,7 +925,7 @@ class Workout(BaseModel):
             and additional_data
         )
         workout["suspended"] = is_workout_suspended
-        workout["user"] = self.user.serialize()
+        workout["user"] = self.user.serialize(current_user=user)
 
         if is_owner or for_report:
             workout["suspended_at"] = self.suspended_at
