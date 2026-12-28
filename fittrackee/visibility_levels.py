@@ -41,7 +41,7 @@ def can_view(
     ):
         return True
 
-    if owner.suspended_at:
+    if owner.suspended_at and (not user or not user.has_moderator_rights):
         return False
 
     if (

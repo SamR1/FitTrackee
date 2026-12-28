@@ -3428,6 +3428,54 @@ class TestGetUserLatestWorkouts(ApiTestCaseMixin, ReportMixin, CommentMixin):
         assert "success" in data["status"]
         assert data["data"]["workouts"] == []
 
+    def test_it_returns_workout_when_auth_user_has_moderation_rights(
+        self,
+        app: Flask,
+        user_1_moderator: User,
+        user_2: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.PUBLIC
+        user_2.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1_moderator.email
+        )
+
+        response = client.get(
+            self.route.format(username=user_2.username),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        data = json.loads(response.data.decode())
+        assert len(data["data"]["workouts"]) == 1
+
+    def test_it_does_not_return_workout_when_visibility_does_not_allow_it(
+        self,
+        app: Flask,
+        user_1_moderator: User,
+        user_2: User,
+        sport_1_cycling: Sport,
+        workout_cycling_user_2: Workout,
+    ) -> None:
+        workout_cycling_user_2.workout_visibility = VisibilityLevel.FOLLOWERS
+        user_2.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1_moderator.email
+        )
+
+        response = client.get(
+            self.route.format(username=user_2.username),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        data = json.loads(response.data.decode())
+        assert data["data"]["workouts"] == []
+
     def test_it_returns_only_public_workout_when_user_is_not_authenticated(
         self,
         app: Flask,

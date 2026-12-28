@@ -170,6 +170,53 @@ class TestGetWorkout(GenericWorkoutTestCase):
 
         self.assert_403(response)
 
+    def test_it_returns_suspended_workout_when_auth_user_has_moderation_rights(
+        self,
+        app: Flask,
+        user_1: User,
+        workout_cycling_user_1: Workout,
+        user_2_moderator: User,
+    ) -> None:
+        """
+        visibility levels allows moderator to access workout
+        """
+        workout_cycling_user_1.workout_visibility = VisibilityLevel.PUBLIC
+        user_1.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2_moderator.email
+        )
+
+        response = client.get(
+            self.route.format(workout_uuid=workout_cycling_user_1.short_id),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_workout_is_found(
+            response, workout_cycling_user_1, user_2_moderator
+        )
+
+    def test_it_does_not_return_suspended_workout_when_visibilities_do_not_allow_it(  # noqa
+        self,
+        app: Flask,
+        user_1: User,
+        workout_cycling_user_1: Workout,
+        user_2_moderator: User,
+    ) -> None:
+        workout_cycling_user_1.workout_visibility = VisibilityLevel.FOLLOWERS
+        user_1.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2_moderator.email
+        )
+
+        response = client.get(
+            self.route.format(workout_uuid=workout_cycling_user_1.short_id),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_workout_is_not_found(response)
+
 
 class TestGetWorkoutAsWorkoutOwner(GenericWorkoutTestCase):
     def test_it_returns_owner_workout(
@@ -604,6 +651,77 @@ class TestGetWorkoutGeoJson(GetWorkoutGeoJSONTestCase):
 
         self.assert_403(response)
         open_mock.assert_not_called()
+
+    def test_it_returns_suspended_workout_geojson_when_auth_user_has_moderation_rights(  # noqa
+        self,
+        app: Flask,
+        user_1: User,
+        workout_cycling_user_1_with_coordinates: Workout,
+        workout_cycling_user_1_segment_0_with_coordinates: WorkoutSegment,
+        user_2_moderator: User,
+    ) -> None:
+        """
+        visibility levels allows moderator to access workout
+        """
+        workout_cycling_user_1_with_coordinates.workout_visibility = (
+            VisibilityLevel.PUBLIC
+        )
+        workout_cycling_user_1_with_coordinates.analysis_visibility = (
+            VisibilityLevel.PUBLIC
+        )
+        workout_cycling_user_1_with_coordinates.map_visibility = (
+            VisibilityLevel.PUBLIC
+        )
+        user_1.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2_moderator.email
+        )
+
+        response = client.get(
+            self.route.format(
+                workout_uuid=workout_cycling_user_1_with_coordinates.short_id
+            ),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_it_returns_geojson(
+            response, workout_cycling_user_1_segment_0_with_coordinates
+        )
+
+    def test_it_does_not_return_suspended_workout_geojson_when_visibility_do_not_allow_it(  # noqa
+        self,
+        app: Flask,
+        user_1: User,
+        workout_cycling_user_1_with_coordinates: Workout,
+        workout_cycling_user_1_segment_0_with_coordinates: WorkoutSegment,
+        user_2_moderator: User,
+    ) -> None:
+        workout_cycling_user_1_with_coordinates.workout_visibility = (
+            VisibilityLevel.FOLLOWERS
+        )
+        workout_cycling_user_1_with_coordinates.analysis_visibility = (
+            VisibilityLevel.FOLLOWERS
+        )
+        workout_cycling_user_1_with_coordinates.map_visibility = (
+            VisibilityLevel.FOLLOWERS
+        )
+        user_1.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2_moderator.email
+        )
+
+        response = client.get(
+            self.route.format(
+                workout_uuid=workout_cycling_user_1_with_coordinates.short_id
+            ),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_workout_for_geojson_is_not_found(
+            response, workout_cycling_user_1_with_coordinates.short_id
+        )
 
 
 class TestGetWorkoutGeoJsonAsWorkoutOwner(GetWorkoutGeoJSONTestCase):
@@ -1465,6 +1583,78 @@ class TestGetWorkoutChartData(GetWorkoutChartDataTestCase):
         )
 
         self.assert_403(response)
+
+    def test_it_returns_suspended_workout_chart_data_when_auth_user_has_moderation_rights(  # noqa
+        self,
+        app: Flask,
+        user_1: User,
+        user_2_moderator: User,
+        workout_cycling_user_1_with_coordinates: Workout,
+        workout_cycling_user_1_segment_0_with_coordinates: WorkoutSegment,
+        workout_cycling_user_1_segment_0_chart_data_wo_hr_and_wo_coords: List[
+            Dict
+        ],
+    ) -> None:
+        """
+        visibility levels allows moderator to access workout
+        """
+        workout_cycling_user_1_with_coordinates.workout_visibility = (
+            VisibilityLevel.PUBLIC
+        )
+        workout_cycling_user_1_with_coordinates.analysis_visibility = (
+            VisibilityLevel.PUBLIC
+        )
+        user_1.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2_moderator.email
+        )
+
+        response = client.get(
+            self.route.format(
+                workout_uuid=workout_cycling_user_1_with_coordinates.short_id
+            ),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_it_returns_chart_data(
+            response,
+            workout_cycling_user_1_segment_0_chart_data_wo_hr_and_wo_coords,
+        )
+
+    def test_it_does_not_return_suspended_workout_chart_data_when_visibilities_do_not_allow_it(  # noqa
+        self,
+        app: Flask,
+        user_1: User,
+        user_2_moderator: User,
+        workout_cycling_user_1_with_coordinates: Workout,
+        workout_cycling_user_1_segment_0_with_coordinates: WorkoutSegment,
+        workout_cycling_user_1_segment_0_chart_data_wo_hr_and_wo_coords: List[
+            Dict
+        ],
+    ) -> None:
+        workout_cycling_user_1_with_coordinates.workout_visibility = (
+            VisibilityLevel.FOLLOWERS
+        )
+        workout_cycling_user_1_with_coordinates.analysis_visibility = (
+            VisibilityLevel.FOLLOWERS
+        )
+        user_1.suspends()
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2_moderator.email
+        )
+
+        response = client.get(
+            self.route.format(
+                workout_uuid=workout_cycling_user_1_with_coordinates.short_id
+            ),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_workout_for_chart_data_is_not_found(
+            response, workout_cycling_user_1_with_coordinates.short_id
+        )
 
 
 class TestGetWorkoutChartDataAsWorkoutOwner(GetWorkoutChartDataTestCase):

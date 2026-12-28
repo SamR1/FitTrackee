@@ -1515,7 +1515,7 @@ def get_user_sanctions(
 @users_blueprint.route("/users/<user_name>/workouts", methods=["GET"])
 @require_auth(scopes=["workouts:read"], optional_auth_user=True)
 def get_user_latest_workouts(
-    auth_user: User, user_name: str
+    auth_user: User | None, user_name: str
 ) -> Union[Dict, HttpResponse]:
     """
     Get user last 5 visible workouts.
@@ -1656,7 +1656,9 @@ def get_user_latest_workouts(
     if not user:
         appLog.error(f"Error: user {user_name} not found")
         return UserNotFoundErrorResponse()
-    if user.suspended_at:
+    if user.suspended_at and (
+        not auth_user or not auth_user.has_moderator_rights
+    ):
         return {"status": "success", "data": {"workouts": []}}
 
     workouts_query = Workout.query.filter(
