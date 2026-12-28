@@ -911,6 +911,36 @@ class TestGetTileProviders(ApiTestCaseMixin):
             ]
         }
 
+    def test_it_returns_available_tile_providers_when_auth_user_is_suspended(
+        self,
+        app_with_multiple_tile_servers_enabled: "Flask",
+        suspended_user: "User",
+    ) -> None:
+        client, auth_token = self.get_test_client_and_auth_token(
+            app_with_multiple_tile_servers_enabled, suspended_user.email
+        )
+        tile_providers = app_with_multiple_tile_servers_enabled.config[
+            "TILE_PROVIDERS"
+        ]
+
+        response = client.get(
+            self.route,
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        data = json.loads(response.data.decode())
+        assert len(data["data"]["tile_providers"]) == 3
+        assert data["data"]["tile_providers"][0] == {
+            "attribution": tile_providers["osm"].attribution,
+            "default": False,
+            "default_for_user": True,
+            "id": "osm",
+            "enabled": True,
+            "name": tile_providers["osm"].name,
+            "link": tile_providers["osm"].link,
+        }
+
     def test_expected_scope_is_application_read(
         self, app: "Flask", user_1: "User"
     ) -> None:
