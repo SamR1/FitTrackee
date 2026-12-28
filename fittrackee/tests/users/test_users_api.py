@@ -1794,6 +1794,67 @@ class TestGetUserPicture(ApiTestCaseMixin):
 
         self.assert_404_with_entity(response, "user")
 
+    def test_it_does_not_return_picture_when_user_is_suspended(
+        self, app: Flask, suspended_user: User
+    ) -> None:
+        suspended_user.picture = f"pictures/{suspended_user.id}/image.png"
+        client = app.test_client()
+
+        with patch(
+            "fittrackee.users.users.send_file",
+            return_value="file",
+        ) as send_file_mock:
+            response = client.get(
+                f"/api/users/{suspended_user.username}/picture"
+            )
+
+        send_file_mock.assert_not_called()
+        self.assert_404_with_message(response, "No picture.")
+
+    def test_it_returns_picture_when_auth_user_is_suspended_user(
+        self, app: Flask, suspended_user: User
+    ) -> None:
+        suspended_user.picture = f"pictures/{suspended_user.id}/image.png"
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, suspended_user.email
+        )
+
+        with patch(
+            "fittrackee.users.users.send_file",
+            return_value="file",
+        ) as send_file_mock:
+            response = client.get(
+                f"/api/users/{suspended_user.username}/picture",
+                headers={"X-CSRF-TOKEN": auth_token},
+            )
+
+        assert response.status_code == 200
+        send_file_mock.assert_called_once_with(
+            f"{app.config['UPLOAD_FOLDER']}/{suspended_user.picture}"
+        )
+
+    def test_it_returns_picture_when_auth_user_has_moderation_rights(
+        self, app: Flask, suspended_user: User, user_2_moderator: User
+    ) -> None:
+        suspended_user.picture = f"pictures/{suspended_user.id}/image.png"
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_2_moderator.email
+        )
+
+        with patch(
+            "fittrackee.users.users.send_file",
+            return_value="file",
+        ) as send_file_mock:
+            response = client.get(
+                f"/api/users/{suspended_user.username}/picture",
+                headers={"X-CSRF-TOKEN": auth_token},
+            )
+
+        assert response.status_code == 200
+        send_file_mock.assert_called_once_with(
+            f"{app.config['UPLOAD_FOLDER']}/{suspended_user.picture}"
+        )
+
 
 class TestUpdateUser(ReportMixin, ApiTestCaseMixin):
     def test_it_returns_error_if_auth_user_has_no_admin_rights(

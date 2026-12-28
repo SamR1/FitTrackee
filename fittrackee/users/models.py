@@ -887,12 +887,18 @@ class User(BaseModel):
                 else UserRole(current_user.role)
             )
 
+        can_see_picture = (
+            role == UserRole.AUTH_USER
+            or not self.suspended_at
+            or has_moderator_rights(role)
+        )
+
         serialized_user: Dict = {
             "created_at": self.created_at,
             "followers": self.followers.count(),
             "following": self.following.count(),
             "nb_workouts": self.workouts_count,
-            "picture": self.picture is not None,
+            "picture": self.picture is not None and can_see_picture,
             "role": UserRole(self.role).name.lower(),
             "suspended_at": self.suspended_at,
             "username": self.username,

@@ -141,13 +141,15 @@ class UserModelAssertMixin:
         assert "suspension_report_id" not in serialized_user
 
     @staticmethod
-    def assert_user_profile(serialized_user: Dict, user: User) -> None:
+    def assert_user_profile(
+        serialized_user: Dict, user: User, picture: bool = False
+    ) -> None:
         assert serialized_user["bio"] == user.bio
         assert serialized_user["birth_date"] == user.birth_date
         assert serialized_user["first_name"] == user.first_name
         assert serialized_user["last_name"] == user.last_name
         assert serialized_user["location"] == user.location
-        assert serialized_user["picture"] is False
+        assert serialized_user["picture"] is picture
 
     @staticmethod
     def assert_workouts_keys_are_not_present(serialized_user: Dict) -> None:
@@ -209,6 +211,24 @@ class TestUserSerializeAsAuthUser(UserModelAssertMixin):
 
         self.assert_user_profile(serialized_user, user_1)
         assert "blocked" not in serialized_user
+
+    def test_it_returns_picture_as_true_when_user_has_picture(
+        self, app: Flask, user_1: User
+    ) -> None:
+        user_1.picture = f"pictures/{user_1.id}/image.png"
+        serialized_user = user_1.serialize(current_user=user_1, light=False)
+
+        assert serialized_user["picture"] is True
+
+    def test_it_returns_picture_as_true_when_user_has_picture_and_is_suspended(
+        self, app: Flask, suspended_user: User
+    ) -> None:
+        suspended_user.picture = f"pictures/{suspended_user.id}/image.png"
+        serialized_user = suspended_user.serialize(
+            current_user=suspended_user, light=False
+        )
+
+        assert serialized_user["picture"] is True
 
     def test_it_returns_user_preferences(
         self, app: Flask, user_1: User
@@ -569,6 +589,16 @@ class TestUserSerializeAsAdmin(UserModelAssertMixin, ReportMixin):
         self.assert_user_profile(serialized_user, user_1_admin)
         assert serialized_user["blocked"] is False
 
+    def test_it_returns_picture_as_true_when_user_has_picture_and_is_suspended(
+        self, app: Flask, suspended_user: User, user_2_admin: User
+    ) -> None:
+        suspended_user.picture = f"pictures/{suspended_user.id}/image.png"
+        serialized_user = suspended_user.serialize(
+            current_user=user_2_admin, light=False
+        )
+
+        assert serialized_user["picture"] is True
+
     def test_it_does_not_return_user_preferences(
         self, app: Flask, user_1_admin: User, user_2: User
     ) -> None:
@@ -644,6 +674,16 @@ class TestUserSerializeAsModerator(UserModelAssertMixin, ReportMixin):
         self.assert_user_profile(serialized_user, user_1_moderator)
         assert serialized_user["blocked"] is False
 
+    def test_it_returns_picture_as_true_when_user_has_picture_and_is_suspended(
+        self, app: Flask, suspended_user: User, user_2_moderator: User
+    ) -> None:
+        suspended_user.picture = f"pictures/{suspended_user.id}/image.png"
+        serialized_user = suspended_user.serialize(
+            current_user=user_2_moderator, light=False
+        )
+
+        assert serialized_user["picture"] is True
+
     def test_it_does_not_return_user_preferences(
         self, app: Flask, user_1_moderator: User, user_2: User
     ) -> None:
@@ -717,6 +757,16 @@ class TestUserSerializeAsUser(UserModelAssertMixin):
         self.assert_user_profile(serialized_user, user_1)
         assert serialized_user["blocked"] is False
 
+    def test_it_returns_picture_as_false_when_user_has_picture_and_is_suspended(  # noqa
+        self, app: Flask, suspended_user: User, user_2: User
+    ) -> None:
+        suspended_user.picture = f"pictures/{suspended_user.id}/image.png"
+        serialized_user = suspended_user.serialize(
+            current_user=user_2, light=False
+        )
+
+        assert serialized_user["picture"] is False
+
     def test_it_does_not_return_user_preferences(
         self, app: Flask, user_1: User, user_2: User
     ) -> None:
@@ -760,11 +810,27 @@ class TestUserSerializeAsUnauthenticatedUser(UserModelAssertMixin):
             "followers": user_1.followers.count(),
             "following": user_1.following.count(),
             "nb_workouts": user_1.workouts_count,
-            "picture": user_1.picture is not None,
+            "picture": False,
             "role": UserRole(user_1.role).name.lower(),
             "suspended_at": user_1.suspended_at,
             "username": user_1.username,
         }
+
+    def test_it_returns_picture_as_true_when_user_has_picture(
+        self, app: Flask, user_1: User
+    ) -> None:
+        user_1.picture = f"pictures/{user_1.id}/image.png"
+        serialized_user = user_1.serialize(light=False)
+
+        assert serialized_user["picture"] is True
+
+    def test_it_returns_picture_as_false_when_user_has_picture_and_is_suspended(  # noqa
+        self, app: Flask, suspended_user: User, user_2: User
+    ) -> None:
+        suspended_user.picture = f"pictures/{suspended_user.id}/image.png"
+        serialized_user = suspended_user.serialize(light=False)
+
+        assert serialized_user["picture"] is False
 
 
 class TestInactiveUserSerialize(UserModelAssertMixin):
@@ -2506,7 +2572,7 @@ class TestUserLightSerializer(UserModelAssertMixin):
             "is_active": True,
             "is_followed_by": user_2.is_followed_by(user_1_admin),
             "nb_workouts": user_2.workouts_count,
-            "picture": user_2.picture is not None,
+            "picture": False,
             "role": UserRole(user_2.role).name.lower(),
             "suspended_at": None,
             "username": user_2.username,
@@ -2529,7 +2595,7 @@ class TestUserLightSerializer(UserModelAssertMixin):
             "is_active": True,
             "is_followed_by": user_2.is_followed_by(user_1_admin),
             "nb_workouts": user_2.workouts_count,
-            "picture": user_2.picture is not None,
+            "picture": False,
             "role": UserRole(user_2.role).name.lower(),
             "suspended_at": None,
             "username": user_2.username,
@@ -2548,7 +2614,7 @@ class TestUserLightSerializer(UserModelAssertMixin):
             "follows": user_2.follows(user_1),
             "is_followed_by": user_2.is_followed_by(user_1),
             "nb_workouts": user_2.workouts_count,
-            "picture": user_2.picture is not None,
+            "picture": False,
             "role": UserRole(user_2.role).name.lower(),
             "suspended_at": user_2.suspended_at,
             "username": user_2.username,
@@ -2564,7 +2630,7 @@ class TestUserLightSerializer(UserModelAssertMixin):
             "followers": user_2.followers.count(),
             "following": user_2.following.count(),
             "nb_workouts": user_2.workouts_count,
-            "picture": user_2.picture is not None,
+            "picture": False,
             "role": UserRole(user_2.role).name.lower(),
             "suspended_at": user_2.suspended_at,
             "username": user_2.username,
