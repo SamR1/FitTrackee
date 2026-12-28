@@ -3025,6 +3025,11 @@ def update_workout(
     """
     Update a workout.
 
+    Depending on the values provided, visibility levels may be recalculated.
+    For example, for a workout with all visibility levels set to ``public``, if
+    only ``workout_visibility`` is provided with value ``followers_only``, the
+    other visibility levels are updated to ``followers_only``.
+
     **Scope**: ``workouts:write``
 
     **Example request**:
