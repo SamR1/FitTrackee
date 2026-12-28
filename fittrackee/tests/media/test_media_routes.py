@@ -364,7 +364,7 @@ class TestMediaApiPost(MediaTestCase):
 
         with (
             open(file_path, "rb") as image_file,
-            patch("fittrackee.files.MAX_IMAGE_PIXELS", max_image_pixels),
+            patch("fittrackee.files.MEDIA_MAX_IMAGE_PIXELS", max_image_pixels),
         ):
             response = client.post(
                 self.route,

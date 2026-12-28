@@ -1,11 +1,10 @@
 import os
-from typing import IO, TYPE_CHECKING, Dict, Union, cast
+from typing import IO, TYPE_CHECKING, Dict, Union
 from uuid import uuid4
 
 import magic
 from flask import current_app
 from PIL import Image
-from PIL.Image import MAX_IMAGE_PIXELS
 from werkzeug.utils import secure_filename
 
 from .exceptions import FileException, ImageMaxPixelsException
@@ -14,6 +13,9 @@ if TYPE_CHECKING:
     from werkzeug.datastructures import FileStorage
 
 INVALID_FILE_ERROR_MESSAGE = "invalid file"
+
+PICTURE_MAX_IMAGE_PIXELS = 1024 * 1024 * 2
+MEDIA_MAX_IMAGE_PIXELS = 1024 * 1024 * 40
 
 
 def display_readable_file_size(size_in_bytes: float | int) -> str:
@@ -113,17 +115,22 @@ def generate_filename(extension: str) -> str:
     return f"{uuid4().hex}.{extension}"
 
 
-def check_image_pixels(size: tuple[int, int]) -> None:
+def check_image_size(size: tuple[int, int], is_user_picture: bool) -> None:
     file_pixels = max(1, size[0]) * max(1, size[1])
-    max_pixels = cast("int", MAX_IMAGE_PIXELS)
+
+    max_pixels = (
+        PICTURE_MAX_IMAGE_PIXELS if is_user_picture else MEDIA_MAX_IMAGE_PIXELS
+    )
     if file_pixels > max_pixels:
         raise ImageMaxPixelsException(
             file_pixels=file_pixels, max_pixels=max_pixels
         )
 
 
-def get_image_without_exif(image: "Image.Image") -> "Image.Image":
-    check_image_pixels(image.size)
+def get_image_without_exif(
+    image: "Image.Image", is_user_picture: bool
+) -> "Image.Image":
+    check_image_size(image.size, is_user_picture)
     image.load()
     for key in (
         "exif",
@@ -142,7 +149,7 @@ def get_image_without_exif(image: "Image.Image") -> "Image.Image":
 
 
 def get_image_from_file_storage_without_exif(
-    file: "FileStorage",
+    file: "FileStorage", is_user_picture: bool
 ) -> "Image.Image":
     image = Image.open(file.stream)
-    return get_image_without_exif(image)
+    return get_image_without_exif(image, is_user_picture)

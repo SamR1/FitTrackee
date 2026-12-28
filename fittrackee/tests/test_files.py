@@ -178,7 +178,7 @@ class TestGetImageWithoutExif(ImageMixin):
             os.path.join(app.root_path, "tests/files", image_file_name)
         )
 
-        new_image = get_image_without_exif(image)
+        new_image = get_image_without_exif(image, is_user_picture=False)
 
         # exif data is removed
         assert dict(new_image.getexif()) == {}
@@ -190,8 +190,15 @@ class TestGetImageWithoutExif(ImageMixin):
             new_image,
         ).getbbox()
 
-    def test_it_returns_error_when_file_exceeds_limit(
-        self, app: "Flask"
+    @pytest.mark.parametrize(
+        "input_is_user_picture,max_size_constant",
+        [
+            (True, "PICTURE_MAX_IMAGE_PIXELS"),
+            (False, "MEDIA_MAX_IMAGE_PIXELS"),
+        ],
+    )
+    def test_it_returns_error_when_file_exceeds_limit_depending_on_file_type(
+        self, app: "Flask", input_is_user_picture: bool, max_size_constant: str
     ) -> None:
         image_file_name = "image_without_exif.png"
         image = Image.open(
@@ -200,13 +207,15 @@ class TestGetImageWithoutExif(ImageMixin):
         max_image_pixels = 50
 
         with (
-            patch("fittrackee.files.MAX_IMAGE_PIXELS", max_image_pixels),
+            patch(f"fittrackee.files.{max_size_constant}", max_image_pixels),
             pytest.raises(
                 ImageMaxPixelsException,
                 match="image max pixels limit exceeded",
             ),
         ):
-            get_image_without_exif(image)
+            get_image_without_exif(
+                image, is_user_picture=input_is_user_picture
+            )
 
 
 class TestGetImageFromFileStorageWithoutExif(ImageMixin):
@@ -215,7 +224,9 @@ class TestGetImageFromFileStorageWithoutExif(ImageMixin):
     ) -> None:
         image = self.get_image_file_storage(app, "image_with_gps_exif.jpg")
 
-        new_image = get_image_from_file_storage_without_exif(image)
+        new_image = get_image_from_file_storage_without_exif(
+            image, is_user_picture=False
+        )
 
         # exif data is removed
         assert dict(new_image.getexif()) == {}

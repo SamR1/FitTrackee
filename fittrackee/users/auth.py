@@ -2036,7 +2036,9 @@ def edit_picture(auth_user: User) -> Union[Dict, HttpResponse]:
         return InvalidPayloadErrorResponse(str(e))
     filename = generate_filename(extension)
     try:
-        image = get_image_from_file_storage_without_exif(file)
+        image = get_image_from_file_storage_without_exif(
+            file, is_user_picture=True
+        )
     except ImageMaxPixelsException as e:
         return ImagePixelsExceededInvalidPayloadErrorResponse(
             max_pixels=e.max_pixels, file_pixels=e.file_pixels

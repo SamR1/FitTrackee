@@ -98,7 +98,9 @@ class MediaService:
         if updated_image:
             image = updated_image  # type: ignore[assignment]
 
-        image_without_exif = get_image_without_exif(image)
+        image_without_exif = get_image_without_exif(
+            image, is_user_picture=False
+        )
         image_name = uuid.uuid4().hex
         new_filename = f"{image_name}.{extension}"
         image_without_exif.save(
