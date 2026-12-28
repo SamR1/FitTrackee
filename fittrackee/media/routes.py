@@ -167,7 +167,7 @@ def post_media(auth_user: "User") -> Union[Tuple[Dict, int], "HttpResponse"]:
         media = media_service.create_image_media()
     except ImageMaxPixelsException as e:
         return ImagePixelsExceededInvalidPayloadErrorResponse(
-            max_size=e.max_size, file_size=e.file_size
+            max_pixels=e.max_pixels, file_pixels=e.file_pixels
         )
     except MediaException as e:
         return InvalidPayloadErrorResponse(e.message, status=e.status)

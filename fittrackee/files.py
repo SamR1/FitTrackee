@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 INVALID_FILE_ERROR_MESSAGE = "invalid file"
 
 
-def display_readable_file_size(size_in_bytes: Union[float, int]) -> str:
+def display_readable_file_size(size_in_bytes: float | int) -> str:
     """
     Return readable file size from size in bytes
     """
@@ -113,15 +113,17 @@ def generate_filename(extension: str) -> str:
     return f"{uuid4().hex}.{extension}"
 
 
-def check_image_size(size: tuple[int, int]) -> None:
-    pixels = max(1, size[0]) * max(1, size[1])
-    max_size = cast("int", MAX_IMAGE_PIXELS)
-    if pixels > max_size:
-        raise ImageMaxPixelsException(file_size=pixels, max_size=max_size)
+def check_image_pixels(size: tuple[int, int]) -> None:
+    file_pixels = max(1, size[0]) * max(1, size[1])
+    max_pixels = cast("int", MAX_IMAGE_PIXELS)
+    if file_pixels > max_pixels:
+        raise ImageMaxPixelsException(
+            file_pixels=file_pixels, max_pixels=max_pixels
+        )
 
 
 def get_image_without_exif(image: "Image.Image") -> "Image.Image":
-    check_image_size(image.size)
+    check_image_pixels(image.size)
     image.load()
     for key in (
         "exif",

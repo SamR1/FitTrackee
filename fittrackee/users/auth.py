@@ -2039,7 +2039,7 @@ def edit_picture(auth_user: User) -> Union[Dict, HttpResponse]:
         image = get_image_from_file_storage_without_exif(file)
     except ImageMaxPixelsException as e:
         return ImagePixelsExceededInvalidPayloadErrorResponse(
-            max_size=e.max_size, file_size=e.file_size
+            max_pixels=e.max_pixels, file_pixels=e.file_pixels
         )
     dirpath = os.path.join(
         current_app.config["UPLOAD_FOLDER"], "pictures", str(auth_user.id)
