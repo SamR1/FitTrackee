@@ -111,11 +111,11 @@ class EquipmentInvalidPayloadErrorResponse(HttpResponse):
 
 
 class ImagePixelsExceededInvalidPayloadErrorResponse(HttpResponse):
-    def __init__(self, max_size: int, file_size: int) -> None:
+    def __init__(self, max_pixels: int, file_pixels: int) -> None:
         response = {
             "status": "error",
-            "max_pixels": max_size,
-            "file_pixels": file_size,
+            "max_pixels": max_pixels,
+            "file_pixels": file_pixels,
             "message": "image pixels size exceeds max pixels limit",
         }
         super().__init__(response=response, status_code=400)

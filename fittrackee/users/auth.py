@@ -36,8 +36,8 @@ from fittrackee.files import (
     check_file,
     generate_filename,
     get_absolute_file_path,
-    get_image_from_file_storage_without_exif,
 )
+from fittrackee.images import get_image_from_file_storage_without_exif
 from fittrackee.oauth2.models import OAuth2Token
 from fittrackee.oauth2.server import require_auth
 from fittrackee.reports.models import ReportAction, ReportActionAppeal
@@ -2036,10 +2036,12 @@ def edit_picture(auth_user: User) -> Union[Dict, HttpResponse]:
         return InvalidPayloadErrorResponse(str(e))
     filename = generate_filename(extension)
     try:
-        image = get_image_from_file_storage_without_exif(file)
+        image = get_image_from_file_storage_without_exif(
+            file, is_user_picture=True
+        )
     except ImageMaxPixelsException as e:
         return ImagePixelsExceededInvalidPayloadErrorResponse(
-            max_size=e.max_size, file_size=e.file_size
+            max_pixels=e.max_pixels, file_pixels=e.file_pixels
         )
     dirpath = os.path.join(
         current_app.config["UPLOAD_FOLDER"], "pictures", str(auth_user.id)

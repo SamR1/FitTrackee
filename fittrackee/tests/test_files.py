@@ -1,20 +1,12 @@
-import os
 from io import BytesIO
 from typing import TYPE_CHECKING
-from unittest.mock import patch
 
 import pytest
-from PIL import Image, ImageChops
 from werkzeug.datastructures import FileStorage
 
 from fittrackee.constants import IMAGE_MIMETYPES
-from fittrackee.exceptions import FileException, ImageMaxPixelsException
-from fittrackee.files import (
-    check_file,
-    get_file_extension,
-    get_image_from_file_storage_without_exif,
-    get_image_without_exif,
-)
+from fittrackee.exceptions import FileException
+from fittrackee.files import check_file, get_file_extension
 from fittrackee.tests.workouts.mixins import WorkoutFileMixin
 from fittrackee.workouts.constants import WORKOUT_FILE_DETECTED_MIMETYPES
 
@@ -167,55 +159,3 @@ class TestCheckFile(ImageMixin, WorkoutFileMixin):
         extension = check_file(file, WORKOUT_FILE_DETECTED_MIMETYPES)
 
         assert extension == "zip"
-
-
-class TestGetImageWithoutExif(ImageMixin):
-    def test_it_creates_new_image_without_exif_data(
-        self, app: "Flask"
-    ) -> None:
-        image_file_name = "image_with_gps_exif.jpg"
-        image = Image.open(
-            os.path.join(app.root_path, "tests/files", image_file_name)
-        )
-
-        new_image = get_image_without_exif(image)
-
-        # exif data is removed
-        assert dict(new_image.getexif()) == {}
-        # new image is the same
-        assert not ImageChops.difference(
-            Image.open(
-                os.path.join(app.root_path, f"tests/files/{image_file_name}")
-            ),
-            new_image,
-        ).getbbox()
-
-    def test_it_returns_error_when_file_exceeds_limit(
-        self, app: "Flask"
-    ) -> None:
-        image_file_name = "image_without_exif.png"
-        image = Image.open(
-            os.path.join(app.root_path, "tests/files", image_file_name)
-        )
-        max_image_pixels = 50
-
-        with (
-            patch("fittrackee.files.MAX_IMAGE_PIXELS", max_image_pixels),
-            pytest.raises(
-                ImageMaxPixelsException,
-                match="image max pixels limit exceeded",
-            ),
-        ):
-            get_image_without_exif(image)
-
-
-class TestGetImageFromFileStorageWithoutExif(ImageMixin):
-    def test_it_creates_new_image_without_exif_data(
-        self, app: "Flask"
-    ) -> None:
-        image = self.get_image_file_storage(app, "image_with_gps_exif.jpg")
-
-        new_image = get_image_from_file_storage_without_exif(image)
-
-        # exif data is removed
-        assert dict(new_image.getexif()) == {}

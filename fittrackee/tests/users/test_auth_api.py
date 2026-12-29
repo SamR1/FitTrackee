@@ -2905,7 +2905,9 @@ class TestUserPicture(ApiTestCaseMixin, ImageMixin):
                 "fittrackee.users.auth.generate_filename",
                 return_value="avatar.png",
             ),
-            patch("fittrackee.files.MAX_IMAGE_PIXELS", max_image_pixels),
+            patch(
+                "fittrackee.images.PICTURE_MAX_IMAGE_PIXELS", max_image_pixels
+            ),
         ):
             response = client.post(
                 "/api/auth/picture",

@@ -364,10 +364,12 @@ class TestMediaApiPost(MediaTestCase):
 
         with (
             open(file_path, "rb") as image_file,
-            patch("fittrackee.files.MAX_IMAGE_PIXELS", max_image_pixels),
+            patch(
+                "fittrackee.images.MEDIA_MAX_IMAGE_PIXELS", max_image_pixels
+            ),
         ):
             response = client.post(
-                "/api/auth/picture",
+                self.route,
                 data=dict(file=(BytesIO(image_file.read()), "image.jpg")),
                 headers={
                     "content_type": "multipart/form-data",
