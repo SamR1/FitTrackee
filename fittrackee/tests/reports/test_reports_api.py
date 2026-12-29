@@ -2250,6 +2250,28 @@ class TestPostReportActionForUserAction(ReportTestCase):
 
         self.assert_400(response, "invalid 'username'")
 
+    def test_it_returns_403_when_moderator_suspends_admin(
+        self, app: Flask, user_1_moderator: User, user_2_admin: User
+    ) -> None:
+        report = self.create_report(
+            reporter=user_1_moderator, reported_object=user_2_admin
+        )
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1_moderator.email
+        )
+
+        response = client.post(
+            self.route.format(report_id=report.id),
+            content_type="application/json",
+            json={
+                "action_type": "user_suspension",
+                "username": user_2_admin.username,
+            },
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        self.assert_403(response)
+
     def test_it_suspends_user(
         self, app: Flask, user_1_moderator: User, user_2: User, user_3: User
     ) -> None:

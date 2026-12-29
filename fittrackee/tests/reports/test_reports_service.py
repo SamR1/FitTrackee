@@ -12,6 +12,7 @@ from fittrackee.reports.exceptions import (
     InvalidReportActionException,
     InvalidReporterException,
     InvalidReportException,
+    ReportActionForbiddenException,
     ReportNotFoundException,
     SuspendedObjectException,
     UserWarningExistsException,
@@ -846,6 +847,7 @@ class TestReportServiceCreateReportActionForUser(
     def test_it_raises_exception_when_username_does_not_match_reported_user_username(  # noqa
         self, app: Flask, user_1_admin: User, user_2: User, user_3: User
     ) -> None:
+        random_username = self.random_string()
         report_service = ReportService()
         report = self.create_report_for_user(
             report_service, reporter=user_2, reported_user=user_3
@@ -858,7 +860,7 @@ class TestReportServiceCreateReportActionForUser(
                 report=report,
                 moderator=user_1_admin,
                 action_type="user_suspension",
-                data={"username": self.random_string()},
+                data={"username": random_username},
             )
 
     def test_it_suspends_user(
@@ -905,6 +907,139 @@ class TestReportServiceCreateReportActionForUser(
                 reason=None,
                 data={"username": user_3.username},
             )
+
+    def test_it_raises_exception_when_moderator_suspends_administrator(
+        self, app: Flask, user_1_moderator: User, user_2_admin: User
+    ) -> None:
+        report_service = ReportService()
+        report = self.create_report_for_user(
+            report_service,
+            reporter=user_1_moderator,
+            reported_user=user_2_admin,
+        )
+
+        with pytest.raises(ReportActionForbiddenException):
+            report_service.create_report_action(
+                report=report,
+                moderator=user_1_moderator,
+                action_type="user_suspension",
+                data={"username": user_2_admin.username},
+            )
+
+    def test_it_raises_exception_when_moderator_suspends_owner(
+        self, app: Flask, user_1_moderator: User, user_2_owner: User
+    ) -> None:
+        report_service = ReportService()
+        report = self.create_report_for_user(
+            report_service,
+            reporter=user_1_moderator,
+            reported_user=user_2_owner,
+        )
+
+        with pytest.raises(ReportActionForbiddenException):
+            report_service.create_report_action(
+                report=report,
+                moderator=user_1_moderator,
+                action_type="user_suspension",
+                data={"username": user_2_owner.username},
+            )
+
+    def test_it_raises_exception_when_admin_suspends_owner(
+        self, app: Flask, user_1_admin: User, user_2_owner: User
+    ) -> None:
+        report_service = ReportService()
+        report = self.create_report_for_user(
+            report_service,
+            reporter=user_1_admin,
+            reported_user=user_2_owner,
+        )
+
+        with pytest.raises(ReportActionForbiddenException):
+            report_service.create_report_action(
+                report=report,
+                moderator=user_1_admin,
+                action_type="user_suspension",
+                data={"username": user_2_owner.username},
+            )
+
+    def test_admin_can_suspend_moderator(
+        self, app: Flask, user_1_admin: User, user_2_moderator: User
+    ) -> None:
+        report_service = ReportService()
+        report = self.create_report_for_user(
+            report_service,
+            reporter=user_1_admin,
+            reported_user=user_2_moderator,
+        )
+        now = datetime.now(timezone.utc)
+
+        with travel(now, tick=False):
+            report_service.create_report_action(
+                report=report,
+                moderator=user_1_admin,
+                action_type="user_suspension",
+                reason=None,
+                data={"username": user_2_moderator.username},
+            )
+
+        assert (
+            User.query.filter_by(username=user_2_moderator.username)
+            .one()
+            .suspended_at
+            == now
+        )
+
+    def test_owner_can_suspend_admin(
+        self, app: Flask, user_1_owner: User, user_2_admin: User
+    ) -> None:
+        report_service = ReportService()
+        report = self.create_report_for_user(
+            report_service, reporter=user_1_owner, reported_user=user_2_admin
+        )
+        now = datetime.now(timezone.utc)
+
+        with travel(now, tick=False):
+            report_service.create_report_action(
+                report=report,
+                moderator=user_1_owner,
+                action_type="user_suspension",
+                reason=None,
+                data={"username": user_2_admin.username},
+            )
+
+        assert (
+            User.query.filter_by(username=user_2_admin.username)
+            .one()
+            .suspended_at
+            == now
+        )
+
+    def test_moderator_can_suspend_another_moderator(
+        self, app: Flask, user_1_owner: User, user_2_moderator: User
+    ) -> None:
+        report_service = ReportService()
+        report = self.create_report_for_user(
+            report_service,
+            reporter=user_1_owner,
+            reported_user=user_2_moderator,
+        )
+        now = datetime.now(timezone.utc)
+
+        with travel(now, tick=False):
+            report_service.create_report_action(
+                report=report,
+                moderator=user_1_owner,
+                action_type="user_suspension",
+                reason=None,
+                data={"username": user_2_moderator.username},
+            )
+
+        assert (
+            User.query.filter_by(username=user_2_moderator.username)
+            .one()
+            .suspended_at
+            == now
+        )
 
     def test_it_reactivates_user(
         self, app: Flask, user_1_admin: User, user_2: User, user_3: User
@@ -1536,6 +1671,7 @@ class TestReportServiceCreateReportActionForWorkout(
         sport_1_cycling: Sport,
         workout_cycling_user_2: Workout,
     ) -> None:
+        random_workout_id = self.random_short_id()
         report_service = ReportService()
         report = self.create_report_for_workout(
             report_service,
@@ -1550,7 +1686,7 @@ class TestReportServiceCreateReportActionForWorkout(
                 report=report,
                 moderator=user_1_admin,
                 action_type="workout_suspension",
-                data={"workout_id": self.random_short_id()},
+                data={"workout_id": random_workout_id},
             )
 
     def test_it_raises_error_when_workout_is_already_suspended(
