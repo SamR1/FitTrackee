@@ -96,7 +96,8 @@ class OAuth2Token(BaseModel, OAuth2TokenMixin):
     def revoke_client_tokens(cls, client_id: str) -> None:
         sql = """
             UPDATE oauth2_token
-            SET access_token_revoked_at = :revoked_at
+            SET access_token_revoked_at = :revoked_at,
+                refresh_token_revoked_at = :revoked_at
             WHERE client_id = :client_id;
         """
         db.session.execute(
@@ -105,13 +106,12 @@ class OAuth2Token(BaseModel, OAuth2TokenMixin):
         db.session.commit()
 
     @classmethod
-    def revoke_all_clients_tokens_for_user(cls, user_id: int) -> None:
+    def revoke_all_user_tokens(cls, user_id: int) -> None:
         sql = """
             UPDATE oauth2_token
-            SET access_token_revoked_at = :revoked_at
-            FROM oauth2_client 
-            WHERE oauth2_client.client_id = oauth2_token.client_id
-              AND oauth2_client.user_id = :user_id;
+            SET access_token_revoked_at = :revoked_at,
+                refresh_token_revoked_at = :revoked_at
+            WHERE oauth2_token.user_id =:user_id;
         """
         db.session.execute(
             text(sql), {"user_id": user_id, "revoked_at": int(time.time())}

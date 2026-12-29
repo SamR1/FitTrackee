@@ -638,3 +638,13 @@ button {
     margin-right: $default-margin;
   }
 }
+
+.suspended-user {
+  font-style: italic;
+}
+.suspended-user-name {
+  text-decoration: line-through;
+}
+.suspended-user-info {
+  font-size: 0.9em;
+}

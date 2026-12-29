@@ -1,5 +1,5 @@
 {% extends "layout.txt" %}{% block content %}{{ _('You recently requested to change your email address for your FitTrackee account.') }}
-{{ _('Use the link below to confirm this address.') }}
+{{ _('Use the link below to confirm this address.') }} {{ _('This link is only valid for %(expiration_delay)s.', expiration_delay=expiration_delay) }}
 
 {{ _('Verify your email') }}: {{ email_confirmation_url }}
 

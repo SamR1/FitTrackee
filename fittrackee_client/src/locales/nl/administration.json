@@ -10,6 +10,7 @@
   "ADMINISTRATION": "Instellingen",
   "ADMIN_RIGHTS_DELETE_USER_ACCOUNT": "Toevoegen/verwijderen van administrator rechten, verwijder gebruikersaccount.",
   "APPLICATION": "Applicatie",
+  "APPLICATION_MAY_BE_RESTARTED_AFTER_CHANGES": "De applicatie moet mogelijk herstart worden alvorens de veranderingen effect hebben.",
   "APP_CONFIG": {
     "ADMIN_CONTACT": "Administrator email voor contact",
     "ASYNCHRONOUS_UPLOAD_DISABLED": "Asyncrone zip upload is uitgeschakeld.",
@@ -131,6 +132,13 @@
       "LABEL": "Label"
     },
     "TITLE": "Beheer sporten"
+  },
+  "TILE_PROVIDERS": {
+    "DESCRIPTION": "Inschakelen/uitschakelen van tegel aanbieders.",
+    "ENABLED": "Ingeschakeld",
+    "NO_API_KEY_SET": "Geen API key gezet",
+    "SET_BY_USERS": "Als standaard gezet door op zijn minst 1 gebruiker",
+    "TITLE": "Administratie tegel aanbieders"
   },
   "UPDATE_APPLICATION_DESCRIPTION": "De applicatie configureren.",
   "UPDATE_USER_EMAIL": "Update email",

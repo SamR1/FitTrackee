@@ -5,6 +5,9 @@ Upgrade
     If you are upgrading to version 1.0, additional steps are required, see `Upgrading to 1.0.x <upgrade.html#upgrading-to-1-0-x>`__.
 
 .. warning::
+    If you are upgrading to version 1.4, additional steps are required, see `Upgrading to 1.4.x <upgrade.html#upgrading-to-1-4-x>`__.
+
+.. warning::
     Before upgrading, make a backup of all data:
 
     - database (with `pg_dump <https://www.postgresql.org/docs/current/app-pgdump.html>`__ for instance)
@@ -66,12 +69,12 @@ Prod environment
 
 - Change to the directory where FitTrackee directory is located
 
-- Download the last release (for now, it is the release v1.4.0) and overwrite existing files:
+- Download the last release (for now, it is the release v1.4.1) and overwrite existing files:
 
 .. code:: bash
 
-   $ wget https://codeberg.org/FitTrackee/FitTrackee/archive/v1.4.0.tar.gz
-   $ tar -xzf v1.4.0.tar.gz
+   $ wget https://codeberg.org/FitTrackee/FitTrackee/archive/v1.4.1.tar.gz
+   $ tar -xzf v1.4.1.tar.gz
    $ cd fittrackee
 
 .. warning::
@@ -81,8 +84,8 @@ Prod environment
 
     .. code:: bash
 
-       $ wget https://codeberg.org/FitTrackee/FitTrackee/archive/v1.4.0.tar.gz
-       $ tar -xzf v1.4.0.tar.gz
+       $ wget https://codeberg.org/FitTrackee/FitTrackee/archive/v1.4.1.tar.gz
+       $ tar -xzf v1.4.1.tar.gz
        $ cp -R fittrackee/* FitTrackee/
        $ cd FitTrackee
 
@@ -282,7 +285,7 @@ If you encountered issues refreshing workouts due to missing files, you can run 
     Warnings are displayed during deletion, due to files not found.
 
 
-Upgrading to 1.4.0
+Upgrading to 1.4.x
 ******************
 
 .. note::

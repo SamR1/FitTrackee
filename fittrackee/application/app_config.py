@@ -70,7 +70,7 @@ def get_application_config() -> Union[Dict, HttpResponse]:
           "privacy_policy": null,
           "privacy_policy_date": null,
           "stats_workouts_limit": 10000,
-          "version": "1.4.0",
+          "version": "1.4.1",
           "weather_provider": null
         },
         "status": "success"
@@ -135,7 +135,7 @@ def update_application_config(auth_user: User) -> Union[Dict, HttpResponse]:
           "privacy_policy": null,
           "privacy_policy_date": null,
           "stats_workouts_limit": 10000,
-          "version": "1.4.0",
+          "version": "1.4.1",
           "weather_provider": null
         },
         "status": "success"
@@ -271,7 +271,11 @@ def update_application_config(auth_user: User) -> Union[Dict, HttpResponse]:
 
 
 @config_blueprint.route("/tile-providers", methods=["GET"])
-@require_auth(scopes=["application:read"], optional_auth_user=True)
+@require_auth(
+    scopes=["application:read"],
+    optional_auth_user=True,
+    allow_suspended_user=True,
+)
 def get_application_tile_providers(
     auth_user: Optional["User"],
 ) -> Union[Dict, HttpResponse]:

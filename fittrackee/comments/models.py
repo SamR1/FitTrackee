@@ -28,12 +28,17 @@ if TYPE_CHECKING:
 
 def get_comments(workout_id: int, user: Optional["User"]) -> List["Comment"]:
     if user:
-        params = {"workout_id": workout_id, "user_id": user.id}
         sql = """
         SELECT comments.*
         FROM comments
+        JOIN users ON users.id = comments.user_id
         LEFT OUTER JOIN mentions ON mentions.comment_id = comments.id
         WHERE comments.workout_id = :workout_id
+          AND (
+            users.id = :user_id
+            OR :is_moderator IS TRUE
+            OR users.suspended_at IS NULL
+          )
           AND comments.user_id NOT IN (
             SELECT blocked_users.user_id
             FROM blocked_users
@@ -42,7 +47,7 @@ def get_comments(workout_id: int, user: Optional["User"]) -> List["Comment"]:
           AND comments.user_id NOT IN (
             SELECT blocked_users.by_user_id
             FROM blocked_users
-            WHERE blocked_users.user_id = user_id
+            WHERE blocked_users.user_id = :user_id
           )
           AND (comments.user_id = :user_id
             OR (
@@ -59,23 +64,29 @@ def get_comments(workout_id: int, user: Optional["User"]) -> List["Comment"]:
           )
         ORDER BY comments.created_at;"""
 
+        stmt = sql_text(sql).bindparams(
+            workout_id=workout_id,
+            user_id=user.id,
+            is_moderator=bool(user.has_moderator_rights),
+        )
         return (
             db.session.scalars(  # type: ignore
-                select(Comment)
-                .from_statement(
-                    sql_text(sql),
-                )
-                .params(**params)
+                select(Comment).from_statement(stmt)
             )
             .unique()
             .all()
         )
 
+    # only public comments from users that are not suspended
+    from fittrackee.users.models import User
+
     return (
         Comment.query.filter(
             Comment.workout_id == workout_id,
             Comment.text_visibility == VisibilityLevel.PUBLIC,
+            User.suspended_at.is_(None),
         )
+        .join(User, User.id == Comment.user_id)
         .order_by(Comment.created_at.asc())
         .all()
     )
@@ -184,6 +195,14 @@ class Comment(BaseModel):
             .first()
         )
 
+    def suspends(self, suspended_at: datetime | None = None) -> None:
+        if not suspended_at:
+            suspended_at = datetime.now(tz=timezone.utc)
+        self.suspended_at = suspended_at
+
+    def unsuspends(self) -> None:
+        self.suspended_at = None
+
     def handle_mentions(self) -> Tuple[str, Set["User"]]:
         from .utils import handle_mentions
 
@@ -239,16 +258,32 @@ class Comment(BaseModel):
 
         return Report.query.filter_by(reported_comment_id=self.id).all()
 
+    def _can_display_content(
+        self, user: Optional["User"], can_view_comment: bool, for_report: bool
+    ) -> bool:
+        if user and user.id == self.user_id:
+            return True
+
+        if not self.suspended_at:
+            return True
+
+        if not user or not user.has_moderator_rights:
+            return False
+
+        return can_view_comment or for_report
+
     def serialize(
         self,
         user: Optional["User"] = None,
         for_report: bool = False,
     ) -> Dict:
-        if not can_view(self, "text_visibility", user, for_report):
+        can_view_comment = can_view(self, "text_visibility", user, for_report)
+        if not can_view_comment:
             raise CommentForbiddenException
 
         # suspended comment content is only visible to its owner or
-        # to admin in report only
+        # to user with moderation rights (for report or if the visibility
+        # allows it)
         suspension: Dict[str, Any] = {}
         if self.suspended_at:
             suspension["suspended"] = True
@@ -256,31 +291,17 @@ class Comment(BaseModel):
                 suspension["suspension"] = self.suspension_action.serialize(
                     current_user=user, full=False
                 )
-        if user and (
-            user.id == self.user_id
-            or (user.has_moderator_rights and for_report)
-        ):
+        if user and (user.id == self.user_id or user.has_moderator_rights):
             suspension["suspended_at"] = self.suspended_at
-
-        display_content = (
-            False
-            if (
-                self.suspended_at
-                and (
-                    not user
-                    or (user.has_moderator_rights and not for_report)
-                    or (
-                        not (user.has_moderator_rights and for_report)
-                        and user.id != self.user_id
-                    )
-                )
-            )
-            else True
+        display_content = self._can_display_content(
+            user,
+            can_view_comment,
+            for_report,
         )
 
         return {
             "id": self.short_id,
-            "user": self.user.serialize(),
+            "user": self.user.serialize(current_user=user),
             "workout_id": (
                 self.workout.short_id
                 if self.workout

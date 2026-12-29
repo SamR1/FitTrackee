@@ -47,10 +47,17 @@
   "DURATION": "duración",
   "EDIT_WORKOUT": "Editar a actividade",
   "ELEVATION": "altitude",
+  "ELEVATION_DATA_PROCESSING": {
+    "LABEL": "Procesamento de datos de altitude",
+    "PROCESSING_WORKOUT": "procesando a actividade…",
+    "flat_window": "datos suavizados",
+    "none": "ningún"
+  },
   "ELEVATION_DATA_SOURCE": {
     "CHANGE_SOURCE": "Cambiar orixe dos datos de elevación",
     "LABEL": "Elevación actualizada desde",
-    "file": "Desde ficheiro",
+    "MODAL_LABEL": "Actualizar datos da altitude",
+    "file": "desde ficheiro",
     "open_elevation": "OpenElevation",
     "valhalla": "Valhalla"
   },
@@ -161,9 +168,15 @@
   "SPEED": "velocidade",
   "SPEED_INSTEAD_OF_PACE": "velocidade no lugar de ritmo",
   "SPORT": "deporte | deportes",
+  "SPORTS_STATS": "Estadísticas do deporte",
   "START": "inicio",
   "START_AND_FINISH": "Inicio e fin",
   "START_ELEVATION_AT_ZERO": "situar a altitude de inicio no cero da gráfica",
+  "STATS_FROM_FILE": {
+    "false": "datos calculados",
+    "partial": "datos extraídos parcialmente desde o ficheiro",
+    "true": "datos extraídos do ficheiro"
+  },
   "SUPPORTED_FILE_EXTENSIONS": "extensións compatibles",
   "SUSPENDED_BY_ADMIN": "A actividade está suspendida pola administración.",
   "TITLE": "título",
@@ -176,6 +189,8 @@
   "TOTAL_DURATION": "duración total",
   "TOTAL_WORKOUTS_LIMIT_EXCEEDED": "superouse o límite de actividades, móstranse as actividades máis recentes",
   "TOTAL_WORKOUTS_WITH_LOCATION": "número total de actividades na localización",
+  "TRANSITION": "transición",
+  "TRANSITION_CAPITALIZED": "Transición",
   "UNITS": {
     "bpm": {
       "LABEL": "pulsacións por minuto",

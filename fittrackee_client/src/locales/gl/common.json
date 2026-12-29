@@ -52,6 +52,7 @@
       "LABEL": "por páxina"
     }
   },
+  "TILE_PROVIDERS": "Provedor de teselas | Provedores de teselas",
   "TOTAL": "total",
   "TOTAL_DURATION_WITH_PAUSES": "duración total con pausas",
   "TYPE": "tipo",

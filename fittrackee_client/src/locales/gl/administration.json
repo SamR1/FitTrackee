@@ -10,6 +10,7 @@
   "ADMINISTRATION": "Administración",
   "ADMIN_RIGHTS_DELETE_USER_ACCOUNT": "Engadir/eliminar permiso de administración, eliminar a conta da usuaria.",
   "APPLICATION": "Aplicación",
+  "APPLICATION_MAY_BE_RESTARTED_AFTER_CHANGES": "Pode ser preciso reiniciar a aplicación para que se apliquen os cambios.",
   "APP_CONFIG": {
     "ADMIN_CONTACT": "Enderezo de contacto da administración",
     "ASYNCHRONOUS_UPLOAD_DISABLED": "Está desactivada a subida asíncrona de arquivos zip.",
@@ -131,6 +132,14 @@
       "LABEL": "Etiqueta"
     },
     "TITLE": "Administrar deportes"
+  },
+  "TILE_PROVIDERS": {
+    "DEFAULT": "Predeterminado",
+    "DESCRIPTION": "Activar/desactivar provedores.",
+    "ENABLED": "Activado",
+    "NO_API_KEY_SET": "Sen clave da API",
+    "SET_BY_USERS": "Polo menos unha usuaria teno como predeterminado",
+    "TITLE": "Administración de provedores de teselas"
   },
   "UPDATE_APPLICATION_DESCRIPTION": "Actualizar configuración da aplicación.",
   "UPDATE_USER_EMAIL": "Actualizar correo electrónico",

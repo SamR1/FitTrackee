@@ -41,6 +41,9 @@ def can_view(
     ):
         return True
 
+    if owner.suspended_at and (not user or not user.has_moderator_rights):
+        return False
+
     if (
         target_object.__class__.__name__ == "Workout"
         and target_object.suspended_at  # type: ignore

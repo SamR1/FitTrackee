@@ -7,9 +7,10 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-12 00:02+0200\n"
-"PO-Revision-Date: 2026-03-10 06:09+0000\n"
-"Last-Translator: wetenschaap <weblate@swnkls.nl>\n"
+"POT-Creation-Date: 2026-12-29 15:47+0100\n"
+"PO-Revision-Date: 2026-12-08 16:51+0000\n"
+"Last-Translator: Jef Verelst "
+"<kullervo16@users.noreply.hosted.weblate.org>\n"
 "Language: nl\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/fittrackee"
 "/fittrackee-api-emails/nl/>\n"
@@ -17,7 +18,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.19.0\n"
 
 #: fittrackee/emails/templates/layout.html:232
 #: fittrackee/emails/templates/layout.txt:1
@@ -67,24 +68,38 @@ msgstr "U hebt een account aangemaakt op FitTrackee."
 msgid "Use the button below to confirm your address email."
 msgstr "Gebruik de onderstaande knop om uw email adres te bevestigen."
 
-#: fittrackee/emails/templates/account_confirmation/body.html:11
+#: fittrackee/emails/templates/account_confirmation/body.html:5
+#: fittrackee/emails/templates/account_confirmation/body.txt:2
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:5
+#: fittrackee/emails/templates/email_update_to_new_email/body.txt:2
+#, python-format
+msgid "This link is only valid for %(expiration_delay)s."
+msgstr ""
+
+#: fittrackee/emails/templates/account_confirmation/body.html:6
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:6
+#: fittrackee/emails/templates/password_reset_request/body.html:6
+msgid "It can only be used once."
+msgstr "Het kan slechts eenmaal gebruikt worden."
+
+#: fittrackee/emails/templates/account_confirmation/body.html:14
 #: fittrackee/emails/templates/account_confirmation/body.txt:4
-#: fittrackee/emails/templates/email_update_to_new_email/body.html:11
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:14
 #: fittrackee/emails/templates/email_update_to_new_email/body.txt:4
 msgid "Verify your email"
 msgstr "Verifieer uw email"
 
-#: fittrackee/emails/templates/account_confirmation/body.html:18
+#: fittrackee/emails/templates/account_confirmation/body.html:21
 #: fittrackee/emails/templates/account_confirmation/body.txt:7
 msgid ""
 "If this account creation wasn't initiated by you, please ignore this "
 "email."
 msgstr "Indien u deze account niet hebt aangemaakt, gelieve deze email te negeren."
 
-#: fittrackee/emails/templates/account_confirmation/body.html:22
+#: fittrackee/emails/templates/account_confirmation/body.html:25
 #: fittrackee/emails/templates/comment_suspension/body.html:37
 #: fittrackee/emails/templates/data_export_ready/body.html:22
-#: fittrackee/emails/templates/email_update_to_new_email/body.html:22
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:25
 #: fittrackee/emails/templates/password_reset_request/body.html:25
 #: fittrackee/emails/templates/user_suspension/body.html:24
 #: fittrackee/emails/templates/user_warning/body.html:58
@@ -304,7 +319,7 @@ msgstr ""
 msgid "Use the button below to confirm this address."
 msgstr "Gebruik de onderstaande knop om dit adres te bevestigen."
 
-#: fittrackee/emails/templates/email_update_to_new_email/body.html:18
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:21
 #: fittrackee/emails/templates/email_update_to_new_email/body.txt:7
 msgid "If this email change wasn't initiated by you, please ignore this email."
 msgstr ""
@@ -372,10 +387,6 @@ msgid "This password reset link is only valid for %(expiration_delay)s."
 msgstr ""
 "Deze link om uw wachtwoord te resetten is enkel geldig voor "
 "%(expiration_delay)s."
-
-#: fittrackee/emails/templates/password_reset_request/body.html:6
-msgid "It can only be used once."
-msgstr ""
 
 #: fittrackee/emails/templates/password_reset_request/body.html:14
 #: fittrackee/emails/templates/password_reset_request/body.txt:4
@@ -582,7 +593,7 @@ msgstr "Traillopen"
 
 #: fittrackee/feeds/feeds/constants.py:32
 msgid "Triathlon"
-msgstr ""
+msgstr "Triatlon"
 
 #: fittrackee/feeds/feeds/constants.py:33
 msgid "Walking"

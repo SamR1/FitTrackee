@@ -9,11 +9,8 @@ from PIL import Image, ImageOps
 
 from fittrackee import db
 from fittrackee.constants import IMAGE_MIMETYPES
-from fittrackee.files import (
-    get_absolute_file_path,
-    get_file_extension,
-    get_image_without_exif,
-)
+from fittrackee.files import get_absolute_file_path, get_file_extension
+from fittrackee.images import get_image_without_exif
 
 from .exceptions import MediaException
 from .models import Media
@@ -98,7 +95,9 @@ class MediaService:
         if updated_image:
             image = updated_image  # type: ignore[assignment]
 
-        image_without_exif = get_image_without_exif(image)
+        image_without_exif = get_image_without_exif(
+            image, is_user_picture=False
+        )
         image_name = uuid.uuid4().hex
         new_filename = f"{image_name}.{extension}"
         image_without_exif.save(

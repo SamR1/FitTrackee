@@ -330,7 +330,8 @@ Photos
 
 | Up to 20 photos can be added to workouts.
 | The supported extensions are ``.gif``, ``.jpeg``, ``.jpg``, ``.png`` and ``.webp``.
-| By default, the maximum limit is 5 MB (5,242,880 bytes).
+| By default, the maximum limit for upload is 5 MB (5,242,880 bytes).
+| Depending on the image size in pixels, it can be resized.
 
 .. note::
 
@@ -595,7 +596,7 @@ Map
 .. versionchanged:: 0.5.0 added full screen and reset control
 .. versionchanged:: 0.11.0 added heatmap for racket sports
 .. versionchanged:: 1.3.0 photos with coordinates are displayed on map
-.. versionchanged:: 1.4.0 added possibility to select a tile layer, when several tile provider are set
+.. versionchanged:: 1.4.0 added possibility to select a tile layer, when several tile providers are set
 
 | A map is displayed for workout with a file with the tile server set by the administrators (OpenStreetMap's standard tile layer by default).
 | Controls allow full screen view and position reset.

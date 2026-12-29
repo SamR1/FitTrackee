@@ -148,3 +148,5 @@ Moderation
 **********
 
 Comments, workouts, or accounts may be suspended after actions by moderators or administrators, see `Moderation in user account <account_and_preferences.html#moderation>`__.
+
+Workouts and comments from a suspended user are not visible, except to users with moderation rights (if visibility levels allow it or in reports).

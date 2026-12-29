@@ -1,3 +1,4 @@
+import hashlib
 import math
 import os
 from datetime import datetime, timedelta, timezone
@@ -109,3 +110,7 @@ def get_token_lifespan() -> int:
 
 def get_token_refresh(token_lifespan: int) -> int:
     return math.ceil(token_lifespan * 0.50)
+
+
+def hash_confirmation_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()

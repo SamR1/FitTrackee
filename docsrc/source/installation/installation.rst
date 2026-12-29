@@ -131,12 +131,12 @@ Production environment
 .. warning::
     | Note that FitTrackee is under heavy development, some features may be unstable.
 
--  Download the last release (for now, it is the release v1.4.0):
+-  Download the last release (for now, it is the release v1.4.1):
 
 .. code:: bash
 
-   $ wget https://codeberg.org/FitTrackee/FitTrackee/archive/v1.4.0.tar.gz
-   $ tar -xzf v1.4.0.tar.gz
+   $ wget https://codeberg.org/FitTrackee/FitTrackee/archive/v1.4.1.tar.gz
+   $ tar -xzf v1.4.1.tar.gz
    $ cd fittrackee
 
 -  Create **.env** from example and update it
@@ -266,6 +266,10 @@ Images are available on `DockerHub <https://hub.docker.com/r/fittrackee/fittrack
     - ``/usr/src/app/.staticmap_cache``
 
     To disable logging to file, set ``GUNICORN_LOG`` to ``-`` and do not set ``APP_LOG``. In this case, ``/usr/src/app/logs`` directory is not necessary, see comments in docker-compose.yml example.
+
+.. note::
+
+    To listen on a Unix socket instead of a TCP port, set ``GUNICORN_BIND`` to ``unix:/tmp/fittrackee.sock`` for example.
 
 - create ``.env`` from example (``.env.docker.example``) and update it (see `Environment variables <environments_variables.html>`__).
 

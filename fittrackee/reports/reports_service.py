@@ -16,6 +16,7 @@ from fittrackee.workouts.utils.workouts import get_workout
 from .exceptions import (
     InvalidReportActionException,
     InvalidReportException,
+    ReportActionForbiddenException,
     ReportNotFoundException,
     SuspendedObjectException,
     UserWarningExistsException,
@@ -154,6 +155,12 @@ class ReportService:
             if username != reported_user.username:
                 raise InvalidReportActionException("invalid 'username'")
 
+            if (
+                action_type.startswith("user_suspension")
+                and moderator.role < reported_user.role
+            ):
+                raise ReportActionForbiddenException()
+
             if action_type.startswith("user_warning"):
                 user = User.query.filter_by(username=username).first()
                 if not user:
@@ -184,7 +191,7 @@ class ReportService:
                 user_manager_service = UserManagerService(
                     username=username, moderator_id=moderator.id
                 )
-                user, _, _, _ = user_manager_service.update(
+                user, _, _, _, _ = user_manager_service.update(
                     suspended=action_type == "user_suspension",
                     report_id=report.id,
                     reason=reason,
@@ -236,14 +243,14 @@ class ReportService:
                     raise InvalidReportActionException(
                         f"{object_type} already suspended"
                     )
-                reported_object.suspended_at = now
+                reported_object.suspends(now)
 
             else:
                 if reported_object.suspended_at is None:
                     raise InvalidReportActionException(
                         f"{object_type} already reactivated"
                     )
-                reported_object.suspended_at = None
+                reported_object.unsuspends()
                 appeal = (
                     ReportActionAppeal.query.join(ReportAction)
                     .filter(
@@ -294,7 +301,7 @@ class ReportService:
                     username=appeal.user.username,
                     moderator_id=moderator.id,
                 )
-                _, _, _, new_report_action = user_manager_service.update(
+                _, _, _, new_report_action, _ = user_manager_service.update(
                     suspended=False, report_id=appeal.action.report_id
                 )
             if action.action_type == "user_warning":
@@ -325,7 +332,7 @@ class ReportService:
                     **content_id,
                 )
                 db.session.add(new_report_action)
-                content.suspended_at = None
+                content.unsuspends()
         else:
             if (
                 action.action_type == "user_suspension"

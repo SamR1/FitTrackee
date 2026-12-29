@@ -6,6 +6,8 @@
   "ACTIVE_ACCOUNT": "A conta está activa",
   "ACTIVE_USER": "usuaria activa | usuarias activas",
   "ADMIN_WILL_REVIEW_AND_ACTIVATE_ACCOUNT": "A administración vai revisar e activar a túa conta se cumpre as condicións.",
+  "ALL_OAUTH2_TOKENS_WILL_BE_REVOKED": "Vanse revogar todos os tokens OAuth2, se algunha app externa os ten configurados. Vas ter que volver a darlles permiso para seguir usándoas.",
+  "ALL_SESSIONS_WILL_BE_REVOKED": "Vanse fechar todas as sesións abertas.",
   "ALREADY_HAVE_ACCOUNT": "Xa tes unha conta?",
   "APPEAL": "Apelar",
   "APPEAL_APPROVED": "Apelación aprobada.",
@@ -40,6 +42,7 @@
   "NO_USERS_FOUND": "Non hai usuarias.",
   "NO_WARNING_FOUND": "Non hai avisos.",
   "ONLY_USERS_FROM_THIS_INSTANCE_ARE_DISPLAYED": ", so se mostran {0} desde esta instancia",
+  "OTHER_SESSIONS_WILL_BE_REVOKED": "Ao cambiar o contrasinal as outras sesións vanse fechar.",
   "PASSWORD": "Contrasinal",
   "PASSWORD_FORGOTTEN": "Esqueciches o contrasinal?",
   "PASSWORD_INFO": "Require 8 caracteres como mínimo.",
@@ -97,6 +100,12 @@
     "EDIT_NOTIFICATION_PREFERENCES": "Editar preferencias das notificacións",
     "EDIT_PREFERENCES": "Editar preferencias",
     "EDIT_SPORTS_PREFERENCES": "Editar preferencias dos deportes",
+    "ELEVATIONS_DATA_SOURCE_LABEL": "Orixe da elevación ao crear actividades",
+    "ELEVATIONS_PROCESSING": {
+      "LABEL": "Procesamento da elevación ao crear",
+      "flat_window": "Suavizar datos",
+      "none": "Sen procesar"
+    },
     "ELEVATION_CHART_START": {
       "LABEL": "O gráfico de elevación comeza en",
       "MIN_ALT": "Altitude mínima",
@@ -153,6 +162,7 @@
     "PICTURE_UPDATE": "Actualizar foto",
     "PREFERENCES_EDITION": "Editar preferencias",
     "PRIVACY-POLICY_EDITION": "Política de privacidade",
+    "PROCESS_ONLY_MISSING_ELEVATIONS": "Para o procesamento e orixe dos datos, inclúe só as actividades para as que faltan os datos de altitude",
     "PROFILE_EDITION": "Edición do perfil",
     "PROFILE_IN_USERS_DIRECTORY": {
       "DISPLAYED": "Mostrado",
@@ -174,6 +184,7 @@
       "REJECTED": "rexeitouse a túa apelación"
     },
     "SEGMENTS_CREATION_EVENT": {
+      "HELP": "Vaise ignorar esta preferencia para actividades asociadas con deportes multi-actividade.",
       "LABEL": "Eventos de pausa que activan a creación de segmentos (só ficheiros .fit)",
       "all": "Todos os eventos de pausa",
       "none": "Ningún",
@@ -239,10 +250,17 @@
       "LABEL": "Estratexia de cálculo para Velocidade máx.",
       "RAW_SPEED": "En bruto"
     },
+    "VISIBILITY_LEVELS_CAN_BE_OVERRIDEN_BY_SPORT_PREFERENCES": "Os niveis de visibilidade poden ser sobrescritos polos definidos nas preferencias do deporte.",
     "WORKOUT_CHARTS_DISPLAY": {
       "LABEL": "Gráfico de análise da actividade",
       "MULTIPLE": "Cada dato mostrado nun gráfico diferente",
       "ONE": "Todos os datos no mesmo gráfico"
+    },
+    "WORKOUT_STATS_FROM_FILE": {
+      "CALCULATED": "Calculada",
+      "FROM_FILE": "Desde o ficheiro",
+      "HELP": "Se procede do ficheiro, a duración, velocidade/ritmo, altitude e ascenso/descenso extráense do ficheiro .fit.\nVanse ingnorar os parámetros para o cálculo da velocidade máxima e para a orixe e procesamento dos datos da altitude.",
+      "LABEL": "Estatísticas da actividade (só ficheiros .fit)"
     }
   },
   "READ_AND_ACCEPT_PRIVACY_POLICY": "Lin e acepto a {0}.",

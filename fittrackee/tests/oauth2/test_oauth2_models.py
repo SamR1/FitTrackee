@@ -145,10 +145,11 @@ class TestOAuth2TokenRevokeAllClientsTokensForUser(OAuth2Mixin):
         user_2_client_3 = self.create_oauth2_client(user_2)
         user_2_token_3 = self.create_oauth2_token(oauth_client=user_2_client_3)
 
-        OAuth2Token.revoke_all_clients_tokens_for_user(user_id=user_1.id)
+        OAuth2Token.revoke_all_user_tokens(user_id=user_1.id)
 
         for token in (user_1_token_1, user_1_token_2):
             db.session.refresh(token)
             assert token.access_token_revoked_at != 0
+            assert token.refresh_token_revoked_at != 0
         db.session.refresh(user_2_token_3)
         assert user_2_token_3.access_token_revoked_at == 0

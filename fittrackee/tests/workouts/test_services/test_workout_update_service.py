@@ -559,6 +559,7 @@ class TestWorkoutUpdateServiceUpdate(RandomMixin):
         user_1: "User",
         workout_cycling_user_1: "Workout",
     ) -> None:
+        workout_cycling_user_1.media_visibility = VisibilityLevel.PRIVATE
         service = WorkoutUpdateService(
             user_1,
             workout_cycling_user_1,
@@ -571,6 +572,91 @@ class TestWorkoutUpdateServiceUpdate(RandomMixin):
         db.session.refresh(workout_cycling_user_1)
         assert (
             workout_cycling_user_1.workout_visibility == VisibilityLevel.PUBLIC
+        )
+        assert (  # unchanged
+            workout_cycling_user_1.media_visibility == VisibilityLevel.PRIVATE
+        )
+
+    def test_it_updates_workout_visibility_when_media_visibility_is_less_restrictive(  # noqa
+        self,
+        app: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        workout_cycling_user_1: "Workout",
+    ) -> None:
+        workout_cycling_user_1.media_visibility = VisibilityLevel.PUBLIC
+        workout_cycling_user_1.media_visibility = VisibilityLevel.FOLLOWERS
+        service = WorkoutUpdateService(
+            user_1,
+            workout_cycling_user_1,
+            {"workout_visibility": VisibilityLevel.PRIVATE},
+        )
+
+        service.update()
+        db.session.commit()
+
+        db.session.refresh(workout_cycling_user_1)
+        assert (
+            workout_cycling_user_1.workout_visibility
+            == VisibilityLevel.PRIVATE
+        )
+        assert (  # updated to match workout visibility
+            workout_cycling_user_1.media_visibility == VisibilityLevel.PRIVATE
+        )
+
+    @pytest.mark.parametrize(
+        (
+            "existing_visibilities,updated_media_visibility,"
+            "expected_media_visibility"
+        ),
+        [
+            (
+                VisibilityLevel.PUBLIC,  # existing_visibilities
+                VisibilityLevel.FOLLOWERS,  # updated_media_visibility
+                VisibilityLevel.FOLLOWERS,  # expected_media_visibility
+            ),
+            (
+                VisibilityLevel.FOLLOWERS,  # existing_visibilities
+                VisibilityLevel.PUBLIC,  # updated_media_visibility
+                VisibilityLevel.FOLLOWERS,  # expected_media_visibility
+            ),
+            (
+                VisibilityLevel.PRIVATE,  # existing_visibilities
+                VisibilityLevel.FOLLOWERS,  # updated_media_visibility
+                VisibilityLevel.PRIVATE,  # expected_media_visibility
+            ),
+            (
+                VisibilityLevel.FOLLOWERS,  # existing_visibilities
+                VisibilityLevel.PRIVATE,  # updated_media_visibility
+                VisibilityLevel.PRIVATE,  # expected_media_visibility
+            ),
+        ],
+    )
+    def test_it_updates_media_visibility_when_it_is_the_only_one_provided(
+        self,
+        app: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        workout_cycling_user_1: "Workout",
+        existing_visibilities: "VisibilityLevel",
+        updated_media_visibility: "VisibilityLevel",
+        expected_media_visibility: "VisibilityLevel",
+    ) -> None:
+        workout_cycling_user_1.workout_visibility = existing_visibilities
+        workout_cycling_user_1.media_visibility = existing_visibilities
+        service = WorkoutUpdateService(
+            user_1,
+            workout_cycling_user_1,
+            {"media_visibility": updated_media_visibility},
+        )
+
+        service.update()
+        db.session.commit()
+
+        db.session.refresh(workout_cycling_user_1)
+        assert (
+            workout_cycling_user_1.media_visibility
+            == expected_media_visibility
         )
 
 
@@ -957,6 +1043,231 @@ class TestWorkoutUpdateServiceUpdateForWorkout(RandomMixin, MediaMixin):
 
 
 class TestWorkoutUpdateServiceUpdateForWorkoutWithFile(RandomMixin):
+    @pytest.mark.parametrize(
+        (
+            "existing_workout_visibility,existing_analysis_visibility,"
+            "existing_map_visibility,existing_media_visibility,"
+            "updated_workout_visibility,expected_analysis_visibility,"
+            "expected_map_visibility,expected_media_visibility"
+        ),
+        [
+            (
+                VisibilityLevel.PUBLIC,  # input_workout_visibility
+                VisibilityLevel.PUBLIC,  # input_analysis_visibility
+                VisibilityLevel.PUBLIC,  # input_map_visibility
+                VisibilityLevel.PUBLIC,  # input_media_visibility
+                VisibilityLevel.PRIVATE,  # updated_workout_visibility
+                VisibilityLevel.PRIVATE,  # expected_analysis_visibility
+                VisibilityLevel.PRIVATE,  # expected_map_visibility
+                VisibilityLevel.PRIVATE,  # expected_media_visibility
+            ),
+            (
+                VisibilityLevel.PUBLIC,  # input_workout_visibility
+                VisibilityLevel.PUBLIC,  # input_analysis_visibility
+                VisibilityLevel.PUBLIC,  # input_map_visibility
+                VisibilityLevel.PUBLIC,  # input_media_visibility
+                VisibilityLevel.FOLLOWERS,  # updated_workout_visibility
+                VisibilityLevel.FOLLOWERS,  # expected_analysis_visibility
+                VisibilityLevel.FOLLOWERS,  # expected_map_visibility
+                VisibilityLevel.FOLLOWERS,  # expected_media_visibility
+            ),
+            (
+                VisibilityLevel.PUBLIC,  # input_workout_visibility
+                VisibilityLevel.PUBLIC,  # input_analysis_visibility
+                VisibilityLevel.PRIVATE,  # input_map_visibility
+                VisibilityLevel.FOLLOWERS,  # input_media_visibility
+                VisibilityLevel.FOLLOWERS,  # updated_workout_visibility
+                VisibilityLevel.FOLLOWERS,  # expected_analysis_visibility
+                VisibilityLevel.PRIVATE,  # expected_map_visibility
+                VisibilityLevel.FOLLOWERS,  # expected_media_visibility
+            ),
+            (
+                VisibilityLevel.PUBLIC,  # input_workout_visibility
+                VisibilityLevel.PRIVATE,  # input_analysis_visibility
+                VisibilityLevel.PRIVATE,  # input_map_visibility
+                VisibilityLevel.PRIVATE,  # input_media_visibility
+                VisibilityLevel.FOLLOWERS,  # updated_workout_visibility
+                VisibilityLevel.PRIVATE,  # expected_analysis_visibility
+                VisibilityLevel.PRIVATE,  # expected_map_visibility
+                VisibilityLevel.PRIVATE,  # expected_media_visibility
+            ),
+        ],
+    )
+    def test_it_updates_workout_visibility_and_other_visibilities_accordingly_when_not_provided(  # noqa
+        self,
+        app: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        workout_cycling_user_1: "Workout",
+        existing_workout_visibility: "VisibilityLevel",
+        existing_analysis_visibility: "VisibilityLevel",
+        existing_map_visibility: "VisibilityLevel",
+        existing_media_visibility: "VisibilityLevel",
+        updated_workout_visibility: "VisibilityLevel",
+        expected_analysis_visibility: "VisibilityLevel",
+        expected_map_visibility: "VisibilityLevel",
+        expected_media_visibility: "VisibilityLevel",
+    ) -> None:
+        """
+        only workout visibility is provided in workout_data
+        """
+        workout_cycling_user_1.original_file = "file.gpx"
+        workout_cycling_user_1.workout_visibility = existing_workout_visibility
+        workout_cycling_user_1.analysis_visibility = (
+            existing_analysis_visibility
+        )
+        workout_cycling_user_1.map_visibility = existing_map_visibility
+        workout_cycling_user_1.media_visibility = existing_media_visibility
+        service = WorkoutUpdateService(
+            user_1,
+            workout_cycling_user_1,
+            {"workout_visibility": updated_workout_visibility},
+        )
+
+        service.update()
+        db.session.commit()
+
+        db.session.refresh(workout_cycling_user_1)
+        assert (
+            workout_cycling_user_1.workout_visibility
+            == updated_workout_visibility
+        )
+        assert (
+            workout_cycling_user_1.analysis_visibility
+            == expected_analysis_visibility
+        )
+        assert workout_cycling_user_1.map_visibility == expected_map_visibility
+        assert (
+            workout_cycling_user_1.media_visibility
+            == expected_media_visibility
+        )
+
+    def test_it_updates_analysis_visibility(
+        self,
+        app: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        workout_cycling_user_1: "Workout",
+    ) -> None:
+        """
+        - only analysis_visibility is provided in workout_data
+        - map visibility is private
+        """
+        workout_cycling_user_1.original_file = "file.gpx"
+        workout_cycling_user_1.workout_visibility = VisibilityLevel.PUBLIC
+        service = WorkoutUpdateService(
+            user_1,
+            workout_cycling_user_1,
+            {"analysis_visibility": VisibilityLevel.FOLLOWERS},
+        )
+
+        service.update()
+        db.session.commit()
+
+        db.session.refresh(workout_cycling_user_1)
+        assert (
+            workout_cycling_user_1.analysis_visibility
+            == VisibilityLevel.FOLLOWERS
+        )
+
+    @pytest.mark.parametrize(
+        "input_analysis_visibility,existing_visibility",
+        [
+            (
+                VisibilityLevel.FOLLOWERS,  # input_analysis_visibility
+                VisibilityLevel.PRIVATE,  # existing_visibility
+            ),
+            (
+                VisibilityLevel.PUBLIC,  # input_analysis_visibility
+                VisibilityLevel.FOLLOWERS,  # existing_visibility
+            ),
+        ],
+    )
+    def test_it_does_not_update_analysis_visibility_when_less_stricter_than_workout_visibility(  # noqa
+        self,
+        app: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        workout_cycling_user_1: "Workout",
+        input_analysis_visibility: "VisibilityLevel",
+        existing_visibility: "VisibilityLevel",
+    ) -> None:
+        """
+        only analysis_visibility is provided in workout_data
+        """
+        workout_cycling_user_1.original_file = "file.gpx"
+        workout_cycling_user_1.workout_visibility = existing_visibility
+        workout_cycling_user_1.analysis_visibility = existing_visibility
+        service = WorkoutUpdateService(
+            user_1,
+            workout_cycling_user_1,
+            {"analysis_visibility": input_analysis_visibility},
+        )
+
+        service.update()
+        db.session.commit()
+
+        db.session.refresh(workout_cycling_user_1)
+        assert (
+            workout_cycling_user_1.analysis_visibility == existing_visibility
+        )
+
+    @pytest.mark.parametrize(
+        (
+            "existing_analysis_visibility,existing_map_visibility,"
+            "input_analysis_visibility,expected_map_visibility"
+        ),
+        [
+            (
+                VisibilityLevel.PUBLIC,  # existing_analysis_visibility
+                VisibilityLevel.PRIVATE,  # existing_map_visibility
+                VisibilityLevel.FOLLOWERS,  # input_analysis_visibility
+                VisibilityLevel.PRIVATE,  # expected_map_visibility (unchanged)
+            ),
+            (
+                VisibilityLevel.PUBLIC,  # existing_analysis_visibility
+                VisibilityLevel.PUBLIC,  # existing_map_visibility
+                VisibilityLevel.PRIVATE,  # input_analysis_visibility
+                VisibilityLevel.PRIVATE,  # expected_map_visibility (updated)
+            ),
+        ],
+    )
+    def test_it_updates_map_visibility_when_provided_analysis_visibility_is_stricter(  # noqa
+        self,
+        app: "Flask",
+        sport_1_cycling: "Sport",
+        user_1: "User",
+        workout_cycling_user_1: "Workout",
+        existing_analysis_visibility: "VisibilityLevel",
+        existing_map_visibility: "VisibilityLevel",
+        input_analysis_visibility: "VisibilityLevel",
+        expected_map_visibility: "VisibilityLevel",
+    ) -> None:
+        """
+        only analysis_visibility is provided in workout_data
+        """
+        workout_cycling_user_1.original_file = "file.gpx"
+        workout_cycling_user_1.workout_visibility = VisibilityLevel.PUBLIC
+        workout_cycling_user_1.analysis_visibility = (
+            existing_analysis_visibility
+        )
+        workout_cycling_user_1.map_visibility = existing_map_visibility
+        service = WorkoutUpdateService(
+            user_1,
+            workout_cycling_user_1,
+            {"analysis_visibility": input_analysis_visibility},
+        )
+
+        service.update()
+        db.session.commit()
+
+        db.session.refresh(workout_cycling_user_1)
+        assert (
+            workout_cycling_user_1.analysis_visibility
+            == input_analysis_visibility
+        )
+        assert workout_cycling_user_1.map_visibility == expected_map_visibility
+
     def test_it_updates_map_visibility(
         self,
         app: "Flask",
@@ -964,7 +1275,10 @@ class TestWorkoutUpdateServiceUpdateForWorkoutWithFile(RandomMixin):
         user_1: "User",
         workout_cycling_user_1: "Workout",
     ) -> None:
-        workout_cycling_user_1.original_file = "file.original_file"
+        """
+        only map_visibility is provided in workout_data
+        """
+        workout_cycling_user_1.original_file = "file.gpx"
         workout_cycling_user_1.workout_visibility = VisibilityLevel.PUBLIC
         workout_cycling_user_1.analysis_visibility = VisibilityLevel.PUBLIC
         workout_cycling_user_1.map_visibility = VisibilityLevel.PUBLIC
@@ -983,24 +1297,38 @@ class TestWorkoutUpdateServiceUpdateForWorkoutWithFile(RandomMixin):
         )
 
     @pytest.mark.parametrize(
-        "input_map_visibility,input_analysis_visibility",
+        "input_map_visibility,existing_analysis_visibility",
         [
-            (VisibilityLevel.FOLLOWERS, VisibilityLevel.PRIVATE),
-            (VisibilityLevel.PUBLIC, VisibilityLevel.FOLLOWERS),
+            # map_visibility remains unchanged
+            (
+                VisibilityLevel.FOLLOWERS,  # input_map_visibility
+                VisibilityLevel.PRIVATE,  # existing_analysis_visibility
+            ),
+            # map_visibility is updated with analysis_visibility value
+            (
+                VisibilityLevel.PUBLIC,  # input_map_visibility
+                VisibilityLevel.FOLLOWERS,  # existing_analysis_visibility
+            ),
         ],
     )
-    def test_it_updates_map_visibility_with_valid_value(
+    def test_it_updates_map_visibility_depending_on_analysis_visibility_value(
         self,
         app: "Flask",
         sport_1_cycling: "Sport",
         user_1: "User",
         workout_cycling_user_1: "Workout",
         input_map_visibility: "VisibilityLevel",
-        input_analysis_visibility: "VisibilityLevel",
+        existing_analysis_visibility: "VisibilityLevel",
     ) -> None:
-        workout_cycling_user_1.original_file = "file.original_file"
+        """
+        only map_visibility is provided in workout_data
+        """
+        workout_cycling_user_1.original_file = "file.gpx"
         workout_cycling_user_1.workout_visibility = VisibilityLevel.PUBLIC
-        workout_cycling_user_1.analysis_visibility = input_analysis_visibility
+        workout_cycling_user_1.analysis_visibility = (
+            existing_analysis_visibility
+        )
+        workout_cycling_user_1.map_visibility = VisibilityLevel.PRIVATE
         service = WorkoutUpdateService(
             user_1,
             workout_cycling_user_1,
@@ -1012,63 +1340,48 @@ class TestWorkoutUpdateServiceUpdateForWorkoutWithFile(RandomMixin):
 
         db.session.refresh(workout_cycling_user_1)
         assert (
-            workout_cycling_user_1.map_visibility == input_analysis_visibility
+            workout_cycling_user_1.map_visibility
+            == existing_analysis_visibility
         )
 
-    def test_it_updates_analysis_visibility(
+    def test_it_updates_visibilities_when_provided_values_are_invalid(
         self,
         app: "Flask",
         sport_1_cycling: "Sport",
         user_1: "User",
         workout_cycling_user_1: "Workout",
     ) -> None:
-        workout_cycling_user_1.original_file = "file.original_file"
-        workout_cycling_user_1.workout_visibility = VisibilityLevel.PUBLIC
-        workout_cycling_user_1.analysis_visibility = VisibilityLevel.PUBLIC
+        workout_cycling_user_1.original_file = "file.gpx"
+        workout_cycling_user_1.workout_visibility = VisibilityLevel.FOLLOWERS
+        workout_cycling_user_1.analysis_visibility = VisibilityLevel.FOLLOWERS
+        workout_cycling_user_1.map_visibility = VisibilityLevel.FOLLOWERS
+        workout_cycling_user_1.media_visibility = VisibilityLevel.FOLLOWERS
+        db.session.commit()
         service = WorkoutUpdateService(
             user_1,
             workout_cycling_user_1,
-            {"analysis_visibility": VisibilityLevel.FOLLOWERS},
+            {
+                "workout_visibility": VisibilityLevel.PRIVATE,
+                "media_visibility": VisibilityLevel.PUBLIC,
+                "analysis_visibility": VisibilityLevel.PUBLIC,
+                "map_visibility": VisibilityLevel.PUBLIC,
+            },
         )
 
         service.update()
         db.session.commit()
 
         db.session.refresh(workout_cycling_user_1)
+        # all visibilities are set to private according to workout_visibility
+        assert (
+            workout_cycling_user_1.workout_visibility
+            == VisibilityLevel.PRIVATE
+        )
         assert (
             workout_cycling_user_1.analysis_visibility
-            == VisibilityLevel.FOLLOWERS
+            == VisibilityLevel.PRIVATE
         )
-
-    @pytest.mark.parametrize(
-        "input_analysis_visibility,input_workout_visibility",
-        [
-            (VisibilityLevel.FOLLOWERS, VisibilityLevel.PRIVATE),
-            (VisibilityLevel.PUBLIC, VisibilityLevel.FOLLOWERS),
-        ],
-    )
-    def test_it_updates_analysis_visibility_with_valid_value(
-        self,
-        app: "Flask",
-        sport_1_cycling: "Sport",
-        user_1: "User",
-        workout_cycling_user_1: "Workout",
-        input_analysis_visibility: "VisibilityLevel",
-        input_workout_visibility: "VisibilityLevel",
-    ) -> None:
-        workout_cycling_user_1.original_file = "file.original_file"
-        workout_cycling_user_1.workout_visibility = input_workout_visibility
-        service = WorkoutUpdateService(
-            user_1,
-            workout_cycling_user_1,
-            {"analysis_visibility": input_analysis_visibility},
-        )
-
-        service.update()
-        db.session.commit()
-
-        db.session.refresh(workout_cycling_user_1)
+        assert workout_cycling_user_1.map_visibility == VisibilityLevel.PRIVATE
         assert (
-            workout_cycling_user_1.analysis_visibility
-            == input_workout_visibility
+            workout_cycling_user_1.media_visibility == VisibilityLevel.PRIVATE
         )

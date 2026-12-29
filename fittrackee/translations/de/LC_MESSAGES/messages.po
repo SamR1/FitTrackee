@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-01 21:06+0100\n"
-"PO-Revision-Date: 2026-11-01 09:51+0000\n"
+"POT-Creation-Date: 2026-12-29 15:47+0100\n"
+"PO-Revision-Date: 2026-12-13 13:51+0000\n"
 "Last-Translator: PeterPwr <peterpwr@users.noreply.hosted.weblate.org>\n"
 "Language: de\n"
 "Language-Team: German <https://hosted.weblate.org/projects/fittrackee"
@@ -17,7 +17,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.19.0\n"
 
 #: fittrackee/emails/templates/layout.html:232
 #: fittrackee/emails/templates/layout.txt:1
@@ -67,26 +67,38 @@ msgstr "Du hast ein Konto bei FitTrackee angelegt."
 msgid "Use the button below to confirm your address email."
 msgstr "Verwende die unteren Schaltfläche, um deine E-Mail-Adresse zu bestätigen."
 
-#: fittrackee/emails/templates/account_confirmation/body.html:11
+#: fittrackee/emails/templates/account_confirmation/body.html:5
+#: fittrackee/emails/templates/account_confirmation/body.txt:2
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:5
+#: fittrackee/emails/templates/email_update_to_new_email/body.txt:2
+#, python-format
+msgid "This link is only valid for %(expiration_delay)s."
+msgstr "Der Link ist nur für %(expiration_delay)s gültig."
+
+#: fittrackee/emails/templates/account_confirmation/body.html:6
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:6
+#: fittrackee/emails/templates/password_reset_request/body.html:6
+msgid "It can only be used once."
+msgstr "Es kann nur einmal verwendet werden."
+
+#: fittrackee/emails/templates/account_confirmation/body.html:14
 #: fittrackee/emails/templates/account_confirmation/body.txt:4
-#: fittrackee/emails/templates/email_update_to_new_email/body.html:11
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:14
 #: fittrackee/emails/templates/email_update_to_new_email/body.txt:4
 msgid "Verify your email"
 msgstr "Bestätige deine E-Mail-Adresse"
 
-#: fittrackee/emails/templates/account_confirmation/body.html:18
+#: fittrackee/emails/templates/account_confirmation/body.html:21
 #: fittrackee/emails/templates/account_confirmation/body.txt:7
 msgid ""
 "If this account creation wasn't initiated by you, please ignore this "
 "email."
-msgstr ""
-"Falls die Kontoerstellung nicht von Dir initiiert wurde, ignoriere diese "
-"E-Mail bitte."
+msgstr "Falls du dieses Konto nicht erstellt hast, ignoriere diese E-Mail bitte."
 
-#: fittrackee/emails/templates/account_confirmation/body.html:22
+#: fittrackee/emails/templates/account_confirmation/body.html:25
 #: fittrackee/emails/templates/comment_suspension/body.html:37
 #: fittrackee/emails/templates/data_export_ready/body.html:22
-#: fittrackee/emails/templates/email_update_to_new_email/body.html:22
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:25
 #: fittrackee/emails/templates/password_reset_request/body.html:25
 #: fittrackee/emails/templates/user_suspension/body.html:24
 #: fittrackee/emails/templates/user_warning/body.html:58
@@ -95,8 +107,8 @@ msgid ""
 "If you're having trouble with the button above, copy and paste the URL "
 "below into your web browser."
 msgstr ""
-"Falls Du Probleme mit der oberen Schaltfläche hast, kopiere diese URL und"
-" gebe sie in deinen Webbrowser ein."
+"Falls du Probleme mit der Schaltfläche oben hast, kopiere die URL unten "
+"und füge sie in die Adressleiste deines Browsers ein."
 
 #: fittrackee/emails/templates/account_confirmation/body.txt:2
 msgid "Use the link below to confirm your address email."
@@ -107,7 +119,7 @@ msgstr "Verwende den unteren Link, um deine E-Mail-Adresse zu bestätigen."
 #: fittrackee/emails/templates/user_warning_lifting/subject.txt:1
 #, python-format
 msgid "Warning for %(username)s lifted"
-msgstr "Warn-Level für %(username)s erhöht"
+msgstr "Verwarnung für %(username)s aufgehoben"
 
 #: fittrackee/emails/templates/appeal_rejected/body.html:3
 msgid "Your appeal has been rejected"
@@ -121,14 +133,12 @@ msgstr "Dein Einspruch in Bezug auf die Sperrung deines Kontos wurde abgelehnt"
 #: fittrackee/emails/templates/appeal_rejected/body.html:4
 #: fittrackee/emails/templates/appeal_rejected/body.txt:1
 msgid "Your appeal on your warning has been rejected"
-msgstr ""
-"Ihr Einspruch gegen die Warnung bezüglich Ihres Kontos wurde "
-"zurückgewiesen"
+msgstr "Dein Einspruch gegen die Verwarnung wurde abgelehnt"
 
 #: fittrackee/emails/templates/appeal_rejected/body.html:4
 #: fittrackee/emails/templates/appeal_rejected/body.txt:1
 msgid "Your appeal on the following content suspension has been rejected"
-msgstr "Ihr Einspruch gegen die Aussetzung folgender Inhalte wurde abgelehnt"
+msgstr "Dein Einspruch gegen die Sperrung der folgenden Inhalte wurde abgelehnt"
 
 #: fittrackee/emails/templates/appeal_rejected/body.html:6
 #: fittrackee/emails/templates/appeal_rejected/body.txt:3
@@ -150,7 +160,7 @@ msgstr "Kommentar:"
 #: fittrackee/emails/templates/workout_suspension/body.txt:5
 #: fittrackee/emails/templates/workout_unsuspension/body.txt:5
 msgid "Workout:"
-msgstr "Training:"
+msgstr "Aktivität:"
 
 #: fittrackee/emails/templates/appeal_rejected/body.txt:5
 #: fittrackee/emails/templates/appeal_rejected/body.txt:9
@@ -170,13 +180,13 @@ msgstr "Einspruch abgelehnt"
 #: fittrackee/emails/templates/comment_suspension/body.html:2
 #: fittrackee/emails/templates/comment_suspension/subject.txt:1
 msgid "Your comment has been suspended"
-msgstr "Dein Kommentar wurde deaktiviert"
+msgstr "Dein Kommentar wurde gesperrt"
 
 #: fittrackee/emails/templates/comment_suspension/body.html:3
 #: fittrackee/emails/templates/comment_suspension/body.html:4
 #: fittrackee/emails/templates/comment_suspension/body.txt:1
 msgid "Your comment has been suspended, it is no longer visible"
-msgstr "Ihr Kommentar wurde gesperrt, er ist nicht mehr länger sichtbar"
+msgstr "Dein Kommentar wurde gesperrt und ist nicht mehr sichtbar"
 
 #: fittrackee/emails/templates/comment_suspension/body.html:5
 #: fittrackee/emails/templates/comment_suspension/body.txt:3
@@ -204,7 +214,7 @@ msgstr "Grund:"
 #: fittrackee/emails/templates/workout_suspension/body.html:23
 #: fittrackee/emails/templates/workout_suspension/body.txt:7
 msgid "If you think this is an error, you can appeal:"
-msgstr "Wenn Du dies für einen Fehler hältst, kannst Du Einspruch einlegen:"
+msgstr "Wenn du das für einen Fehler hältst, kannst du Einspruch einlegen:"
 
 #: fittrackee/emails/templates/comment_suspension/body.html:27
 #: fittrackee/emails/templates/user_suspension/body.html:14
@@ -216,18 +226,20 @@ msgstr "Einspruch"
 #: fittrackee/emails/templates/comment_unsuspension/body.html:2
 #: fittrackee/emails/templates/comment_unsuspension/subject.txt:1
 msgid "The suspension on your comment has been lifted"
-msgstr "Die Deaktivierung Deines Kommentars wurde aufgehoben"
+msgstr "Die Sperrung deines Kommentars wurde aufgehoben"
 
 #: fittrackee/emails/templates/comment_unsuspension/body.html:3
 #: fittrackee/emails/templates/comment_unsuspension/body.html:4
 #: fittrackee/emails/templates/comment_unsuspension/body.txt:1
 msgid "The suspension on your comment has been lifted, it is visible again"
-msgstr "Die Sperrung Deines Kommentars wurde aufgehoben, er ist wieder sichtbar"
+msgstr ""
+"Die Sperrung deines Kommentars wurde aufgehoben. Dein Kommentar ist "
+"wieder sichtbar."
 
 #: fittrackee/emails/templates/data_export_ready/body.html:2
 #: fittrackee/emails/templates/data_export_ready/subject.txt:1
 msgid "Your archive is ready to be downloaded"
-msgstr "Dein Archiv ist zum Download bereit"
+msgstr "Dein Datenexport ist zum Download bereit"
 
 #: fittrackee/emails/templates/data_export_ready/body.html:3
 msgid "A download link is available in your account."
@@ -236,7 +248,7 @@ msgstr "Ein Download-Link ist in deinem Konto verfügbar."
 #: fittrackee/emails/templates/data_export_ready/body.html:4
 #: fittrackee/emails/templates/data_export_ready/body.txt:1
 msgid "You have requested an export of your account on FitTrackee."
-msgstr "Du hast eine Anfrage zum Export deines FitTrackee-Kontos gestellt."
+msgstr "Du hast einen Datenexport für dein FitTrackee-Konto angefordert."
 
 #: fittrackee/emails/templates/data_export_ready/body.html:4
 #: fittrackee/emails/templates/data_export_ready/body.txt:2
@@ -254,8 +266,9 @@ msgid ""
 "If you did not request the export, please change your password "
 "immediately or contact your administrator if your account is locked."
 msgstr ""
-"Wenn du den Export nicht angefragt hast, ändere dein Passwort sofort oder"
-" frage deinen Administrator, ob dein Konto gesperrt ist."
+"Falls du den Datenexport nicht angefordert hast, ändere sofort dein "
+"Passwort oder wende dich an den Administrator, falls dein Konto gesperrt "
+"ist."
 
 #: fittrackee/emails/templates/email_update_to_current_email/body.html:2
 #: fittrackee/emails/templates/email_update_to_current_email/subject.txt:1
@@ -264,7 +277,7 @@ msgstr "E-Mail-Adresse geändert"
 
 #: fittrackee/emails/templates/email_update_to_current_email/body.html:3
 msgid "Your email is being updated."
-msgstr "Deine E-Mail-Adresse wurde aktualisiert."
+msgstr "Deine E-Mail-Adresse wird aktualisiert."
 
 #: fittrackee/emails/templates/email_update_to_current_email/body.html:4
 #: fittrackee/emails/templates/email_update_to_current_email/body.txt:1
@@ -281,9 +294,9 @@ msgid ""
 "If this email change wasn't initiated by you, please change your password"
 " immediately or contact your administrator if your account is locked."
 msgstr ""
-"Falls die Änderung der E-Mail-Adresse nicht von Dir initiiert wurde, "
-"ändere bitte sofort Dein Passwort oder kontaktiere den Administrator, "
-"falls dein Konto gesperrt ist."
+"Falls du die Änderung der E-Mail-Adresse nicht veranlasst hast, ändere "
+"sofort dein Passwort oder wende dich an den Administrator, falls dein "
+"Konto gesperrt ist."
 
 #: fittrackee/emails/templates/email_update_to_new_email/body.html:2
 #: fittrackee/emails/templates/email_update_to_new_email/subject.txt:1
@@ -307,7 +320,7 @@ msgstr ""
 msgid "Use the button below to confirm this address."
 msgstr "Verwende die untere Schaltfläche, um deine Adresse zu bestätigen."
 
-#: fittrackee/emails/templates/email_update_to_new_email/body.html:18
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:21
 #: fittrackee/emails/templates/email_update_to_new_email/body.txt:7
 msgid "If this email change wasn't initiated by you, please ignore this email."
 msgstr ""
@@ -374,10 +387,6 @@ msgstr "Verwende die untere Schaltfläche, um es zurückzusetzen."
 msgid "This password reset link is only valid for %(expiration_delay)s."
 msgstr "Der Link ist nur für %(expiration_delay)s gültig."
 
-#: fittrackee/emails/templates/password_reset_request/body.html:6
-msgid "It can only be used once."
-msgstr "Es kann nur einmal verwendet werden."
-
 #: fittrackee/emails/templates/password_reset_request/body.html:14
 #: fittrackee/emails/templates/password_reset_request/body.txt:4
 msgid "Reset your password"
@@ -418,8 +427,8 @@ msgid ""
 "You can still log in to request an export of your data or delete your "
 "account"
 msgstr ""
-"Du kannst dich weiterhin anmelden um einen Export deiner Daten "
-"anzufordern oder dein Konto zu löschen"
+"Du kannst dich weiterhin anmelden, um einen Datenexport anzufordern oder "
+"dein Konto zu löschen."
 
 #: fittrackee/emails/templates/user_unsuspension/body.html:2
 #: fittrackee/emails/templates/user_unsuspension/body.html:3
@@ -427,7 +436,7 @@ msgstr ""
 #: fittrackee/emails/templates/user_unsuspension/body.txt:1
 #: fittrackee/emails/templates/user_unsuspension/subject.txt:1
 msgid "Your account has been reactivated"
-msgstr "Dein Konto wurde wieder aktiviert"
+msgstr "Deine Kontosperrung wurde aufgehoben"
 
 #: fittrackee/emails/templates/user_unsuspension/body.html:3
 #: fittrackee/emails/templates/user_unsuspension/body.html:4
@@ -439,41 +448,43 @@ msgstr "Du kannst jetzt alle Funktionen bei FitTrackee nutzen"
 #: fittrackee/emails/templates/user_warning/subject.txt:1
 #, python-format
 msgid "Warning for %(username)s"
-msgstr "Warnung für %(username)s"
+msgstr "Verwarnung für %(username)s"
 
 #: fittrackee/emails/templates/user_warning/body.html:3
 #: fittrackee/emails/templates/user_warning/body.html:4
 #: fittrackee/emails/templates/user_warning/body.txt:1
 msgid "You received a warning"
-msgstr "Du hast eine Warnung erhalten"
+msgstr "Du hast eine Verwarnung erhalten"
 
 #: fittrackee/emails/templates/user_warning_lifting/body.html:3
 #: fittrackee/emails/templates/user_warning_lifting/body.html:4
 #: fittrackee/emails/templates/user_warning_lifting/body.txt:1
 msgid "Your warning has been lifted"
-msgstr "Deine Verwarnung wurde zurück genommen"
+msgstr "Deine Verwarnung wurde aufgehoben"
 
 #: fittrackee/emails/templates/workout_suspension/body.html:2
 #: fittrackee/emails/templates/workout_suspension/subject.txt:1
 msgid "Your workout has been suspended"
-msgstr "Ihr Training wurde unterbrochen"
+msgstr "Deine Aktivität wurde gesperrt"
 
 #: fittrackee/emails/templates/workout_suspension/body.html:3
 #: fittrackee/emails/templates/workout_suspension/body.html:4
 #: fittrackee/emails/templates/workout_suspension/body.txt:1
 msgid "Your workout has been suspended, it is no longer visible"
-msgstr "Ihr Training wurde unterbrochen, es ist nicht länger sichtbar"
+msgstr "Deine Aktivität wurde gesperrt und ist nicht mehr sichtbar"
 
 #: fittrackee/emails/templates/workout_unsuspension/body.html:2
 #: fittrackee/emails/templates/workout_unsuspension/subject.txt:1
 msgid "The suspension on your workout has been lifted"
-msgstr "Die Unterbrechung ihres Trainings wurde aufgehoben"
+msgstr "Die Sperrung deiner Aktivität wurde aufgehoben"
 
 #: fittrackee/emails/templates/workout_unsuspension/body.html:3
 #: fittrackee/emails/templates/workout_unsuspension/body.html:4
 #: fittrackee/emails/templates/workout_unsuspension/body.txt:1
 msgid "The suspension on your workout has been lifted, it is visible again"
-msgstr "Die Unterbrechung ihres Trainings wurde aufgehoben, es ist wieder sichtbar"
+msgstr ""
+"Die Sperrung deiner Aktivität wurde aufgehoben. Deine Aktivität ist "
+"wieder sichtbar."
 
 #: fittrackee/feeds/feeds/constants.py:5
 msgid "Canoeing"
@@ -513,11 +524,11 @@ msgstr "Kajakfahren"
 
 #: fittrackee/feeds/feeds/constants.py:14
 msgid "Ice Skating"
-msgstr "Schlittschuhlaufen"
+msgstr "Eislaufen"
 
 #: fittrackee/feeds/feeds/constants.py:15
 msgid "Inline Skating"
-msgstr "Inlineskaten"
+msgstr "Inline-Skaten"
 
 #: fittrackee/feeds/feeds/constants.py:16
 msgid "Kayaking (Whitewater)"
@@ -541,7 +552,7 @@ msgstr "Offenes Schwimmen im Wasser"
 
 #: fittrackee/feeds/feeds/constants.py:21
 msgid "Padel (Outdoor)"
-msgstr "Padel (Outdoor)"
+msgstr "Padel"
 
 #: fittrackee/feeds/feeds/constants.py:22
 msgid "Paragliding"
@@ -569,11 +580,11 @@ msgstr "Schneeschuhe"
 
 #: fittrackee/feeds/feeds/constants.py:28
 msgid "Standup Paddleboarding"
-msgstr "Stand-up-Paddling"
+msgstr "Standup Paddle"
 
 #: fittrackee/feeds/feeds/constants.py:29
 msgid "Swimrun"
-msgstr "Schwimmlauf"
+msgstr "Swim-Run"
 
 #: fittrackee/feeds/feeds/constants.py:30
 msgid "Tennis (Outdoor)"
@@ -585,7 +596,7 @@ msgstr "Trail"
 
 #: fittrackee/feeds/feeds/constants.py:32
 msgid "Triathlon"
-msgstr ""
+msgstr "Triathlon"
 
 #: fittrackee/feeds/feeds/constants.py:33
 msgid "Walking"
@@ -598,16 +609,16 @@ msgstr "Windsurfen"
 #: fittrackee/feeds/feeds/workouts_feed_service.py:71
 #, python-format
 msgid "Latest public workouts on FitTrackee from %(username)s"
-msgstr "Neuestes öffentliches Training auf FitTrackee von %(username)s"
+msgstr "Neueste öffentliche Aktivitäten auf FitTrackee von %(username)s"
 
 #: fittrackee/feeds/feeds/workouts_feed_service.py:80
 #, python-format
 msgid "%(username)s's workouts feed"
-msgstr "Trainingsfeed von %(username)s"
+msgstr "Aktivitätsfeed von %(username)s"
 
 #: fittrackee/feeds/templates/workout/body.html:1
 msgid "Workout map"
-msgstr "Workout-Karte"
+msgstr "Karte der Aktivität"
 
 #: fittrackee/feeds/templates/workout/body.html:2
 msgid "Duration"
@@ -615,7 +626,7 @@ msgstr "Dauer"
 
 #: fittrackee/feeds/templates/workout/body.html:3
 msgid "Distance"
-msgstr "Entfernung"
+msgstr "Distanz"
 
 #: fittrackee/feeds/templates/workout/body.html:3
 msgid "Min. altitude"

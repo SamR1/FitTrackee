@@ -1,4 +1,6 @@
 import os
+import secrets
+import time
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 from uuid import UUID, uuid4
@@ -73,6 +75,8 @@ SEGMENTS_CREATION_EVENTS = [
 ]
 MAX_USER_INPUT = 80
 MAX_BIO_LIMIT = 500
+CONFIRM_ACCOUNT_TTL_SECONDS = 24 * 3600  # 24 hours
+CONFIRM_EMAIL_TTL_SECONDS = 30 * 60  # 30 minutes
 
 
 class FollowRequest(BaseModel):
@@ -414,8 +418,14 @@ class User(BaseModel):
         server_default="True",
         nullable=False,
     )
-    token_version: Mapped[int] = mapped_column(
+    token_version: Mapped[int] = mapped_column(  # for authentication
         server_default="0", nullable=False
+    )
+    confirmation_token_purpose: Mapped[Optional[str]] = mapped_column(
+        db.String(20), nullable=True
+    )
+    confirmation_token_expires_at: Mapped[Optional[int]] = mapped_column(
+        nullable=True
     )
 
     workouts: Mapped[List["Workout"]] = relationship(
@@ -505,6 +515,48 @@ class User(BaseModel):
         ).decode()
         self.created_at = (
             datetime.now(timezone.utc) if created_at is None else created_at
+        )
+
+    def empty_confirmation_token_columns(self) -> None:
+        self.confirmation_token = None
+        self.confirmation_token_purpose = None
+        self.confirmation_token_expires_at = None
+
+    def _generate_confirmation_token(self, *, purpose: str, ttl: int) -> str:
+        from fittrackee.users.utils.tokens import hash_confirmation_token
+
+        confirmation_token = secrets.token_urlsafe(30)
+        self.confirmation_token = hash_confirmation_token(confirmation_token)
+        self.confirmation_token_purpose = purpose
+        self.confirmation_token_expires_at = int(time.time()) + ttl
+        return confirmation_token
+
+    def generate_token_to_confirm_account(self) -> str:
+        return self._generate_confirmation_token(
+            purpose="confirm_account", ttl=CONFIRM_ACCOUNT_TTL_SECONDS
+        )
+
+    def confirm_account(self) -> None:
+        self.is_active = True
+        self.empty_confirmation_token_columns()
+
+    def generate_token_to_confirm_email_update(self, new_email: str) -> str:
+        self.email_to_confirm = new_email
+        return self._generate_confirmation_token(
+            purpose="update_email", ttl=CONFIRM_EMAIL_TTL_SECONDS
+        )
+
+    def confirm_email_update(self) -> None:
+        if not self.email_to_confirm:
+            return
+        self.email = self.email_to_confirm
+        self.email_to_confirm = None
+        self.empty_confirmation_token_columns()
+
+    def is_confirmation_token_invalid(self, purpose: str) -> bool:
+        return self.confirmation_token_purpose != purpose or (
+            self.confirmation_token_expires_at is not None
+            and time.time() >= self.confirmation_token_expires_at
         )
 
     def check_password(self, password: str) -> bool:
@@ -708,6 +760,14 @@ class User(BaseModel):
             .first()
         )
 
+    def suspends(self, suspended_at: datetime | None = None) -> None:
+        if not suspended_at:
+            suspended_at = datetime.now(tz=timezone.utc)
+        self.suspended_at = suspended_at
+
+    def unsuspends(self) -> None:
+        self.suspended_at = None
+
     @property
     def sanctions_count(self) -> int:
         from fittrackee.reports.models import ReportAction
@@ -879,12 +939,18 @@ class User(BaseModel):
                 else UserRole(current_user.role)
             )
 
+        can_see_picture = (
+            role == UserRole.AUTH_USER
+            or not self.suspended_at
+            or has_moderator_rights(role)
+        )
+
         serialized_user: Dict = {
             "created_at": self.created_at,
             "followers": self.followers.count(),
             "following": self.following.count(),
             "nb_workouts": self.workouts_count,
-            "picture": self.picture is not None,
+            "picture": self.picture is not None and can_see_picture,
             "role": UserRole(self.role).name.lower(),
             "suspended_at": self.suspended_at,
             "username": self.username,

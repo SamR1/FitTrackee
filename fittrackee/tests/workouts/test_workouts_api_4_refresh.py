@@ -1,5 +1,4 @@
 import json
-from datetime import datetime, timezone
 from io import BytesIO
 from typing import TYPE_CHECKING
 from unittest.mock import mock_open, patch
@@ -157,7 +156,7 @@ class TestRefreshWorkout(WorkoutApiTestCaseMixin):
         sport_1_cycling: "Sport",
         workout_cycling_user_1: "Workout",
     ) -> None:
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )

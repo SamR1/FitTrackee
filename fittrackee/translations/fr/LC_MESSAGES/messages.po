@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-06 21:09+0100\n"
+"POT-Creation-Date: 2026-12-29 15:47+0100\n"
 "PO-Revision-Date: 2022-07-04 21:17+0000\n"
 "Last-Translator: J. Lavoie <j.lavoie@net-c.ca>\n"
 "Language: fr\n"
@@ -67,14 +67,28 @@ msgstr "Vous avez créé un compte sur FitTrackee."
 msgid "Use the button below to confirm your address email."
 msgstr "Cliquez sur le bouton pour confirmer votre adresse électronique."
 
-#: fittrackee/emails/templates/account_confirmation/body.html:11
+#: fittrackee/emails/templates/account_confirmation/body.html:5
+#: fittrackee/emails/templates/account_confirmation/body.txt:2
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:5
+#: fittrackee/emails/templates/email_update_to_new_email/body.txt:2
+#, python-format
+msgid "This link is only valid for %(expiration_delay)s."
+msgstr "Ce lien n'est valide que pendant %(expiration_delay)s."
+
+#: fittrackee/emails/templates/account_confirmation/body.html:6
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:6
+#: fittrackee/emails/templates/password_reset_request/body.html:6
+msgid "It can only be used once."
+msgstr "Il ne peut être utilisé qu'une seule fois."
+
+#: fittrackee/emails/templates/account_confirmation/body.html:14
 #: fittrackee/emails/templates/account_confirmation/body.txt:4
-#: fittrackee/emails/templates/email_update_to_new_email/body.html:11
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:14
 #: fittrackee/emails/templates/email_update_to_new_email/body.txt:4
 msgid "Verify your email"
 msgstr "Vérifier l'adresse électronique"
 
-#: fittrackee/emails/templates/account_confirmation/body.html:18
+#: fittrackee/emails/templates/account_confirmation/body.html:21
 #: fittrackee/emails/templates/account_confirmation/body.txt:7
 msgid ""
 "If this account creation wasn't initiated by you, please ignore this "
@@ -83,10 +97,10 @@ msgstr ""
 "Si vous n'êtes pas à l'origine de la création de ce compte, vous pouvez "
 "ignorer ce courriel."
 
-#: fittrackee/emails/templates/account_confirmation/body.html:22
+#: fittrackee/emails/templates/account_confirmation/body.html:25
 #: fittrackee/emails/templates/comment_suspension/body.html:37
 #: fittrackee/emails/templates/data_export_ready/body.html:22
-#: fittrackee/emails/templates/email_update_to_new_email/body.html:22
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:25
 #: fittrackee/emails/templates/password_reset_request/body.html:25
 #: fittrackee/emails/templates/user_suspension/body.html:24
 #: fittrackee/emails/templates/user_warning/body.html:58
@@ -308,7 +322,7 @@ msgstr ""
 "Cliquez sur le bouton ci-dessous pour confirmer cette adresse "
 "électronique."
 
-#: fittrackee/emails/templates/email_update_to_new_email/body.html:18
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:21
 #: fittrackee/emails/templates/email_update_to_new_email/body.txt:7
 msgid "If this email change wasn't initiated by you, please ignore this email."
 msgstr ""
@@ -374,10 +388,6 @@ msgstr "Cliquez sur le bouton pour le réinitialiser."
 #, python-format
 msgid "This password reset link is only valid for %(expiration_delay)s."
 msgstr "Ce lien n'est valide que pendant %(expiration_delay)s."
-
-#: fittrackee/emails/templates/password_reset_request/body.html:6
-msgid "It can only be used once."
-msgstr "Il ne peut être utilisé qu'une seule fois."
 
 #: fittrackee/emails/templates/password_reset_request/body.html:14
 #: fittrackee/emails/templates/password_reset_request/body.txt:4

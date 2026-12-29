@@ -4,10 +4,10 @@
   "NOT_FOUND": {
     "COMMENT": "Kommentar nicht gefunden",
     "PAGE": "Seite nicht gefunden",
-    "REPORT": "Report nicht gefunden",
+    "REPORT": "Meldung nicht gefunden",
     "SEGMENT": "Segment nicht gefunden",
-    "USER": "Benutzer nicht gefunden",
-    "WORKOUT": "Training nicht gefunden"
+    "USER": "Nutzer nicht gefunden",
+    "WORKOUT": "Aktivität nicht gefunden"
   },
   "SOMETHING_WRONG": "Etwas lief schief",
   "UNKNOWN": "Fehler. Bitte versuche es erneut oder kontaktiere den Administrator."

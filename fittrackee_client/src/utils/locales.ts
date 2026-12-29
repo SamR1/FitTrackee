@@ -101,16 +101,16 @@ export const languageLabels: Record<TLanguage, string> = {
   ca: 'Català (55%)', // Catalan
   cs: 'Česky (47%)', // Czech
   // da: 'Dansk', // Danish
-  de: 'Deutsch (94%)', // German
+  de: 'Deutsch (99%)', // German
   en: 'English',
   es: 'Español (64%)', // Spanish
   eu: 'Euskara (96%)', // Basque
   fr: 'Français', // French
-  gl: 'Galego (96%)', // Galician
-  hr: 'Hrvatski (96%)', // Croatian
+  gl: 'Galego (99%)', // Galician
+  hr: 'Hrvatski (97%)', // Croatian
   it: 'Italiano (95%)', // Italian
   // lt: 'Lietuvių kalba', // Lithuanian
-  nl: 'Nederlands (95%)', // Dutch
+  nl: 'Nederlands (97%)', // Dutch
   nb: 'Norsk bokmål (40%)', // Norwegian Bokmål
   pl: 'Polski (95%)', // Polish
   pt: 'Português (48%)', // Portuguese

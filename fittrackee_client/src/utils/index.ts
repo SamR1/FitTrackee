@@ -197,8 +197,8 @@ const getImagePixelsSizeError = (
     }
     if (data.file_pixels && data.max_pixels) {
       return {
-        file_pixels: data.file_pixels,
-        max_pixels: data.max_pixels,
+        file_pixels: data.file_pixels.toLocaleString(),
+        max_pixels: data.max_pixels.toLocaleString(),
         message: 'IMAGE_PIXELS_SIZE_ERROR',
       }
     }

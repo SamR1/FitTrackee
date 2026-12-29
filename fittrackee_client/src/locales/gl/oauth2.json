@@ -9,6 +9,7 @@
     "REDIRECT_URL": "URL de redirección",
     "SCOPE": {
       "LABEL": "Ámbitos",
+      "application:read_DESCRIPTION": "concede permiso de lectura da configuración da aplicación.",
       "application:write_DESCRIPTION": "concede acceso a escritura na configuración da aplicación.",
       "equipments:read_DESCRIPTION": "concede acceso de lectura aos puntos de acceso <code>equipments</code>.",
       "equipments:write_DESCRIPTION": "concede acceso de escritura aos puntos de acceso <code>equipments</code>.",

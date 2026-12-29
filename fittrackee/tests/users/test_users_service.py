@@ -1,5 +1,7 @@
 import re
+import time
 from datetime import datetime, timezone
+from unittest.mock import patch
 
 import pytest
 from flask import Flask
@@ -16,9 +18,15 @@ from fittrackee.users.exceptions import (
     UserCreationException,
     UserNotFoundException,
 )
-from fittrackee.users.models import Notification, User
+from fittrackee.users.models import (
+    CONFIRM_ACCOUNT_TTL_SECONDS,
+    CONFIRM_EMAIL_TTL_SECONDS,
+    Notification,
+    User,
+)
 from fittrackee.users.roles import UserRole
 from fittrackee.users.users_service import UserManagerService
+from fittrackee.users.utils.tokens import hash_confirmation_token
 
 from ..mixins import ReportMixin
 from ..utils import random_email, random_string
@@ -49,14 +57,14 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
     ) -> None:
         user_manager_service = UserManagerService(username=user_1.username)
 
-        _, user_updated, _, _ = user_manager_service.update()
+        _, user_updated, _, _, _ = user_manager_service.update()
 
         assert user_updated is False
 
     def test_it_returns_user(self, app: Flask, user_1: User) -> None:
         user_manager_service = UserManagerService(username=user_1.username)
 
-        user, _, _, _ = user_manager_service.update()
+        user, _, _, _, _ = user_manager_service.update()
 
         assert user == user_1
 
@@ -367,7 +375,7 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
     ) -> None:
         user_manager_service = UserManagerService(username=user_1.username)
 
-        _, user_updated, _, _ = user_manager_service.update(role="admin")
+        _, user_updated, _, _, _ = user_manager_service.update(role="admin")
 
         assert user_updated is True
 
@@ -378,7 +386,7 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
             username=user_1_admin.username
         )
 
-        _, user_updated, _, _ = user_manager_service.update(role="admin")
+        _, user_updated, _, _, _ = user_manager_service.update(role="admin")
 
         assert user_1_admin.role == UserRole.ADMIN.value
         assert user_updated is True
@@ -391,13 +399,15 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
             username=inactive_user.username
         )
 
-        _, user_updated, _, _ = user_manager_service.update(
+        _, user_updated, _, _, _ = user_manager_service.update(
             role="admin", activate=input_activate
         )
 
         assert inactive_user.role == UserRole.ADMIN.value
         assert inactive_user.is_active is True
         assert inactive_user.confirmation_token is None
+        assert inactive_user.confirmation_token_purpose is None
+        assert inactive_user.confirmation_token_expires_at is None
         assert user_updated is True
 
     def test_it_activates_given_user_account(
@@ -407,7 +417,7 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
             username=inactive_user.username
         )
 
-        _, user_updated, _, _ = user_manager_service.update(activate=True)
+        _, user_updated, _, _, _ = user_manager_service.update(activate=True)
 
         assert inactive_user.is_active is True
         assert user_updated is True
@@ -417,10 +427,9 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
     ) -> None:
         user_manager_service = UserManagerService(username=user_1.username)
 
-        _, user_updated, _, _ = user_manager_service.update(activate=False)
+        _, user_updated, _, _, _ = user_manager_service.update(activate=False)
 
         assert user_1.is_active is False
-        assert user_1.confirmation_token is None
         assert user_updated is True
 
     def test_it_empties_confirmation_token(
@@ -430,9 +439,11 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
             username=inactive_user.username
         )
 
-        _, user_updated, _, _ = user_manager_service.update(activate=True)
+        _, user_updated, _, _, _ = user_manager_service.update(activate=True)
 
         assert inactive_user.confirmation_token is None
+        assert inactive_user.confirmation_token_purpose is None
+        assert inactive_user.confirmation_token_expires_at is None
         assert user_updated is True
 
     def test_it_does_not_raise_error_if_user_account_already_activated(
@@ -440,7 +451,7 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
     ) -> None:
         user_manager_service = UserManagerService(username=user_1.username)
 
-        _, user_updated, _, _ = user_manager_service.update(activate=True)
+        _, user_updated, _, _, _ = user_manager_service.update(activate=True)
 
         assert user_1.is_active is True
         assert user_updated is True
@@ -449,7 +460,7 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
         previous_password = user_1.password
         user_manager_service = UserManagerService(username=user_1.username)
 
-        _, user_updated, _, _ = user_manager_service.update(
+        _, user_updated, _, _, _ = user_manager_service.update(
             reset_password=True
         )
 
@@ -459,7 +470,7 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
     def test_new_password_is_encrypted(self, app: Flask, user_1: User) -> None:
         user_manager_service = UserManagerService(username=user_1.username)
 
-        _, user_updated, new_password, _ = user_manager_service.update(
+        _, user_updated, new_password, _, _ = user_manager_service.update(
             reset_password=True
         )
 
@@ -491,27 +502,41 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
         new_email = random_email()
         current_email = user_1.email
         user_manager_service = UserManagerService(username=user_1.username)
+        issued_at = int(time.time())
 
-        _, user_updated, _, _ = user_manager_service.update(
-            new_email=new_email
-        )
+        with patch(
+            "fittrackee.users.models.time.time",
+            return_value=issued_at,
+        ):
+            _, user_updated, _, _, confirmation_token = (
+                user_manager_service.update(new_email=new_email)
+            )
 
         assert user_1.email == current_email
         assert user_1.email_to_confirm == new_email
-        assert user_1.confirmation_token is not None
+        assert user_1.confirmation_token == hash_confirmation_token(
+            confirmation_token  # type: ignore
+        )
+        assert user_1.confirmation_token_purpose == "update_email"
+        assert (
+            user_1.confirmation_token_expires_at
+            == issued_at + CONFIRM_EMAIL_TTL_SECONDS
+        )
         assert user_updated is True
 
     def test_it_updates_user_email(self, app: Flask, user_1: User) -> None:
         new_email = random_email()
         user_manager_service = UserManagerService(username=user_1.username)
 
-        _, user_updated, _, _ = user_manager_service.update(
+        _, user_updated, _, _, _ = user_manager_service.update(
             new_email=new_email, with_confirmation=False
         )
 
         assert user_1.email == new_email
         assert user_1.email_to_confirm is None
         assert user_1.confirmation_token is None
+        assert user_1.confirmation_token_purpose is None
+        assert user_1.confirmation_token_expires_at is None
         assert user_updated is True
 
     @pytest.mark.parametrize(
@@ -560,7 +585,7 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
         self, app: Flask, user_1: User, user_2_admin: User
     ) -> None:
         report = self.generate_user_report(user_2_admin, user_1)
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         user_manager_service = UserManagerService(
             username=user_1.username,
             moderator_id=user_2_admin.id,
@@ -582,7 +607,7 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
         now = datetime.now(timezone.utc)
 
         with travel(now, tick=False):
-            _, user_updated, _, _ = user_manager_service.update(
+            _, user_updated, _, _, _ = user_manager_service.update(
                 suspended=True, report_id=report.id
             )
 
@@ -601,7 +626,7 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
         now = datetime.now(timezone.utc)
 
         with travel(now, tick=False):
-            _, user_updated, _, _ = user_manager_service.update(
+            _, user_updated, _, _, _ = user_manager_service.update(
                 suspended=True, report_id=report.id
             )
 
@@ -614,13 +639,13 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
         self, app: Flask, user_1: User, user_2_admin: User
     ) -> None:
         report = self.generate_user_report(user_2_admin, user_1)
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         user_manager_service = UserManagerService(
             username=user_1.username,
             moderator_id=user_2_admin.id,
         )
 
-        _, user_updated, _, _ = user_manager_service.update(
+        _, user_updated, _, _, _ = user_manager_service.update(
             suspended=False, report_id=report.id
         )
 
@@ -633,13 +658,13 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
     ) -> None:
         report = self.generate_user_report(user_2_admin, user_1)
         suspended_at = datetime.now(timezone.utc)
-        user_1.suspended_at = suspended_at
+        user_1.suspends(suspended_at)
         user_manager_service = UserManagerService(
             username=user_1.username,
             moderator_id=user_2_admin.id,
         )
 
-        _, user_updated, _, _ = user_manager_service.update(
+        _, user_updated, _, _, _ = user_manager_service.update(
             suspended=None, report_id=report.id
         )
 
@@ -664,8 +689,8 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
         user_manager_service = UserManagerService(
             moderator_id=user_1_admin.id, username=user_2.username
         )
-        if input_suspended is False:
-            user_2.suspended_at = datetime.now(timezone.utc)
+        if not input_suspended:
+            user_2.suspends()
             db.session.commit()
         now = datetime.now(timezone.utc)
 
@@ -735,7 +760,9 @@ class TestUserManagerServiceUserCreation:
         password = random_string()
         user_manager_service = UserManagerService(username=username)
 
-        new_user, user_password = user_manager_service.create(email, password)
+        new_user, user_password, _ = user_manager_service.create(
+            email, password
+        )
 
         assert new_user
         assert new_user.username == username
@@ -750,7 +777,7 @@ class TestUserManagerServiceUserCreation:
         email = random_email()
         user_manager_service = UserManagerService(username=username)
 
-        new_user, user_password = user_manager_service.create(email)
+        new_user, user_password, _ = user_manager_service.create(email)
 
         assert new_user
         assert new_user.username == username
@@ -768,7 +795,7 @@ class TestUserManagerServiceUserCreation:
         email = random_email()
         user_manager_service = UserManagerService(username=username)
 
-        new_user, user_password = user_manager_service.create(email)
+        new_user, user_password, _ = user_manager_service.create(email)
 
         assert new_user
         assert new_user.username == username
@@ -778,12 +805,26 @@ class TestUserManagerServiceUserCreation:
     def test_created_user_is_inactive(self, app: Flask) -> None:
         username = random_string()
         user_manager_service = UserManagerService(username=username)
+        issued_at = int(time.time())
 
-        new_user, _ = user_manager_service.create(email=random_email())
+        with patch(
+            "fittrackee.users.models.time.time",
+            return_value=issued_at,
+        ):
+            new_user, _, confirmation_token = user_manager_service.create(
+                email=random_email()
+            )
 
         assert new_user
         assert new_user.is_active is False
-        assert new_user.confirmation_token is not None
+        assert new_user.confirmation_token == hash_confirmation_token(
+            confirmation_token  # type: ignore
+        )
+        assert new_user.confirmation_token_purpose == "confirm_account"
+        assert (
+            new_user.confirmation_token_expires_at
+            == issued_at + CONFIRM_ACCOUNT_TTL_SECONDS
+        )
 
     @pytest.mark.parametrize("input_role", [{}, {"role": "user"}])
     def test_created_user_has_user_role_when_role_not_provided(
@@ -792,7 +833,7 @@ class TestUserManagerServiceUserCreation:
         username = random_string()
         user_manager_service = UserManagerService(username=username)
 
-        new_user, _ = user_manager_service.create(
+        new_user, _, _ = user_manager_service.create(
             email=random_email(), **input_role
         )
 
@@ -808,7 +849,7 @@ class TestUserManagerServiceUserCreation:
         username = random_string()
         user_manager_service = UserManagerService(username=username)
 
-        new_user, _ = user_manager_service.create(
+        new_user, _, _ = user_manager_service.create(
             email=random_email(), role=input_role
         )
 
@@ -830,7 +871,7 @@ class TestUserManagerServiceUserCreation:
         username = random_string()
         user_manager_service = UserManagerService(username=username)
 
-        new_user, _ = user_manager_service.create(email=random_email())
+        new_user, _, _ = user_manager_service.create(email=random_email())
 
         assert new_user
         assert new_user.accepted_policy_date is None
@@ -839,7 +880,7 @@ class TestUserManagerServiceUserCreation:
         username = random_string()
         user_manager_service = UserManagerService(username=username)
 
-        new_user, _ = user_manager_service.create(email=random_email())
+        new_user, _, _ = user_manager_service.create(email=random_email())
 
         assert new_user
         assert new_user.timezone == "Europe/Paris"
@@ -848,7 +889,7 @@ class TestUserManagerServiceUserCreation:
         username = random_string()
         user_manager_service = UserManagerService(username=username)
 
-        new_user, _ = user_manager_service.create(email=random_email())
+        new_user, _, _ = user_manager_service.create(email=random_email())
 
         assert new_user
         assert new_user.date_format == "MM/dd/yyyy"
@@ -857,7 +898,7 @@ class TestUserManagerServiceUserCreation:
         username = random_string()
         user_manager_service = UserManagerService(username=username)
 
-        new_user, _ = user_manager_service.create(email=random_email())
+        new_user, _, _ = user_manager_service.create(email=random_email())
 
         assert new_user
         assert new_user.language == "en"

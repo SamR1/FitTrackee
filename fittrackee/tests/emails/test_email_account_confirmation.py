@@ -20,6 +20,7 @@ class TestEmailTemplateForAccountConfirmation:
         "operating_system": "Linux",
         "browser_name": "Firefox",
         "fittrackee_url": "http://localhost",
+        "expiration_delay": "30 minutes",
     }
 
     @pytest.mark.parametrize(

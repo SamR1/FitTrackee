@@ -93,11 +93,15 @@ export const actions: ActionTree<IAuthUserState, IRootState> &
       .post('auth/account/confirm', { token: payload.token })
       .then((res) => {
         if (res.data.status === 'success') {
-          const token = res.data.auth_token
-          window.localStorage.setItem('authToken', token)
-          context
-            .dispatch(AUTH_USER_STORE.ACTIONS.GET_USER_PROFILE, {})
-            .then(() => router.push('/'))
+          router
+            .push('/login')
+            .then(() =>
+              context.commit(
+                AUTH_USER_STORE.MUTATIONS
+                  .UPDATE_IS_ACCOUNT_CONFIRMATION_SUCCESS,
+                true
+              )
+            )
         } else {
           handleError(context, null)
         }

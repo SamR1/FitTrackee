@@ -350,7 +350,7 @@ class TestAcceptFollowRequest(FollowRequestTestCase):
         user_2: User,
         follow_request_from_user_2_to_user_1: FollowRequest,
     ) -> None:
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )
@@ -454,7 +454,7 @@ class TestRejectFollowRequest(FollowRequestTestCase):
         user_2: User,
         follow_request_from_user_2_to_user_1: FollowRequest,
     ) -> None:
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )

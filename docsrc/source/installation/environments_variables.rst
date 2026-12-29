@@ -196,6 +196,14 @@ deployment method.
     | Path to **Gunicorn** log file.
     | To disable logging to file, set ``GUNICORN_LOG`` to ``-``, see `Gunicorn documentation <https://gunicorn.org/reference/settings/#errorlog>`__.
 
+.. envvar:: GUNICORN_BIND
+
+    .. versionadded:: 1.4.1
+
+    | Bind argument to **Gunicorn**, see `Gunicorn documentation <https://gunicorn.org/run/#commonly-used-arguments>`__.
+    | It's possible to listen on a Unix socket instead of a TCP port by setting ``GUNICORN_BIND`` to ``unix:/tmp/fittrackee.sock`` for example.
+
+    :default: ``127.0.0.1:5000`` or ``0.0.0.0:5000`` for docker
 
 .. envvar:: HEATMAP_BASE_ZOOM
 

@@ -1,6 +1,6 @@
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
@@ -65,7 +65,7 @@ class TestEditWorkout(WorkoutApiTestCaseMixin, MediaMixin):
         client, auth_token = self.get_test_client_and_auth_token(
             app, user_1.email
         )
-        user_1.suspended_at = datetime.now(timezone.utc)
+        user_1.suspends()
         db.session.commit()
 
         response = client.patch(
@@ -586,7 +586,7 @@ class TestEditWorkoutWithFile(WorkoutApiTestCaseMixin):
             == data["data"]["workouts"][0]["workout_date"]
         )
         assert data["data"]["workouts"][0]["user"] == jsonify_dict(
-            user_1.serialize()
+            user_1.serialize(current_user=user_1)
         )
         assert "0:04:10" == data["data"]["workouts"][0]["duration"]
         assert data["data"]["workouts"][0]["ascent"] == 0.4
@@ -666,7 +666,7 @@ class TestEditWorkoutWithFile(WorkoutApiTestCaseMixin):
             == data["data"]["workouts"][0]["workout_date"]
         )
         assert data["data"]["workouts"][0]["user"] == jsonify_dict(
-            user_1.serialize()
+            user_1.serialize(current_user=user_1)
         )
         assert "0:04:10" == data["data"]["workouts"][0]["duration"]
         assert data["data"]["workouts"][0]["ascent"] is None
@@ -1051,7 +1051,7 @@ class TestEditWorkoutWithoutFile(WorkoutApiTestCaseMixin):
             == "Tue, 15 May 2018 15:05:00 GMT"
         )
         assert data["data"]["workouts"][0]["user"] == jsonify_dict(
-            user_1.serialize()
+            user_1.serialize(current_user=user_1)
         )
         assert data["data"]["workouts"][0]["sport_id"] == sport_2_running.id
         assert data["data"]["workouts"][0]["duration"] == "1:00:00"
