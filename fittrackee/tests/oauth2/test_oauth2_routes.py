@@ -682,6 +682,25 @@ class TestOAuthIssueAccessToken(OAuthIssueTokenTestCase):
 
         self.assert_invalid_grant(response)
 
+    def test_it_creates_access_token(self, app: Flask, user_1: User) -> None:
+        oauth_client, code = self.create_authorized_oauth_client(app, user_1)
+        client = app.test_client()
+
+        client.post(
+            self.route,
+            data={
+                "client_id": oauth_client.client_id,
+                "client_secret": oauth_client.client_secret,
+                "grant_type": "authorization_code",
+                "code": code,
+            },
+            headers=dict(content_type="multipart/form-data"),
+        )
+
+        token = OAuth2Token.query.one()
+        assert token.client_id == oauth_client.client_id
+        assert token.user_id == user_1.id
+
     def test_it_returns_access_token(self, app: Flask, user_1: User) -> None:
         oauth_client, code = self.create_authorized_oauth_client(app, user_1)
         client = app.test_client()
@@ -921,6 +940,7 @@ class TestOAuthTokenRevocation(ApiTestCaseMixin):
             client_id=oauth_client.client_id
         ).one()
         assert token.access_token_revoked_at != 0
+        assert token.refresh_token_revoked_at != 0
 
     def test_it_revokes_user_token_when_user_is_suspended(
         self, app: Flask, user_1: User
@@ -948,6 +968,7 @@ class TestOAuthTokenRevocation(ApiTestCaseMixin):
             client_id=oauth_client.client_id
         ).one()
         assert token.access_token_revoked_at != 0
+        assert token.refresh_token_revoked_at != 0
 
 
 class TestOAuthGetClients(ApiTestCaseMixin):

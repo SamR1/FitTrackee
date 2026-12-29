@@ -1399,6 +1399,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
             client_id=oauth_client.client_id
         ).one()
         assert token.access_token_revoked_at != 0
+        assert token.refresh_token_revoked_at != 0
 
     def test_it_updates_password_when_user_is_suspended(
         self,
@@ -3485,16 +3486,16 @@ class TestPasswordUpdate(ApiTestCaseMixin, TokenMixin):
         assert user_1.token_version == 1
 
     def test_it_revokes_oauth2_tokens_on_password_update(
-        self, app: Flask, user_1: User, auth_send_email_mock: MagicMock
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        auth_send_email_mock: MagicMock,
     ) -> None:
-        (
-            _,
-            oauth_client,
-            _,
-            _,
-        ) = self.create_oauth2_client_and_issue_token(app, user_1)
+        self.create_oauth2_client_and_issue_token(app, user_1)
         reset_password_token = get_password_reset_token(user_1.id)
         client = app.test_client()
+
         response = client.post(
             "/api/auth/password/update",
             json={
@@ -3505,10 +3506,40 @@ class TestPasswordUpdate(ApiTestCaseMixin, TokenMixin):
         )
 
         assert response.status_code == 200
-        token = OAuth2Token.query.filter_by(
-            client_id=oauth_client.client_id
-        ).one()
+        token = OAuth2Token.query.filter_by(user_id=user_1.id).one()
         assert token.access_token_revoked_at != 0
+        assert token.refresh_token_revoked_at != 0
+
+    def test_it_revokes_oauth2_tokens_based_on_token_user_id(
+        self,
+        app: Flask,
+        user_1: User,
+        user_2: User,
+        auth_send_email_mock: MagicMock,
+    ) -> None:
+        (
+            _,
+            oauth_client,
+            _,
+            _,
+        ) = self.create_oauth2_client_and_issue_token(app, user_1)
+        oauth_client.user_id = user_2.id
+        reset_password_token = get_password_reset_token(user_1.id)
+        client = app.test_client()
+
+        response = client.post(
+            "/api/auth/password/update",
+            json={
+                "token": reset_password_token,
+                "password": self.random_string(),
+            },
+            content_type="application/json",
+        )
+
+        assert response.status_code == 200
+        token = OAuth2Token.query.filter_by(user_id=user_1.id).one()
+        assert token.access_token_revoked_at != 0
+        assert token.refresh_token_revoked_at != 0
 
     def test_it_blacklists_reset_token(
         self,
