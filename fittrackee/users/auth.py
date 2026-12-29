@@ -889,7 +889,7 @@ def update_user_account(auth_user: User) -> Response:
                 )
                 auth_user.password = hashed_password
                 auth_user.token_version += 1
-                OAuth2Token.revoke_all_clients_tokens_for_user(auth_user.id)
+                OAuth2Token.revoke_all_user_tokens(auth_user.id)
                 new_auth_token = get_user_token(
                     user_id=auth_user.id, version=auth_user.token_version
                 )
@@ -2266,7 +2266,7 @@ def update_password() -> Union[Dict, HttpResponse]:
     try:
         user.password = user.generate_password_hash(password)
         user.token_version += 1
-        OAuth2Token.revoke_all_clients_tokens_for_user(user.id)
+        OAuth2Token.revoke_all_user_tokens(user.id)
         db.session.commit()
 
         if current_app.config["CAN_SEND_EMAILS"]:

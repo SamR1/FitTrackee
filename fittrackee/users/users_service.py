@@ -55,7 +55,7 @@ class UserManagerService:
         new_password = secrets.token_urlsafe(30)
         user.password = user.generate_password_hash(new_password)
         user.token_version += 1
-        OAuth2Token.revoke_all_clients_tokens_for_user(user.id)
+        OAuth2Token.revoke_all_user_tokens(user.id)
         return new_password
 
     @staticmethod

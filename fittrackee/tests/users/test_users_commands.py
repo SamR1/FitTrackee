@@ -484,6 +484,7 @@ class TestCliUserUpdate(OAuth2Mixin):
         assert result.exit_code == 0
         db.session.refresh(token)
         assert token.access_token_revoked_at != 0
+        assert token.refresh_token_revoked_at != 0
 
     def test_it_updates_email(self, app: "Flask", user_1: "User") -> None:
         runner = CliRunner()

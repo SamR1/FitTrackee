@@ -132,6 +132,7 @@ class OAuth2Mixin(RandomMixin):
             issued_at=issued_at,
             access_token_revoked_at=access_token_revoked_at,
             expires_in=expires_in,
+            user_id=oauth_client.user_id,
         )
         db.session.add(token)
         db.session.commit()
