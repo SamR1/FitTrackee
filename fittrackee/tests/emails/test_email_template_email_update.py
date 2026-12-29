@@ -121,6 +121,7 @@ class TestEmailTemplateForEmailUpdateToNewEmail:
         'operating_system': 'Linux',
         'browser_name': 'Firefox',
         'fittrackee_url': 'http://localhost',
+        'expiration_delay': "30 minutes"
     }
 
     @pytest.mark.parametrize(
@@ -202,6 +203,7 @@ class TestEmailTemplateForEmailUpdateToNewEmailWithoutSecurityInfos:
         'username': 'test',
         'email_confirmation_url': 'http://localhost/email-update?token=xxx',
         'fittrackee_url': 'http://localhost',
+        'expiration_delay': "30 minutes"
     }
 
     @pytest.mark.parametrize(

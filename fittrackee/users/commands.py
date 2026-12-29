@@ -71,7 +71,7 @@ def create_user(
     with app.app_context():
         try:
             user_manager_service = UserManagerService(username)
-            user, user_password = user_manager_service.create_user(
+            user, user_password, _ = user_manager_service.create_user(
                 email=email, password=password, check_email=True, role=role
             )
             if user:
@@ -130,7 +130,7 @@ def manage_user(
     with app.app_context():
         try:
             user_manager_service = UserManagerService(username)
-            _, is_user_updated, password, _ = user_manager_service.update(
+            _, is_user_updated, password, _, _ = user_manager_service.update(
                 role=set_role,
                 with_confirmation=False,
                 activate=activate if activate else None,

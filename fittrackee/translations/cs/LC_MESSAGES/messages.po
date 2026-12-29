@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-12 00:02+0200\n"
+"POT-Creation-Date: 2026-12-29 15:47+0100\n"
 "PO-Revision-Date: 2024-05-12 18:01+0000\n"
 "Last-Translator: Jozef Mlich <jmlich83@gmail.com>\n"
 "Language: cs\n"
@@ -17,7 +17,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.19.0\n"
 
 #: fittrackee/emails/templates/layout.html:232
 #: fittrackee/emails/templates/layout.txt:1
@@ -67,24 +67,38 @@ msgstr "Vytvořili jste účet na FitTrackee."
 msgid "Use the button below to confirm your address email."
 msgstr "Pro potvrzení Vaší emailové adresy použijte následující tlačítko."
 
-#: fittrackee/emails/templates/account_confirmation/body.html:11
+#: fittrackee/emails/templates/account_confirmation/body.html:5
+#: fittrackee/emails/templates/account_confirmation/body.txt:2
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:5
+#: fittrackee/emails/templates/email_update_to_new_email/body.txt:2
+#, python-format
+msgid "This link is only valid for %(expiration_delay)s."
+msgstr ""
+
+#: fittrackee/emails/templates/account_confirmation/body.html:6
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:6
+#: fittrackee/emails/templates/password_reset_request/body.html:6
+msgid "It can only be used once."
+msgstr ""
+
+#: fittrackee/emails/templates/account_confirmation/body.html:14
 #: fittrackee/emails/templates/account_confirmation/body.txt:4
-#: fittrackee/emails/templates/email_update_to_new_email/body.html:11
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:14
 #: fittrackee/emails/templates/email_update_to_new_email/body.txt:4
 msgid "Verify your email"
 msgstr "Ověřte Váš email"
 
-#: fittrackee/emails/templates/account_confirmation/body.html:18
+#: fittrackee/emails/templates/account_confirmation/body.html:21
 #: fittrackee/emails/templates/account_confirmation/body.txt:7
 msgid ""
 "If this account creation wasn't initiated by you, please ignore this "
 "email."
 msgstr "Pokud jste nepožadovali vytvoření účtu, tak prosím ignorujte tento email."
 
-#: fittrackee/emails/templates/account_confirmation/body.html:22
+#: fittrackee/emails/templates/account_confirmation/body.html:25
 #: fittrackee/emails/templates/comment_suspension/body.html:37
 #: fittrackee/emails/templates/data_export_ready/body.html:22
-#: fittrackee/emails/templates/email_update_to_new_email/body.html:22
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:25
 #: fittrackee/emails/templates/password_reset_request/body.html:25
 #: fittrackee/emails/templates/user_suspension/body.html:24
 #: fittrackee/emails/templates/user_warning/body.html:58
@@ -300,7 +314,7 @@ msgstr "Nedávno jste požádali o změnu e-mailové adresy pro svůj účet Fit
 msgid "Use the button below to confirm this address."
 msgstr "Pro potvrzení této adresy použijte tlačítko níže."
 
-#: fittrackee/emails/templates/email_update_to_new_email/body.html:18
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:21
 #: fittrackee/emails/templates/email_update_to_new_email/body.txt:7
 msgid "If this email change wasn't initiated by you, please ignore this email."
 msgstr ""
@@ -363,10 +377,6 @@ msgstr "Pro obnovu použijte tlačítko níže."
 #, python-format
 msgid "This password reset link is only valid for %(expiration_delay)s."
 msgstr "Tento odkaz na obnovu hesla je platný pouze po dobu %(expiration_delay)s."
-
-#: fittrackee/emails/templates/password_reset_request/body.html:6
-msgid "It can only be used once."
-msgstr ""
 
 #: fittrackee/emails/templates/password_reset_request/body.html:14
 #: fittrackee/emails/templates/password_reset_request/body.txt:4

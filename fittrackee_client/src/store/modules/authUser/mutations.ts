@@ -27,6 +27,12 @@ export const mutations: MutationTree<IAuthUserState> & TAuthUserMutations = {
   ) {
     state.authUserProfile = authUserProfile
   },
+  [AUTH_USER_STORE.MUTATIONS.UPDATE_IS_ACCOUNT_CONFIRMATION_SUCCESS](
+    state: IAuthUserState,
+    isAccountConfirmationSuccess: boolean
+  ) {
+    state.isAccountConfirmationSuccess = isAccountConfirmationSuccess
+  },
   [AUTH_USER_STORE.MUTATIONS.UPDATE_IS_REGISTRATION_SUCCESS](
     state: IAuthUserState,
     isRegistrationSuccess: boolean

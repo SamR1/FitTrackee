@@ -1,7 +1,10 @@
 {% extends "layout.html" %}
 {% block title %}{{ _('Confirm email change') }}{% endblock %}
 {% block preheader %}{{ _('Use this link to confirm email change.') }}{% endblock %}
-{% block content %}<p>{{ _('You recently requested to change your email address for your FitTrackee account.') }} {{ _('Use the button below to confirm this address.') }}</p>
+{% block content %}<p>{{ _('You recently requested to change your email address for your FitTrackee account.') }} {{ _('Use the button below to confirm this address.') }}
+                          <strong>{{ _('This link is only valid for %(expiration_delay)s.', expiration_delay=expiration_delay) }}</strong>
+                          <strong>{{ _('It can only be used once.') }}</strong>
+                        </p>
                         <table class="body-action" align="center" width="100%" cellpadding="0" cellspacing="0" role="presentation">
                           <tr>
                             <td align="center">

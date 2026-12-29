@@ -3,7 +3,7 @@
 expected_en_text_body = """Hi test,
 
 You have created an account on FitTrackee.
-Use the link below to confirm your address email.
+Use the link below to confirm your address email. This link is only valid for 30 minutes.
 
 Verify your email: http://localhost/account-confirmation?token=xxx
 
@@ -17,7 +17,7 @@ http://localhost"""
 expected_fr_text_body = """Bonjour test,
 
 Vous avez créé un compte sur FitTrackee.
-Cliquez sur le lien ci-dessous pour confirmer votre adresse électronique.
+Cliquez sur le lien ci-dessous pour confirmer votre adresse électronique. Ce lien n'est valide que pendant 30 minutes.
 
 Vérifier l'adresse électronique: http://localhost/account-confirmation?token=xxx
 
@@ -48,7 +48,10 @@ expected_en_html_body = """  <body>
                     <td class="content-cell">
                       <div class="f-fallback">
                         <h1>Hi test,</h1>
-                        <p>You have created an account on FitTrackee. Use the button below to confirm your address email.</p>
+                        <p>You have created an account on FitTrackee. Use the button below to confirm your address email.
+                          <strong>This link is only valid for 30 minutes.</strong>
+                          <strong>It can only be used once.</strong>
+                        </p>
                         <table class="body-action" align="center" width="100%" cellpadding="0" cellspacing="0" role="presentation">
                           <tr>
                             <td align="center">
@@ -120,7 +123,10 @@ expected_fr_html_body = """  <body>
                     <td class="content-cell">
                       <div class="f-fallback">
                         <h1>Bonjour test,</h1>
-                        <p>Vous avez créé un compte sur FitTrackee. Cliquez sur le bouton pour confirmer votre adresse électronique.</p>
+                        <p>Vous avez créé un compte sur FitTrackee. Cliquez sur le bouton pour confirmer votre adresse électronique.
+                          <strong>Ce lien n'est valide que pendant 30 minutes.</strong>
+                          <strong>Il ne peut être utilisé qu'une seule fois.</strong>
+                        </p>
                         <table class="body-action" align="center" width="100%" cellpadding="0" cellspacing="0" role="presentation">
                           <tr>
                             <td align="center">

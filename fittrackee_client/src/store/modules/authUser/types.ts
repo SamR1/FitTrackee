@@ -37,6 +37,7 @@ import type {
 export interface IAuthUserState {
   isAuthenticated: boolean
   authUserProfile: IAuthUserProfile
+  isAccountConfirmationSuccess: boolean
   isRegistrationSuccess: boolean
   isSuccess: boolean
   loading: boolean
@@ -252,6 +253,10 @@ export interface IAuthUserGetters {
 
   [AUTH_USER_STORE.GETTERS.IS_AUTHENTICATED](state: IAuthUserState): boolean
 
+  [AUTH_USER_STORE.GETTERS.IS_ACCOUNT_CONFIRMATION_SUCCESS](
+    state: IAuthUserState
+  ): boolean
+
   [AUTH_USER_STORE.GETTERS.IS_PROFILE_NOT_LOADED](
     state: IAuthUserState
   ): boolean
@@ -310,7 +315,11 @@ export type TAuthUserMutations<S = IAuthUserState> = {
   ): void
   [AUTH_USER_STORE.MUTATIONS.UPDATE_IS_REGISTRATION_SUCCESS](
     state: S,
-    loading: boolean
+    isAccountConfirmationSuccess: boolean
+  ): void
+  [AUTH_USER_STORE.MUTATIONS.UPDATE_IS_ACCOUNT_CONFIRMATION_SUCCESS](
+    state: S,
+    isRegistrationSuccess: boolean
   ): void
   [AUTH_USER_STORE.MUTATIONS.SET_ACCOUNT_SUSPENSION](
     state: S,

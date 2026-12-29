@@ -3,7 +3,7 @@
 expected_en_text_body = """Hi test,
 
 You recently requested to change your email address for your FitTrackee account.
-Use the link below to confirm this address.
+Use the link below to confirm this address. This link is only valid for 30 minutes.
 
 Verify your email: http://localhost/email-update?token=xxx
 
@@ -17,7 +17,7 @@ http://localhost"""
 expected_en_text_body_without_security = """Hi test,
 
 You recently requested to change your email address for your FitTrackee account.
-Use the link below to confirm this address.
+Use the link below to confirm this address. This link is only valid for 30 minutes.
 
 Verify your email: http://localhost/email-update?token=xxx
 
@@ -30,7 +30,7 @@ http://localhost"""
 expected_fr_text_body = """Bonjour test,
 
 Vous avez récemment demandé la modification de l'adresse électronique associée à votre compte sur FitTrackee.
-Cliquez sur le lien ci-dessous pour confirmer cette adresse électronique.
+Cliquez sur le lien ci-dessous pour confirmer cette adresse électronique. Ce lien n'est valide que pendant 30 minutes.
 
 Vérifier l'adresse électronique: http://localhost/email-update?token=xxx
 
@@ -44,7 +44,7 @@ http://localhost"""
 expected_fr_text_body_without_security = """Bonjour test,
 
 Vous avez récemment demandé la modification de l'adresse électronique associée à votre compte sur FitTrackee.
-Cliquez sur le lien ci-dessous pour confirmer cette adresse électronique.
+Cliquez sur le lien ci-dessous pour confirmer cette adresse électronique. Ce lien n'est valide que pendant 30 minutes.
 
 Vérifier l'adresse électronique: http://localhost/email-update?token=xxx
 
@@ -74,7 +74,10 @@ expected_en_html_body = """  <body>
                     <td class="content-cell">
                       <div class="f-fallback">
                         <h1>Hi test,</h1>
-                        <p>You recently requested to change your email address for your FitTrackee account. Use the button below to confirm this address.</p>
+                        <p>You recently requested to change your email address for your FitTrackee account. Use the button below to confirm this address.
+                          <strong>This link is only valid for 30 minutes.</strong>
+                          <strong>It can only be used once.</strong>
+                        </p>
                         <table class="body-action" align="center" width="100%" cellpadding="0" cellspacing="0" role="presentation">
                           <tr>
                             <td align="center">
@@ -146,7 +149,10 @@ expected_en_html_body_without_security = """  <body>
                     <td class="content-cell">
                       <div class="f-fallback">
                         <h1>Hi test,</h1>
-                        <p>You recently requested to change your email address for your FitTrackee account. Use the button below to confirm this address.</p>
+                        <p>You recently requested to change your email address for your FitTrackee account. Use the button below to confirm this address.
+                          <strong>This link is only valid for 30 minutes.</strong>
+                          <strong>It can only be used once.</strong>
+                        </p>
                         <table class="body-action" align="center" width="100%" cellpadding="0" cellspacing="0" role="presentation">
                           <tr>
                             <td align="center">
@@ -217,7 +223,10 @@ expected_fr_html_body = """  <body>
                     <td class="content-cell">
                       <div class="f-fallback">
                         <h1>Bonjour test,</h1>
-                        <p>Vous avez récemment demandé la modification de l'adresse électronique associée à votre compte sur FitTrackee. Cliquez sur le bouton ci-dessous pour confirmer cette adresse électronique.</p>
+                        <p>Vous avez récemment demandé la modification de l'adresse électronique associée à votre compte sur FitTrackee. Cliquez sur le bouton ci-dessous pour confirmer cette adresse électronique.
+                          <strong>Ce lien n'est valide que pendant 30 minutes.</strong>
+                          <strong>Il ne peut être utilisé qu'une seule fois.</strong>
+                        </p>
                         <table class="body-action" align="center" width="100%" cellpadding="0" cellspacing="0" role="presentation">
                           <tr>
                             <td align="center">
@@ -289,7 +298,10 @@ expected_fr_html_body_without_security = """  <body>
                     <td class="content-cell">
                       <div class="f-fallback">
                         <h1>Bonjour test,</h1>
-                        <p>Vous avez récemment demandé la modification de l'adresse électronique associée à votre compte sur FitTrackee. Cliquez sur le bouton ci-dessous pour confirmer cette adresse électronique.</p>
+                        <p>Vous avez récemment demandé la modification de l'adresse électronique associée à votre compte sur FitTrackee. Cliquez sur le bouton ci-dessous pour confirmer cette adresse électronique.
+                          <strong>Ce lien n'est valide que pendant 30 minutes.</strong>
+                          <strong>Il ne peut être utilisé qu'une seule fois.</strong>
+                        </p>
                         <table class="body-action" align="center" width="100%" cellpadding="0" cellspacing="0" role="presentation">
                           <tr>
                             <td align="center">

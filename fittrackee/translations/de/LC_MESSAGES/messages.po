@@ -7,18 +7,17 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-01 21:06+0100\n"
+"POT-Creation-Date: 2026-12-29 15:47+0100\n"
 "PO-Revision-Date: 2026-12-13 13:51+0000\n"
 "Last-Translator: PeterPwr <peterpwr@users.noreply.hosted.weblate.org>\n"
 "Language: de\n"
-"Language-Team: German <https://hosted.weblate.org/projects/fittrackee/"
-"fittrackee-api-emails/de/>\n"
+"Language-Team: German <https://hosted.weblate.org/projects/fittrackee"
+"/fittrackee-api-emails/de/>\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
-"X-Generator: Weblate 2027.1.0.dev0\n"
+"Generated-By: Babel 2.19.0\n"
 
 #: fittrackee/emails/templates/layout.html:232
 #: fittrackee/emails/templates/layout.txt:1
@@ -68,25 +67,38 @@ msgstr "Du hast ein Konto bei FitTrackee angelegt."
 msgid "Use the button below to confirm your address email."
 msgstr "Verwende die unteren Schaltfläche, um deine E-Mail-Adresse zu bestätigen."
 
-#: fittrackee/emails/templates/account_confirmation/body.html:11
+#: fittrackee/emails/templates/account_confirmation/body.html:5
+#: fittrackee/emails/templates/account_confirmation/body.txt:2
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:5
+#: fittrackee/emails/templates/email_update_to_new_email/body.txt:2
+#, python-format
+msgid "This link is only valid for %(expiration_delay)s."
+msgstr "Der Link ist nur für %(expiration_delay)s gültig."
+
+#: fittrackee/emails/templates/account_confirmation/body.html:6
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:6
+#: fittrackee/emails/templates/password_reset_request/body.html:6
+msgid "It can only be used once."
+msgstr "Es kann nur einmal verwendet werden."
+
+#: fittrackee/emails/templates/account_confirmation/body.html:14
 #: fittrackee/emails/templates/account_confirmation/body.txt:4
-#: fittrackee/emails/templates/email_update_to_new_email/body.html:11
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:14
 #: fittrackee/emails/templates/email_update_to_new_email/body.txt:4
 msgid "Verify your email"
 msgstr "Bestätige deine E-Mail-Adresse"
 
-#: fittrackee/emails/templates/account_confirmation/body.html:18
+#: fittrackee/emails/templates/account_confirmation/body.html:21
 #: fittrackee/emails/templates/account_confirmation/body.txt:7
 msgid ""
 "If this account creation wasn't initiated by you, please ignore this "
 "email."
-msgstr ""
-"Falls du dieses Konto nicht erstellt hast, ignoriere diese E-Mail bitte."
+msgstr "Falls du dieses Konto nicht erstellt hast, ignoriere diese E-Mail bitte."
 
-#: fittrackee/emails/templates/account_confirmation/body.html:22
+#: fittrackee/emails/templates/account_confirmation/body.html:25
 #: fittrackee/emails/templates/comment_suspension/body.html:37
 #: fittrackee/emails/templates/data_export_ready/body.html:22
-#: fittrackee/emails/templates/email_update_to_new_email/body.html:22
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:25
 #: fittrackee/emails/templates/password_reset_request/body.html:25
 #: fittrackee/emails/templates/user_suspension/body.html:24
 #: fittrackee/emails/templates/user_warning/body.html:58
@@ -95,8 +107,8 @@ msgid ""
 "If you're having trouble with the button above, copy and paste the URL "
 "below into your web browser."
 msgstr ""
-"Falls du Probleme mit der Schaltfläche oben hast, kopiere die URL unten und "
-"füge sie in die Adressleiste deines Browsers ein."
+"Falls du Probleme mit der Schaltfläche oben hast, kopiere die URL unten "
+"und füge sie in die Adressleiste deines Browsers ein."
 
 #: fittrackee/emails/templates/account_confirmation/body.txt:2
 msgid "Use the link below to confirm your address email."
@@ -221,8 +233,8 @@ msgstr "Die Sperrung deines Kommentars wurde aufgehoben"
 #: fittrackee/emails/templates/comment_unsuspension/body.txt:1
 msgid "The suspension on your comment has been lifted, it is visible again"
 msgstr ""
-"Die Sperrung deines Kommentars wurde aufgehoben. Dein Kommentar ist wieder "
-"sichtbar."
+"Die Sperrung deines Kommentars wurde aufgehoben. Dein Kommentar ist "
+"wieder sichtbar."
 
 #: fittrackee/emails/templates/data_export_ready/body.html:2
 #: fittrackee/emails/templates/data_export_ready/subject.txt:1
@@ -254,8 +266,9 @@ msgid ""
 "If you did not request the export, please change your password "
 "immediately or contact your administrator if your account is locked."
 msgstr ""
-"Falls du den Datenexport nicht angefordert hast, ändere sofort dein Passwort "
-"oder wende dich an den Administrator, falls dein Konto gesperrt ist."
+"Falls du den Datenexport nicht angefordert hast, ändere sofort dein "
+"Passwort oder wende dich an den Administrator, falls dein Konto gesperrt "
+"ist."
 
 #: fittrackee/emails/templates/email_update_to_current_email/body.html:2
 #: fittrackee/emails/templates/email_update_to_current_email/subject.txt:1
@@ -282,8 +295,8 @@ msgid ""
 " immediately or contact your administrator if your account is locked."
 msgstr ""
 "Falls du die Änderung der E-Mail-Adresse nicht veranlasst hast, ändere "
-"sofort dein Passwort oder wende dich an den Administrator, falls dein Konto "
-"gesperrt ist."
+"sofort dein Passwort oder wende dich an den Administrator, falls dein "
+"Konto gesperrt ist."
 
 #: fittrackee/emails/templates/email_update_to_new_email/body.html:2
 #: fittrackee/emails/templates/email_update_to_new_email/subject.txt:1
@@ -307,7 +320,7 @@ msgstr ""
 msgid "Use the button below to confirm this address."
 msgstr "Verwende die untere Schaltfläche, um deine Adresse zu bestätigen."
 
-#: fittrackee/emails/templates/email_update_to_new_email/body.html:18
+#: fittrackee/emails/templates/email_update_to_new_email/body.html:21
 #: fittrackee/emails/templates/email_update_to_new_email/body.txt:7
 msgid "If this email change wasn't initiated by you, please ignore this email."
 msgstr ""
@@ -373,10 +386,6 @@ msgstr "Verwende die untere Schaltfläche, um es zurückzusetzen."
 #, python-format
 msgid "This password reset link is only valid for %(expiration_delay)s."
 msgstr "Der Link ist nur für %(expiration_delay)s gültig."
-
-#: fittrackee/emails/templates/password_reset_request/body.html:6
-msgid "It can only be used once."
-msgstr "Es kann nur einmal verwendet werden."
 
 #: fittrackee/emails/templates/password_reset_request/body.html:14
 #: fittrackee/emails/templates/password_reset_request/body.txt:4
@@ -474,8 +483,8 @@ msgstr "Die Sperrung deiner Aktivität wurde aufgehoben"
 #: fittrackee/emails/templates/workout_unsuspension/body.txt:1
 msgid "The suspension on your workout has been lifted, it is visible again"
 msgstr ""
-"Die Sperrung deiner Aktivität wurde aufgehoben. Deine Aktivität ist wieder "
-"sichtbar."
+"Die Sperrung deiner Aktivität wurde aufgehoben. Deine Aktivität ist "
+"wieder sichtbar."
 
 #: fittrackee/feeds/feeds/constants.py:5
 msgid "Canoeing"
@@ -638,3 +647,4 @@ msgstr "Abstieg"
 #: fittrackee/feeds/templates/workout/body.html:4
 msgid "Description"
 msgstr "Beschreibung"
+

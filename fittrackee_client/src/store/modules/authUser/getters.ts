@@ -39,6 +39,11 @@ export const getters: GetterTree<IAuthUserState, IRootState> &
   [AUTH_USER_STORE.GETTERS.HAS_OWNER_RIGHTS]: (state: IAuthUserState) => {
     return state.authUserProfile?.role === 'owner'
   },
+  [AUTH_USER_STORE.GETTERS.IS_ACCOUNT_CONFIRMATION_SUCCESS]: (
+    state: IAuthUserState
+  ) => {
+    return state.isAccountConfirmationSuccess
+  },
   [AUTH_USER_STORE.GETTERS.IS_REGISTRATION_SUCCESS]: (
     state: IAuthUserState
   ) => {

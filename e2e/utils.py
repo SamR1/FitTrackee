@@ -61,6 +61,7 @@ def register_valid_user(selenium):
     register(selenium, user)
     WebDriverWait(selenium, 60).until(EC.url_changes(f"{TEST_URL}/register"))
     confirm_account(selenium, user)
+    login(selenium, user)
     return user
 
 
