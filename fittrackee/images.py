@@ -17,13 +17,7 @@ PICTURE_MAX_IMAGE_BYTES = 512 * 512 * 2 * 4
 MEDIA_MAX_IMAGE_PIXELS = 16 * 1024 * 1024
 MEDIA_MAX_IMAGE_BYTES = 1920 * 1920 * 2 * 4
 
-INFO_KEYS_TO_STRIP = (
-    "exif",
-    "exif_transpose_operations",
-    "xmp",
-    "comment",
-    "photoshop",
-)
+INFO_KEYS_TO_KEEP = ("transparency", "dpi", "icc_profile", "srgb", "gamma")
 
 DECODE_ERRORS = (
     UnidentifiedImageError,
@@ -97,10 +91,12 @@ def get_image_without_exif(
 
     ImageOps.exif_transpose(image, in_place=True)
 
-    for key in INFO_KEYS_TO_STRIP:
-        image.info.pop(key, None)
     if hasattr(image, "text"):
         image.text.clear()
+
+    image.info = {
+        k: v for k, v in image.info.items() if k in INFO_KEYS_TO_KEEP
+    }
     exif = image.getexif()
     if exif:
         exif.clear()

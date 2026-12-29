@@ -37,6 +37,6 @@ export interface IPagePayload {
 
 export interface IImagePixelsSizeError {
   message: string
-  file_pixels: number
-  max_pixels: number
+  file_pixels: string
+  max_pixels: string
 }
