@@ -8,6 +8,7 @@ from fittrackee.comments.exceptions import CommentForbiddenException
 from fittrackee.exceptions import InvalidShortIdException
 from fittrackee.oauth2.server import require_auth
 from fittrackee.responses import (
+    ForbiddenErrorResponse,
     HttpResponse,
     InvalidPayloadErrorResponse,
     NotFoundErrorResponse,
@@ -27,6 +28,7 @@ from .exceptions import (
     InvalidReportActionException,
     InvalidReporterException,
     InvalidReportException,
+    ReportActionForbiddenException,
     ReportNotFoundException,
     SuspendedObjectException,
     UserWarningExistsException,
@@ -741,6 +743,8 @@ def create_action(
             "status": "success",
             "report": report.serialize(auth_user, full=True),
         }, 200
+    except ReportActionForbiddenException:
+        return ForbiddenErrorResponse()
     except (
         InvalidReportActionException,
         UserAlreadyReactivatedException,

@@ -664,7 +664,7 @@ class TestUserManagerServiceUserUpdate(ReportMixin):
         user_manager_service = UserManagerService(
             moderator_id=user_1_admin.id, username=user_2.username
         )
-        if input_suspended is False:
+        if not input_suspended:
             user_2.suspends()
             db.session.commit()
         now = datetime.now(timezone.utc)

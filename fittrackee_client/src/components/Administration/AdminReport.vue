@@ -378,7 +378,13 @@
                   }}
                 </button>
                 <button
-                  v-if="!report.resolved && report.reported_user"
+                  v-if="
+                    !report.resolved &&
+                    report.reported_user &&
+                    ((!report.reported_user.suspended_at &&
+                      displayUserDeactivationButton) ||
+                      report.reported_user.suspended_at !== null)
+                  "
                   :class="{
                     danger: report.reported_user.suspended_at === null,
                   }"
@@ -515,6 +521,9 @@
     () =>
       route.params.reportId !=
       report.value.reported_user?.suspension_report_id?.toString()
+  )
+  const displayUserDeactivationButton: ComputedRef<boolean> = computed(() =>
+    canDeactivateUser()
   )
 
   function loadReport() {
@@ -702,6 +711,24 @@
   function resetErrorAndForms() {
     store.commit(ROOT_STORE.MUTATIONS.EMPTY_ERROR_MESSAGES)
     displayedAppeals.value = []
+  }
+  function canDeactivateUser() {
+    if (!report.value.reported_user) {
+      return false
+    }
+    if (authUser.value.role === 'owner') {
+      return true
+    }
+    if (
+      authUser.value.role === 'admin' &&
+      report.value.reported_user.role !== 'owner'
+    ) {
+      return true
+    }
+    return (
+      authUser.value.role === 'moderator' &&
+      !['owner', 'admin'].includes(report.value.reported_user.role)
+    )
   }
 
   watch(

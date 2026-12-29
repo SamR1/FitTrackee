@@ -16,6 +16,7 @@ from fittrackee.workouts.utils.workouts import get_workout
 from .exceptions import (
     InvalidReportActionException,
     InvalidReportException,
+    ReportActionForbiddenException,
     ReportNotFoundException,
     SuspendedObjectException,
     UserWarningExistsException,
@@ -153,6 +154,12 @@ class ReportService:
                 raise InvalidReportActionException("'username' is missing")
             if username != reported_user.username:
                 raise InvalidReportActionException("invalid 'username'")
+
+            if (
+                action_type.startswith("user_suspension")
+                and moderator.role < reported_user.role
+            ):
+                raise ReportActionForbiddenException()
 
             if action_type.startswith("user_warning"):
                 user = User.query.filter_by(username=username).first()
