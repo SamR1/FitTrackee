@@ -1,6 +1,6 @@
 import os
 from io import BytesIO
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Tuple
 from unittest.mock import patch
 
 import pytest
@@ -9,9 +9,8 @@ from werkzeug.datastructures import FileStorage
 
 from fittrackee.constants import IMAGE_MIMETYPES
 from fittrackee.exceptions import FileException, ImageMaxPixelsException
-from fittrackee.files import (
-    check_file,
-    get_file_extension,
+from fittrackee.files import check_file, get_file_extension
+from fittrackee.images import (
     get_image_from_file_storage_without_exif,
     get_image_without_exif,
 )
@@ -207,7 +206,7 @@ class TestGetImageWithoutExif(ImageMixin):
         max_image_pixels = 50
 
         with (
-            patch(f"fittrackee.files.{max_size_constant}", max_image_pixels),
+            patch(f"fittrackee.images.{max_size_constant}", max_image_pixels),
             pytest.raises(
                 ImageMaxPixelsException,
                 match="image max pixels limit exceeded",
@@ -216,6 +215,74 @@ class TestGetImageWithoutExif(ImageMixin):
             get_image_without_exif(
                 image, is_user_picture=input_is_user_picture
             )
+
+    @pytest.mark.parametrize(
+        "input_max_image_bytes,expected_size",
+        [
+            (192, (8, 8)),  # unchanged
+            (191, (5, 5)),  # resized
+        ],
+    )
+    def test_it_resizes_media_image_if_needed(
+        self,
+        app: "Flask",
+        input_max_image_bytes: int,
+        expected_size: Tuple[int, int],
+    ) -> None:
+        """
+        original file width and height: (8, 8)
+        original file size: 8 px * 8 px = 64 px
+        estimated total size: 3 bytes/px * 64 px = 192 px
+        """
+        image_file_name = "image_with_gps_exif.jpg"
+        image = Image.open(
+            os.path.join(app.root_path, "tests/files", image_file_name)
+        )
+
+        with (
+            patch(
+                "fittrackee.images.MEDIA_MAX_IMAGE_BYTES",
+                input_max_image_bytes,
+            ),
+        ):
+            updated_image = get_image_without_exif(
+                image, is_user_picture=False
+            )
+
+        assert updated_image.size == expected_size
+
+    @pytest.mark.parametrize(
+        "input_max_image_bytes,expected_size",
+        [
+            (192, (8, 8)),  # unchanged
+            (191, (5, 5)),  # resized
+        ],
+    )
+    def test_it_resizes_user_picture_image_if_needed(
+        self,
+        app: "Flask",
+        input_max_image_bytes: int,
+        expected_size: Tuple[int, int],
+    ) -> None:
+        """
+        original file width and height: (8, 8)
+        original file size: 8 px * 8 px = 64 px
+        estimated total size: 3 bytes/px * 64 px = 192 px
+        """
+        image_file_name = "image_without_exif.png"
+        image = Image.open(
+            os.path.join(app.root_path, "tests/files", image_file_name)
+        )
+
+        with (
+            patch(
+                "fittrackee.images.PICTURE_MAX_IMAGE_BYTES",
+                input_max_image_bytes,
+            ),
+        ):
+            updated_image = get_image_without_exif(image, is_user_picture=True)
+
+        assert updated_image.size == expected_size
 
 
 class TestGetImageFromFileStorageWithoutExif(ImageMixin):

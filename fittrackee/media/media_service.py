@@ -9,11 +9,8 @@ from PIL import Image, ImageOps
 
 from fittrackee import db
 from fittrackee.constants import IMAGE_MIMETYPES
-from fittrackee.files import (
-    get_absolute_file_path,
-    get_file_extension,
-    get_image_without_exif,
-)
+from fittrackee.files import get_absolute_file_path, get_file_extension
+from fittrackee.images import get_image_without_exif
 
 from .exceptions import MediaException
 from .models import Media

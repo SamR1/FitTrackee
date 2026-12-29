@@ -4,18 +4,14 @@ from uuid import uuid4
 
 import magic
 from flask import current_app
-from PIL import Image
 from werkzeug.utils import secure_filename
 
-from .exceptions import FileException, ImageMaxPixelsException
+from .exceptions import FileException
 
 if TYPE_CHECKING:
     from werkzeug.datastructures import FileStorage
 
 INVALID_FILE_ERROR_MESSAGE = "invalid file"
-
-PICTURE_MAX_IMAGE_PIXELS = 1024 * 1024 * 2
-MEDIA_MAX_IMAGE_PIXELS = 1024 * 1024 * 40
 
 
 def display_readable_file_size(size_in_bytes: float | int) -> str:
@@ -113,43 +109,3 @@ def check_file(file: "FileStorage", valid_content_types: Dict) -> str:
 
 def generate_filename(extension: str) -> str:
     return f"{uuid4().hex}.{extension}"
-
-
-def check_image_size(size: tuple[int, int], is_user_picture: bool) -> None:
-    file_pixels = max(1, size[0]) * max(1, size[1])
-
-    max_pixels = (
-        PICTURE_MAX_IMAGE_PIXELS if is_user_picture else MEDIA_MAX_IMAGE_PIXELS
-    )
-    if file_pixels > max_pixels:
-        raise ImageMaxPixelsException(
-            file_pixels=file_pixels, max_pixels=max_pixels
-        )
-
-
-def get_image_without_exif(
-    image: "Image.Image", is_user_picture: bool
-) -> "Image.Image":
-    check_image_size(image.size, is_user_picture)
-    image.load()
-    for key in (
-        "exif",
-        "exif_transpose_operations",
-        "xmp",
-        "comment",
-        "photoshop",
-    ):
-        image.info.pop(key, None)
-    if hasattr(image, "text"):
-        image.text.clear()
-    exif = image.getexif()
-    if exif:
-        exif.clear()
-    return image
-
-
-def get_image_from_file_storage_without_exif(
-    file: "FileStorage", is_user_picture: bool
-) -> "Image.Image":
-    image = Image.open(file.stream)
-    return get_image_without_exif(image, is_user_picture)

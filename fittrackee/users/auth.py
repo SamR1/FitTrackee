@@ -36,8 +36,8 @@ from fittrackee.files import (
     check_file,
     generate_filename,
     get_absolute_file_path,
-    get_image_from_file_storage_without_exif,
 )
+from fittrackee.images import get_image_from_file_storage_without_exif
 from fittrackee.oauth2.models import OAuth2Token
 from fittrackee.oauth2.server import require_auth
 from fittrackee.reports.models import ReportAction, ReportActionAppeal
