@@ -3944,9 +3944,12 @@ class TestConfirmationAccount(ApiTestCaseMixin):
         assert inactive_user.confirmation_token_purpose is None
         assert inactive_user.confirmation_token_expires_at is None
 
-    def test_it_returns_authentication_tokens_in_headers(
+    def test_it_does_not_return_authentication_tokens_in_headers(
         self, app: Flask, inactive_user: User
     ) -> None:
+        """
+        user must login after account confirmation
+        """
         token = inactive_user.generate_token_to_confirm_account()
         db.session.commit()
         client = app.test_client()
@@ -3957,11 +3960,12 @@ class TestConfirmationAccount(ApiTestCaseMixin):
             content_type="application/json",
         )
 
-        access_token_cookie, csrf_access_token = self.get_response_tokens(
-            response, ["access_token_cookie", "csrf_access_token"]
+        assert (
+            self.get_response_tokens(
+                response, ["access_token_cookie", "csrf_access_token"]
+            )
+            == []
         )
-        assert access_token_cookie != ""
-        assert csrf_access_token != ""
 
 
 class TestResendAccountConfirmationEmail(ApiTestCaseMixin):

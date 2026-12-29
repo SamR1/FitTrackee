@@ -6,15 +6,10 @@
     }`"
   >
     <div id="user-form">
-      <div
-        class="form-box"
-        :class="{
-          disabled: registration_disabled,
-        }"
-      >
+      <div class="form-box" :class="{ disabled: registrationDisabled }">
         <AlertMessage
           message="user.REGISTER_DISABLED"
-          v-if="registration_disabled"
+          v-if="registrationDisabled"
         />
         <AlertMessage
           message="admin.EMAIL_SENDING_DISABLED"
@@ -22,19 +17,13 @@
         />
         <div
           class="info-box success-message"
-          v-if="authUserSuccess || isRegistrationSuccess"
+          v-if="
+            authUserSuccess ||
+            isRegistrationSuccess ||
+            isAccountConfirmationSuccess
+          "
         >
-          {{
-            $t(
-              `user.PROFILE.SUCCESSFUL_${
-                isRegistrationSuccess
-                  ? `REGISTRATION${
-                      appConfig.is_email_sending_enabled ? '_WITH_EMAIL' : ''
-                    }`
-                  : 'UPDATE'
-              }`
-            )
-          }}
+          {{ $t(getSuccessMessage()) }}
           <template v-if="!appConfig.is_email_sending_enabled">
             {{ $t('user.ADMIN_WILL_REVIEW_AND_ACTIVATE_ACCOUNT') }}
           </template>
@@ -50,7 +39,7 @@
             <input
               v-if="action === 'register'"
               id="username"
-              :disabled="registration_disabled"
+              :disabled="registrationDisabled"
               required
               pattern="[a-zA-Z0-9_]+"
               minlength="3"
@@ -69,7 +58,7 @@
             <input
               v-if="action !== 'reset'"
               id="email"
-              :disabled="registration_disabled || sendingEmailDisabled"
+              :disabled="registrationDisabled || sendingEmailDisabled"
               required
               @invalid="invalidateForm"
               type="email"
@@ -108,7 +97,7 @@
                 )
               "
               id="password"
-              :disabled="registration_disabled"
+              :disabled="registrationDisabled"
               :required="true"
               :password="formData.password"
               :checkStrength="['reset', 'register'].includes(action)"
@@ -131,7 +120,7 @@
               <input
                 type="checkbox"
                 id="accepted_policy"
-                :disabled="registration_disabled"
+                :disabled="registrationDisabled"
                 required
                 @invalid="invalidateForm"
                 v-model="formData.accepted_policy"
@@ -147,7 +136,7 @@
           </div>
           <button
             type="submit"
-            :disabled="registration_disabled || sendingEmailDisabled"
+            :disabled="registrationDisabled || sendingEmailDisabled"
           >
             {{ $t(buttonText) }}
           </button>
@@ -188,7 +177,7 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, reactive, ref, toRefs, watch } from 'vue'
+  import { computed, onUnmounted, reactive, ref, toRefs, watch } from 'vue'
   import type { Reactive, ComputedRef, Ref } from 'vue'
   import { useRoute } from 'vue-router'
 
@@ -228,7 +217,10 @@
   const isRegistrationSuccess: ComputedRef<boolean> = computed(
     () => store.getters[AUTH_USER_STORE.GETTERS.IS_REGISTRATION_SUCCESS]
   )
-  const registration_disabled: ComputedRef<boolean> = computed(
+  const isAccountConfirmationSuccess: ComputedRef<boolean> = computed(
+    () => store.getters[AUTH_USER_STORE.GETTERS.IS_ACCOUNT_CONFIRMATION_SUCCESS]
+  )
+  const registrationDisabled: ComputedRef<boolean> = computed(
     () =>
       props.action === 'register' && !appConfig.value.is_registration_enabled
   )
@@ -246,6 +238,18 @@
       default:
         return `buttons.${props.action.toUpperCase()}`
     }
+  }
+  function getSuccessMessage() {
+    const prefix = 'user.PROFILE.SUCCESSFUL_'
+    if (isRegistrationSuccess.value) {
+      return `${prefix}REGISTRATION${
+        appConfig.value.is_email_sending_enabled ? '_WITH_EMAIL' : ''
+      }`
+    }
+    if (isAccountConfirmationSuccess.value) {
+      return `${prefix}ACCOUNT_CONFIRMATION`
+    }
+    return `${prefix}UPDATE`
   }
   function invalidateForm() {
     formErrors.value = true
@@ -296,20 +300,29 @@
     formData.password = ''
     formData.accepted_policy = false
   }
+  function clearValues() {
+    store.commit(ROOT_STORE.MUTATIONS.EMPTY_ERROR_MESSAGES)
+    store.commit(AUTH_USER_STORE.MUTATIONS.UPDATE_IS_SUCCESS, false)
+    store.commit(
+      AUTH_USER_STORE.MUTATIONS.UPDATE_IS_REGISTRATION_SUCCESS,
+      false
+    )
+    store.commit(
+      AUTH_USER_STORE.MUTATIONS.UPDATE_IS_ACCOUNT_CONFIRMATION_SUCCESS,
+      false
+    )
+    formErrors.value = false
+    resetFormData()
+  }
 
   watch(
     () => route.path,
     async () => {
-      store.commit(ROOT_STORE.MUTATIONS.EMPTY_ERROR_MESSAGES)
-      store.commit(AUTH_USER_STORE.MUTATIONS.UPDATE_IS_SUCCESS, false)
-      store.commit(
-        AUTH_USER_STORE.MUTATIONS.UPDATE_IS_REGISTRATION_SUCCESS,
-        false
-      )
-      formErrors.value = false
-      resetFormData()
+      clearValues()
     }
   )
+
+  onUnmounted(() => clearValues())
 </script>
 
 <style scoped lang="scss">

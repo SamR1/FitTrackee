@@ -9,6 +9,7 @@ import type {
 export const authUserState: IAuthUserState = {
   isAuthenticated: false,
   authUserProfile: <IAuthUserProfile>{},
+  isAccountConfirmationSuccess: false,
   isSuccess: false,
   isRegistrationSuccess: false,
   loading: false,

@@ -2374,7 +2374,7 @@ def update_email() -> Union[Dict, HttpResponse]:
 
 
 @auth_blueprint.route("/auth/account/confirm", methods=["POST"])
-def confirm_account() -> Union[Response, HttpResponse]:
+def confirm_account() -> dict | HttpResponse:
     """
     Activate user account after registration.
 
@@ -2422,16 +2422,10 @@ def confirm_account() -> Union[Response, HttpResponse]:
         user.confirm_account()
         db.session.commit()
 
-        # generate auth token
-        auth_token = get_user_token(
-            user_id=user.id, version=user.token_version
-        )
-
-        response = jsonify(
-            {"status": "success", "message": "account confirmation successful"}
-        )
-        set_access_cookies(response, auth_token)
-        return response
+        return {
+            "status": "success",
+            "message": "account confirmation successful",
+        }
 
     except (exc.OperationalError, ValueError) as e:
         return handle_error_and_return_response(e, db=db)
