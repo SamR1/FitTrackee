@@ -630,7 +630,7 @@ def update_user(auth_user: User, user_name: str) -> Union[Dict, HttpResponse]:
         user_manager_service = UserManagerService(
             username=user_name, moderator_id=auth_user.id
         )
-        user, _, _, _ = user_manager_service.update(
+        user, _, _, _, confirmation_token = user_manager_service.update(
             role=role,
             activate=user_data.get("activate"),
             reset_password=reset_password,
@@ -685,7 +685,7 @@ def update_user(auth_user: User, user_name: str) -> Union[Dict, HttpResponse]:
                     "fittrackee_url": fittrackee_url,
                     "email_confirmation_url": (
                         f"{fittrackee_url}/email-update"
-                        f"?token={user.confirmation_token}"
+                        f"?token={confirmation_token}"
                     ),
                 }
                 send_email.send(

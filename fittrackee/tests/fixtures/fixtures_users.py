@@ -1,10 +1,17 @@
+import time
 from datetime import datetime, timezone
 
 import pytest
 
 from fittrackee import db
-from fittrackee.users.models import FollowRequest, User, UserSportPreference
+from fittrackee.users.models import (
+    CONFIRM_ACCOUNT_TTL_SECONDS,
+    FollowRequest,
+    User,
+    UserSportPreference,
+)
 from fittrackee.users.roles import UserRole
+from fittrackee.users.utils.tokens import hash_confirmation_token
 from fittrackee.workouts.models import Sport
 
 from ..utils import generate_follow_request, random_string
@@ -153,7 +160,12 @@ def inactive_user() -> User:
     user = User(
         username="inactive", email="inactive@example.com", password="12345678"
     )
-    user.confirmation_token = random_string()
+    confirmation_token = random_string(length=30)
+    user.confirmation_token = hash_confirmation_token(confirmation_token)
+    user.confirmation_token_purpose = "account_confirmation"
+    user.confirmation_token_expires_at = (
+        int(time.time()) + CONFIRM_ACCOUNT_TTL_SECONDS
+    )
     user.accepted_policy_date = datetime.now(timezone.utc)
     db.session.add(user)
     db.session.commit()

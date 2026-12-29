@@ -1,4 +1,6 @@
 import json
+import secrets
+import time
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from typing import TYPE_CHECKING, Dict, Optional, Union
@@ -19,6 +21,8 @@ from fittrackee.equipments.models import Equipment
 from fittrackee.oauth2.models import OAuth2Token
 from fittrackee.reports.models import ReportActionAppeal
 from fittrackee.users.models import (
+    CONFIRM_ACCOUNT_TTL_SECONDS,
+    CONFIRM_EMAIL_TTL_SECONDS,
     MAX_BIO_LIMIT,
     MAX_USER_INPUT,
     BlacklistedToken,
@@ -32,6 +36,7 @@ from fittrackee.users.timezones import TIMEZONES
 from fittrackee.users.utils.tokens import (
     get_password_reset_token,
     get_user_token,
+    hash_confirmation_token,
 )
 from fittrackee.visibility_levels import VisibilityLevel
 from fittrackee.workouts.models import Sport, Workout
@@ -372,6 +377,9 @@ class TestUserRegistration(ApiTestCaseMixin):
         new_user = User.query.filter_by(username=username).one()
         assert new_user.role == UserRole.USER.value
         assert new_user.is_active is False
+        assert new_user.confirmation_token is not None
+        assert new_user.confirmation_token_purpose == "confirm_account"
+        assert new_user.confirmation_token_expires_at is not None
         # UI preferences
         assert new_user.language == "en"
         assert new_user.use_dark_mode is False
@@ -1219,8 +1227,47 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
 
         assert response.status_code == 200
         assert current_email == user_1.email
-        assert new_email == user_1.email_to_confirm
+        assert user_1.email_to_confirm == new_email
         assert user_1.confirmation_token is not None
+        assert user_1.confirmation_token_purpose == "update_email"
+        assert user_1.confirmation_token_expires_at is not None
+
+    def test_it_can_updates_email_to_confirm_when_email_to_confirm_is_not_none(
+        self,
+        app: Flask,
+        user_1: User,
+        auth_send_email_mock: MagicMock,
+    ) -> None:
+        # previous attempt to update email
+        previous_token = user_1.generate_token_to_confirm_email_update(
+            self.random_email()
+        )
+        db.session.commit()
+        client, auth_token = self.get_test_client_and_auth_token(
+            app, user_1.email
+        )
+        current_email = user_1.email
+        new_email = "new.email@example.com"
+
+        response = client.patch(
+            "/api/auth/profile/edit/account",
+            content_type="application/json",
+            data=json.dumps(
+                dict(
+                    email=new_email,
+                    password="12345678",
+                )
+            ),
+            headers={"X-CSRF-TOKEN": auth_token},
+        )
+
+        assert response.status_code == 200
+        assert user_1.email == current_email
+        assert user_1.email_to_confirm == new_email
+        assert user_1.confirmation_token is not None
+        assert user_1.confirmation_token != previous_token
+        assert user_1.confirmation_token_purpose == "update_email"
+        assert user_1.confirmation_token_expires_at is not None
 
     def test_it_updates_email_when_email_sending_is_disabled(
         self,
@@ -1250,6 +1297,8 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
         assert user_1.email == new_email
         assert user_1.email_to_confirm is None
         assert user_1.confirmation_token is None
+        assert user_1.confirmation_token_purpose is None
+        assert user_1.confirmation_token_expires_at is None
         assert user_1.token_version == current_token_version
 
     def test_it_calls_send_email_for_current_and_new_email_when_new_email_provided(  # noqa
@@ -3669,54 +3718,98 @@ class TestPasswordUpdate(ApiTestCaseMixin, TokenMixin):
 
 
 class TestEmailUpdateWithUnauthenticatedUser(ApiTestCaseMixin):
-    def test_it_returns_error_if_token_is_missing(self, app: Flask) -> None:
+    def test_it_returns_error_when_token_is_missing(self, app: Flask) -> None:
         client = app.test_client()
 
         response = client.post(
             "/api/auth/email/update",
-            data=json.dumps(dict()),
+            json={},
             content_type="application/json",
         )
 
         self.assert_400(response)
 
-    def test_it_returns_error_if_token_is_invalid(self, app: Flask) -> None:
+    def test_it_returns_error_when_token_is_invalid(self, app: Flask) -> None:
         client = app.test_client()
 
         response = client.post(
             "/api/auth/email/update",
-            data=json.dumps(dict(token=self.random_string())),
+            json={"token": self.random_string()},
             content_type="application/json",
         )
 
         self.assert_400(response)
 
-    def test_it_does_not_update_email_if_token_mismatches(
+    def test_it_returns_error_when_token_purpose_is_invalid(
         self, app: Flask, user_1: User
     ) -> None:
-        user_1.confirmation_token = self.random_string()
-        new_email = "new.email@example.com"
-        user_1.email_to_confirm = new_email
+        token = user_1.generate_token_to_confirm_account()
+        db.session.commit()
         client = app.test_client()
 
         response = client.post(
             "/api/auth/email/update",
-            data=json.dumps(dict(token=self.random_string())),
+            json={"token": token},
             content_type="application/json",
         )
 
         self.assert_400(response)
 
-    def test_it_updates_email(self, app: Flask, user_1: User) -> None:
-        token = self.random_string()
-        user_1.confirmation_token = token
-        new_email = "new.email@example.com"
-        user_1.email_to_confirm = new_email
+    def test_it_returns_error_when_token_has_expired(
+        self, app: Flask, user_1: User
+    ) -> None:
+        new_email = self.random_email()
+        token = user_1.generate_token_to_confirm_email_update(new_email)
+        confirmation_token_expires_at = (
+            user_1.confirmation_token_expires_at  # type: ignore
+            - (CONFIRM_EMAIL_TTL_SECONDS + 1)
+        )
+        user_1.confirmation_token_expires_at = confirmation_token_expires_at
+        db.session.commit()
         client = app.test_client()
 
         response = client.post(
             "/api/auth/email/update",
-            data=json.dumps(dict(token=token)),
+            json={"token": token},
+            content_type="application/json",
+        )
+
+        self.assert_400(response, error_message="invalid payload")
+        # unchanged values
+        assert user_1.confirmation_token == hash_confirmation_token(token)
+        assert user_1.confirmation_token_purpose == "update_email"
+        assert (
+            user_1.confirmation_token_expires_at
+            == confirmation_token_expires_at
+        )
+
+    def test_it_returns_error_when_email_to_confirm_is_none(
+        self, app: Flask, user_1: User
+    ) -> None:
+        """should not append"""
+        new_email = self.random_email()
+        token = user_1.generate_token_to_confirm_email_update(new_email)
+        user_1.email_to_confirm = None
+        db.session.commit()
+        client = app.test_client()
+
+        response = client.post(
+            "/api/auth/email/update",
+            json={"token": token},
+            content_type="application/json",
+        )
+
+        self.assert_400(response, error_message="invalid payload")
+
+    def test_it_updates_email(self, app: Flask, user_1: User) -> None:
+        new_email = self.random_email()
+        token = user_1.generate_token_to_confirm_email_update(new_email)
+        db.session.commit()
+        client = app.test_client()
+
+        response = client.post(
+            "/api/auth/email/update",
+            json={"token": token},
             content_type="application/json",
         )
 
@@ -3727,6 +3820,8 @@ class TestEmailUpdateWithUnauthenticatedUser(ApiTestCaseMixin):
         assert user_1.email == new_email
         assert user_1.email_to_confirm is None
         assert user_1.confirmation_token is None
+        assert user_1.confirmation_token_expires_at is None
+        assert user_1.confirmation_token_purpose is None
 
 
 class TestConfirmationAccount(ApiTestCaseMixin):
@@ -3735,18 +3830,85 @@ class TestConfirmationAccount(ApiTestCaseMixin):
 
         response = client.post(
             "/api/auth/account/confirm",
-            data=json.dumps(dict()),
+            json={},
             content_type="application/json",
         )
 
         self.assert_400(response)
 
-    def test_it_returns_error_if_token_is_invalid(self, app: Flask) -> None:
+    def test_it_returns_error_if_token_is_invalid(
+        self, app: Flask, inactive_user: User
+    ) -> None:
         client = app.test_client()
 
         response = client.post(
             "/api/auth/account/confirm",
-            data=json.dumps(dict(token=self.random_string())),
+            json={"token": self.random_string()},
+            content_type="application/json",
+        )
+
+        self.assert_400(response)
+
+    def test_it_returns_error_if_token_purpose_is_invalid(
+        self, app: Flask, user_1: User
+    ) -> None:
+        token = user_1.generate_token_to_confirm_email_update(
+            new_email=self.random_email()
+        )
+        db.session.commit()
+        client = app.test_client()
+
+        response = client.post(
+            "/api/auth/account/confirm",
+            json={"token": token},
+            content_type="application/json",
+        )
+
+        self.assert_400(response)
+
+    def test_it_returns_error_if_token_has_expired(
+        self, app: Flask, inactive_user: User
+    ) -> None:
+        token = inactive_user.generate_token_to_confirm_account()
+        confirmation_token_expires_at = (
+            inactive_user.confirmation_token_expires_at  # type: ignore
+            - (CONFIRM_ACCOUNT_TTL_SECONDS + 1)
+        )
+        inactive_user.confirmation_token_expires_at = (
+            confirmation_token_expires_at
+        )
+        db.session.commit()
+        client = app.test_client()
+
+        response = client.post(
+            "/api/auth/account/confirm",
+            json={"token": token},
+            content_type="application/json",
+        )
+
+        self.assert_400(response)
+        # unchanged values
+        assert inactive_user.confirmation_token == hash_confirmation_token(
+            token
+        )
+        assert inactive_user.confirmation_token_purpose == "confirm_account"
+        assert (
+            inactive_user.confirmation_token_expires_at
+            == confirmation_token_expires_at
+        )
+
+    def test_it_returns_error_if_user_is_already_active(
+        self, app: Flask, user_1: User
+    ) -> None:
+        """it should not happen"""
+        token = user_1.generate_token_to_confirm_account()
+        user_1.is_active = True
+        db.session.commit()
+        client = app.test_client()
+
+        response = client.post(
+            "/api/auth/account/confirm",
+            json={"token": token},
             content_type="application/json",
         )
 
@@ -3755,13 +3917,13 @@ class TestConfirmationAccount(ApiTestCaseMixin):
     def test_it_activates_user_account(
         self, app: Flask, inactive_user: User
     ) -> None:
-        token = self.random_string()
-        inactive_user.confirmation_token = token
+        token = inactive_user.generate_token_to_confirm_account()
+        db.session.commit()
         client = app.test_client()
 
         response = client.post(
             "/api/auth/account/confirm",
-            data=json.dumps(dict(token=token)),
+            json={"token": token},
             content_type="application/json",
         )
 
@@ -3771,17 +3933,19 @@ class TestConfirmationAccount(ApiTestCaseMixin):
         assert data["message"] == "account confirmation successful"
         assert inactive_user.is_active is True
         assert inactive_user.confirmation_token is None
+        assert inactive_user.confirmation_token_purpose is None
+        assert inactive_user.confirmation_token_expires_at is None
 
     def test_it_returns_authentication_tokens_in_headers(
         self, app: Flask, inactive_user: User
     ) -> None:
-        token = self.random_string()
-        inactive_user.confirmation_token = token
+        token = inactive_user.generate_token_to_confirm_account()
+        db.session.commit()
         client = app.test_client()
 
         response = client.post(
             "/api/auth/account/confirm",
-            data=json.dumps(dict(token=token)),
+            json={"token": token},
             content_type="application/json",
         )
 
@@ -3793,25 +3957,25 @@ class TestConfirmationAccount(ApiTestCaseMixin):
 
 
 class TestResendAccountConfirmationEmail(ApiTestCaseMixin):
-    def test_it_returns_error_if_email_is_missing(self, app: Flask) -> None:
+    def test_it_returns_error_when_email_is_missing(self, app: Flask) -> None:
         client = app.test_client()
 
         response = client.post(
             "/api/auth/account/resend-confirmation",
-            data=json.dumps(dict()),
+            json={},
             content_type="application/json",
         )
 
         self.assert_400(response)
 
-    def test_it_does_not_return_error_if_account_does_not_exist(
+    def test_it_does_not_return_error_when_account_does_not_exist(
         self, app: Flask
     ) -> None:
         client = app.test_client()
 
         response = client.post(
             "/api/auth/account/resend-confirmation",
-            data=json.dumps(dict(email=self.random_email())),
+            json={"email": self.random_email()},
             content_type="application/json",
         )
 
@@ -3820,14 +3984,14 @@ class TestResendAccountConfirmationEmail(ApiTestCaseMixin):
         assert data["status"] == "success"
         assert data["message"] == "confirmation email resent"
 
-    def test_it_does_not_return_error_if_account_already_active(
+    def test_it_does_not_return_error_wehn_account_is_already_active(
         self, app: Flask, user_1: User
     ) -> None:
         client = app.test_client()
 
         response = client.post(
             "/api/auth/account/resend-confirmation",
-            data=json.dumps(dict(email=user_1.email)),
+            json={"email": user_1.email},
             content_type="application/json",
         )
 
@@ -3846,7 +4010,7 @@ class TestResendAccountConfirmationEmail(ApiTestCaseMixin):
 
         client.post(
             "/api/auth/account/resend-confirmation",
-            data=json.dumps(dict(email=user_1.email)),
+            json={"email": user_1.email},
             content_type="application/json",
             environ_base={"HTTP_USER_AGENT": USER_AGENT},
         )
@@ -3854,13 +4018,16 @@ class TestResendAccountConfirmationEmail(ApiTestCaseMixin):
         auth_send_email_mock.send.assert_not_called()
 
     def test_it_returns_success_if_user_is_inactive(
-        self, app: Flask, inactive_user: User
+        self,
+        app: Flask,
+        inactive_user: User,
+        auth_send_email_mock: MagicMock,
     ) -> None:
         client = app.test_client()
 
         response = client.post(
             "/api/auth/account/resend-confirmation",
-            data=json.dumps(dict(email=inactive_user.email)),
+            json={"email": inactive_user.email},
             content_type="application/json",
         )
 
@@ -3869,21 +4036,39 @@ class TestResendAccountConfirmationEmail(ApiTestCaseMixin):
         assert data["status"] == "success"
         assert data["message"] == "confirmation email resent"
 
-    def test_it_updates_token_if_user_is_inactive(
-        self, app: Flask, inactive_user: User
+    def test_it_updates_token_when_confirmation_token_has_already_been_issued(
+        self,
+        app: Flask,
+        inactive_user: User,
+        auth_send_email_mock: MagicMock,
     ) -> None:
         client = app.test_client()
-        previous_token = inactive_user.confirmation_token
+        inactive_user.confirmation_token_expires_at -= 10  # type: ignore
+        db.session.commit()
+        new_token = self.random_string()
+        expires_at = time.time()
 
-        client.post(
-            "/api/auth/account/resend-confirmation",
-            data=json.dumps(dict(email=inactive_user.email)),
-            content_type="application/json",
+        with (
+            patch.object(secrets, "token_urlsafe", return_value=new_token),
+            patch.object(time, "time", return_value=expires_at),
+        ):
+            client.post(
+                "/api/auth/account/resend-confirmation",
+                json={"email": inactive_user.email},
+                content_type="application/json",
+            )
+
+        db.session.refresh(inactive_user)
+        assert inactive_user.confirmation_token == hash_confirmation_token(
+            new_token
         )
+        assert (
+            inactive_user.confirmation_token_expires_at
+            == int(expires_at) + CONFIRM_ACCOUNT_TTL_SECONDS
+        )
+        assert inactive_user.confirmation_token_purpose == "confirm_account"
 
-        assert inactive_user.confirmation_token != previous_token
-
-    def test_it_calls_send_email_for_account_confirmation_if_user_is_inactive(
+    def test_it_calls_send_email_for_account_confirmation_when_user_is_inactive(  # noqa
         self,
         app: Flask,
         inactive_user: User,
@@ -3896,7 +4081,7 @@ class TestResendAccountConfirmationEmail(ApiTestCaseMixin):
         with patch("secrets.token_urlsafe", return_value=expected_token):
             client.post(
                 "/api/auth/account/resend-confirmation",
-                data=json.dumps(dict(email=inactive_user.email)),
+                json={"email": inactive_user.email},
                 content_type="application/json",
                 environ_base={"HTTP_USER_AGENT": USER_AGENT},
             )
@@ -3926,7 +4111,7 @@ class TestResendAccountConfirmationEmail(ApiTestCaseMixin):
 
         response = client.post(
             "/api/auth/account/resend-confirmation",
-            data=json.dumps(dict(email=inactive_user.email)),
+            json={"email": inactive_user.email},
             content_type="application/json",
         )
 

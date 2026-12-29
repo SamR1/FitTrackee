@@ -1,6 +1,5 @@
 import os
 import re
-import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Tuple, Union
 
@@ -93,6 +92,7 @@ from .tasks import export_data
 from .timezones import TIMEZONES, get_timezone
 from .utils.controls import check_password, is_valid_email
 from .utils.language import get_language
+from .utils.tokens import hash_confirmation_token
 
 auth_blueprint = Blueprint("auth", __name__)
 
@@ -102,7 +102,9 @@ BLOCKED_USERS_PER_PAGE = 5
 SANCTION_NOT_FOUND_ERROR = "no sanction found"
 
 
-def send_account_confirmation_email(user: User) -> None:
+def send_account_confirmation_email(
+    user: User, confirmation_token: str
+) -> None:
     if current_app.config["CAN_SEND_EMAILS"]:
         fittrackee_url = current_app.config["UI_URL"]
         email_data = {
@@ -112,7 +114,7 @@ def send_account_confirmation_email(user: User) -> None:
             "browser_name": request.user_agent.browser,  # type: ignore
             "account_confirmation_url": (
                 f"{fittrackee_url}/account-confirmation"
-                f"?token={user.confirmation_token}"
+                f"?token={confirmation_token}"
             ),
         }
         user_data = {
@@ -211,11 +213,13 @@ def register_user() -> Union[Tuple[Dict, int], HttpResponse]:
 
     try:
         user_manager_service = UserManagerService(username=username)
-        new_user, _ = user_manager_service.create_user(email, password)
+        new_user, _, confirmation_token = user_manager_service.create_user(
+            email, password
+        )
         # if a user exists with same email address (returned new_user is None),
         # no error is returned since a user has to confirm his email to
         # activate his account
-        if new_user:
+        if new_user and confirmation_token:
             new_user.language = language
             new_user.timezone = tz
             new_user.accepted_policy_date = datetime.now(timezone.utc)
@@ -238,7 +242,7 @@ def register_user() -> Union[Tuple[Dict, int], HttpResponse]:
                 )
                 db.session.add(notification)
             db.session.commit()
-            send_account_confirmation_email(new_user)
+            send_account_confirmation_email(new_user, confirmation_token)
 
         return {"status": "success"}, 200
     # handler errors
@@ -869,15 +873,19 @@ def update_user_account(auth_user: User) -> Response:
     new_password = data.get("new_password")
     error_messages = ""
     new_auth_token = None
+    confirmation_token = None
     try:
         if email_to_confirm != auth_user.email:
             if is_valid_email(email_to_confirm):
                 if current_app.config["CAN_SEND_EMAILS"]:
-                    auth_user.email_to_confirm = email_to_confirm
-                    auth_user.confirmation_token = secrets.token_urlsafe(30)
+                    confirmation_token = (
+                        auth_user.generate_token_to_confirm_email_update(
+                            email_to_confirm
+                        )
+                    )
                 else:
                     auth_user.email = email_to_confirm
-                    auth_user.confirmation_token = None
+                    auth_user.empty_confirmation_token_columns()
             else:
                 error_messages = "email: valid email must be provided\n"
 
@@ -934,7 +942,7 @@ def update_user_account(auth_user: User) -> Response:
                     **{
                         "email_confirmation_url": (
                             f"{fittrackee_url}/email-update"
-                            f"?token={auth_user.confirmation_token}"
+                            f"?token={confirmation_token}"
                         )
                     },
                 }
@@ -2329,15 +2337,17 @@ def update_email() -> Union[Dict, HttpResponse]:
     token = post_data.get("token")
 
     try:
-        user = User.query.filter_by(confirmation_token=token).first()
+        hashed_token = hash_confirmation_token(token)
+        user = User.query.filter_by(confirmation_token=hashed_token).first()
 
-        if not user:
+        if (
+            not user
+            or not user.email_to_confirm
+            or user.is_confirmation_token_invalid("update_email")
+        ):
             return InvalidPayloadErrorResponse()
 
-        user.email = user.email_to_confirm
-        user.email_to_confirm = None
-        user.confirmation_token = None
-
+        user.confirm_email_update()
         db.session.commit()
 
         response = {
@@ -2388,14 +2398,16 @@ def confirm_account() -> Union[Response, HttpResponse]:
     token = post_data.get("token")
 
     try:
-        user = User.query.filter_by(confirmation_token=token).first()
-
-        if not user:
+        hashed_token = hash_confirmation_token(token)
+        user = User.query.filter_by(confirmation_token=hashed_token).first()
+        if (
+            not user
+            or user.is_active
+            or user.is_confirmation_token_invalid("confirm_account")
+        ):
             return InvalidPayloadErrorResponse()
 
-        user.is_active = True
-        user.confirmation_token = None
-
+        user.confirm_account()
         db.session.commit()
 
         # generate auth token
@@ -2458,10 +2470,10 @@ def resend_account_confirmation_email() -> Union[Dict, HttpResponse]:
     try:
         user = User.query.filter_by(email=email, is_active=False).first()
         if user:
-            user.confirmation_token = secrets.token_urlsafe(30)
+            confirmation_token = user.generate_token_to_confirm_account()
             db.session.commit()
 
-            send_account_confirmation_email(user)
+            send_account_confirmation_email(user, confirmation_token)
 
         response = {
             "status": "success",

@@ -191,7 +191,7 @@ class ReportService:
                 user_manager_service = UserManagerService(
                     username=username, moderator_id=moderator.id
                 )
-                user, _, _, _ = user_manager_service.update(
+                user, _, _, _, _ = user_manager_service.update(
                     suspended=action_type == "user_suspension",
                     report_id=report.id,
                     reason=reason,
@@ -301,7 +301,7 @@ class ReportService:
                     username=appeal.user.username,
                     moderator_id=moderator.id,
                 )
-                _, _, _, new_report_action = user_manager_service.update(
+                _, _, _, new_report_action, _ = user_manager_service.update(
                     suspended=False, report_id=appeal.action.report_id
                 )
             if action.action_type == "user_warning":
