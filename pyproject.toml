@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "fittrackee"
-version = "1.4.0"
+version = "1.4.1"
 description = "Self-hosted outdoor workout/activity tracker"
 authors = ["SamR1"]
 license = "AGPL-3.0-only"
@@ -205,4 +205,4 @@ skip = [
 check-hidden = true
 ignore-regex = '\b(Gard|Nome)\b'
 # Unfortunate choices for words which are not correct but too many by now
-ignore-words-list = 'equipments,informations,te'
+ignore-words-list = 'equipments,informations,te,Puls'

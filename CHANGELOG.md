@@ -1,5 +1,83 @@
 # Change log
 
+## Version 1.4.1 (2026/12/29)
+
+This version includes several changes, bug and security fixes, thanks to the reporters.
+
+**Warning**:
+- This release contains database migrations (see upgrade instructions in [documentation](https://docs.fittrackee.org/en/installation/upgrade.html)). 
+
+### Details 
+
+- The confirmation process for account activation or email address update has changed.
+  All previously issued confirmation tokens are no longer valid.
+  For confirmation account, a new email can be requested if email sending is enabled. Otherwise, an administrator can activate the account via the [CLI](https://docs.fittrackee.org/en/cli.html#ftcli-users-update).
+  To update email address, a new change can be made in the User account.
+
+- German translation updates contain multiple changes including:
+  - "Workout" → "Aktivität",
+  - "Puls" → "Herzfrequenz".
+  In a next version, "Workout" will be replaced with "Activity" (see [#1273](https://codeberg.org/FitTrackee/FitTrackee/issues/1273)).
+
+- A new environment variable, [`GUNICORN_BIND`](https://docs.fittrackee.org/en/installation/environments_variables.html#envvar-GUNICORN_BIND), has been added to allow using a Unix socket with Gunicorn.
+
+### Security
+
+* [PR#1276](https://codeberg.org/FitTrackee/FitTrackee/pulls/1276) - update visibilities levels according to parent visibility ([GHSA-r474-2945-r94v](https://github.com/SamR1/FitTrackee/security/advisories/GHSA-r474-2945-r94v))
+* [PR#1277](https://codeberg.org/FitTrackee/FitTrackee/pulls/1277) - prevent workouts or comments from suspended user from being displayed ([GHSA-7gwj-hp5p-jxhj](https://github.com/SamR1/FitTrackee/security/advisories/GHSA-7gwj-hp5p-jxhj))
+* [PR#1278](https://codeberg.org/FitTrackee/FitTrackee/pulls/1278) - fix EXIF data removal from images ([GHSA-p5xj-cf7f-x527](https://github.com/SamR1/FitTrackee/security/advisories/GHSA-p5xj-cf7f-x527))
+* [PR#1279](https://codeberg.org/FitTrackee/FitTrackee/pulls/1279) - fix OAuth2 tokens revocation on password update ([GHSA-wqpx-xf97-8365](https://github.com/SamR1/FitTrackee/security/advisories/GHSA-wqpx-xf97-8365))
+* [PR#1280](https://codeberg.org/FitTrackee/FitTrackee/pulls/1280) - prevent a moderator to demote an administrator ([GHSA-hrgh-qc7c-j39q](https://github.com/SamR1/FitTrackee/security/advisories/GHSA-hrgh-qc7c-j39q))
+* [PR#1281](https://codeberg.org/FitTrackee/FitTrackee/pulls/1281) - add purpose and expiration to confirmation tokens ([GHSA-5p4q-5p6h-vq5v](https://github.com/SamR1/FitTrackee/security/advisories/GHSA-5p4q-5p6h-vq5v))
+
+### Bugs Fixed
+
+* [PR#1274](https://codeberg.org/FitTrackee/FitTrackee/pulls/1274) - Fix static map generation with OpenStreetMap (fr)
+
+### Translations
+
+* [#1248](https://codeberg.org/FitTrackee/FitTrackee/issues/1248) - German translation: terminology for “workout”
+* [PR#1268](https://codeberg.org/FitTrackee/FitTrackee/pulls/1268) - Translations update from Hosted Weblate (Chinese (Simplified Han script), Dutch and Galician)
+* [PR#1269](https://codeberg.org/FitTrackee/FitTrackee/pulls/1269) - Translations update from Hosted Weblate (Basque and Croatian)
+* [PR#1272](https://codeberg.org/FitTrackee/FitTrackee/pulls/1272) - Translations update from Hosted Weblate (Dutch and German)
+
+Translation status for languages available on the interface:
+- Basque: 96%
+- Bulgarian: 48%
+- Catalan: 55%
+- Chinese (Simplified): 94%
+- Croatian: 97%
+- Czech: 47%
+- Dutch: 97%
+- English: 100%
+- French: 100%
+- Galician: 99%
+- German: 99%
+- Italian: 95%
+- Kabyle: 5%
+- Norwegian Bokmål: 40%
+- Polish: 95%
+- Portuguese: 48%
+- Russian: 90%
+- Spanish: 64%
+- Turkish: 94%
+
+### Misc
+
+* [58f37b5](https://codeberg.org/FitTrackee/FitTrackee/commit/58f37b524d1f17f0f66bccb50f2b99d994ebf886) - fix package classifiers
+* [#1271](https://codeberg.org/FitTrackee/FitTrackee/issues/1271) - Allow configuring Gunicorn on a Unix socket
+
+
+Thanks to the contributors:
+- [@flytothehighest](https://github.com/flytothehighest)
+- [@forbiddenlake](https://codeberg.org/forbiddenlake)
+- [@ghose](https://codeberg.org/ghose)
+- [@iggydev](https://github.com/iggydev)
+- [@PeterPwr](https://codeberg.org/PeterPwr)
+- aisaivia
+- Jef Verelst
+
+
 ## Version 1.4.0 (2026/12/06)
 
 This version includes several changes including a new sport (Triathlon), a heatmap of all the user's workouts (thanks to @fxgsell) and the ability to configure multiple tile servers for maps, **which require actions before upgrading**.
@@ -29,7 +107,7 @@ A new command has also been added to the Workouts CLI to allow heatmap cells (re
 In case of the tile providers, several actions are possible depending on existing configuration.
 If a tile provider has been specified, the previous environment variables are deprecated and replaced by variables beginning with [`CUSTOM_TILE_PROVIDER_`](https://docs.fittrackee.org/en/installation/environments_variables.html#envvar-CUSTOM_TILE_PROVIDER_ATTRIBUTION).
 
-The necessary steps are detailed in the documentation: [Upgrading to 1.4.0](https://docs.fittrackee.org/en/installation/upgrade.html#upgrading-to-1-4-0).
+The necessary steps are detailed in the documentation: [Upgrading to 1.4.0](https://docs.fittrackee.org/en/installation/upgrade.html#upgrading-to-1-4-x).
 
 #### Session duration
 
@@ -269,6 +347,10 @@ This version contains JWT handling rewrite and several security fixes ([GHSA-r64
 
 It also introduces a new environment variable `JWT_SECRET_KEY`, see [documentation](https://docs.fittrackee.org/en/installation/environments_variables.html#envvar-JWT_SECRET_KEY), 
 
+**Warning**:
+- An SSL certificate is now required in a production environment.
+
+
 **Notes**:
 - After the update, all logged-in users will be logged out.
 - A message will appear on the Dashboard indicating that the privacy policy has been updated.
@@ -396,7 +478,7 @@ A new command has also been added to the Workouts CLI to allow heatmap cells (re
 In case of the tile providers, several actions are possible depending on existing configuration.
 If a tile provider has been specified, the previous environment variables are deprecated and replaced by variables beginning with [`CUSTOM_TILE_PROVIDER_`](https://docs.fittrackee.org/en/installation/environments_variables.html#envvar-CUSTOM_TILE_PROVIDER_ATTRIBUTION).
 
-The necessary steps are detailed in the documentation: [Upgrading to 1.4.0](https://docs.fittrackee.org/en/installation/upgrade.html#upgrading-to-1-4-0).
+The necessary steps are detailed in the documentation: [Upgrading to 1.4.0](https://docs.fittrackee.org/en/installation/upgrade.html#upgrading-to-1-4-x).
 
 **Warning**:
 
