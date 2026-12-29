@@ -77,6 +77,8 @@ from .exceptions import (
     UserCreationException,
 )
 from .models import (
+    CONFIRM_ACCOUNT_TTL_SECONDS,
+    CONFIRM_EMAIL_TTL_SECONDS,
     MAX_BIO_LIMIT,
     MAX_USER_INPUT,
     BlacklistedToken,
@@ -107,6 +109,7 @@ def send_account_confirmation_email(
 ) -> None:
     if current_app.config["CAN_SEND_EMAILS"]:
         fittrackee_url = current_app.config["UI_URL"]
+        user_language = get_language(user.language)
         email_data = {
             "username": user.username,
             "fittrackee_url": fittrackee_url,
@@ -116,9 +119,13 @@ def send_account_confirmation_email(
                 f"{fittrackee_url}/account-confirmation"
                 f"?token={confirmation_token}"
             ),
+            "expiration_delay": get_readable_duration(
+                CONFIRM_ACCOUNT_TTL_SECONDS,
+                user_language,
+            ),
         }
         user_data = {
-            "language": get_language(user.language),
+            "language": user_language,
             "email": user.email,
         }
         send_email.send(user_data, email_data, template="account_confirmation")
@@ -909,8 +916,9 @@ def update_user_account(auth_user: User) -> Response:
 
         if current_app.config["CAN_SEND_EMAILS"]:
             fittrackee_url = current_app.config["UI_URL"]
+            user_language = get_language(auth_user.language)
             user_data = {
-                "language": get_language(auth_user.language),
+                "language": user_language,
                 "email": auth_user.email,
             }
             data = {
@@ -943,7 +951,11 @@ def update_user_account(auth_user: User) -> Response:
                         "email_confirmation_url": (
                             f"{fittrackee_url}/email-update"
                             f"?token={confirmation_token}"
-                        )
+                        ),
+                        "expiration_delay": get_readable_duration(
+                            CONFIRM_EMAIL_TTL_SECONDS,
+                            user_language,
+                        ),
                     },
                 }
                 user_data = {

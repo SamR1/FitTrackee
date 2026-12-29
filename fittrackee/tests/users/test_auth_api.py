@@ -494,8 +494,13 @@ class TestUserRegistration(ApiTestCaseMixin):
         assert new_user.language == expected_language
 
     @pytest.mark.parametrize(
-        "input_language,expected_language",
-        [("en", "en"), ("fr", "fr"), ("invalid", "en"), (None, "en")],
+        "input_language,expected_language,expected_expiration_delay",
+        [
+            ("en", "en", "a day"),
+            ("fr", "fr", "un jour"),
+            ("invalid", "en", "a day"),
+            (None, "en", "a day"),
+        ],
     )
     def test_it_calls_send_email_for_account_confirmation_when_payload_is_valid(  # noqa
         self,
@@ -503,6 +508,7 @@ class TestUserRegistration(ApiTestCaseMixin):
         auth_send_email_mock: MagicMock,
         input_language: Optional[str],
         expected_language: str,
+        expected_expiration_delay: str,
     ) -> None:
         client = app.test_client()
         email = self.random_email()
@@ -539,6 +545,7 @@ class TestUserRegistration(ApiTestCaseMixin):
                     f"{app.config['UI_URL']}/account-confirmation"
                     f"?token={expected_token}"
                 ),
+                "expiration_delay": expected_expiration_delay,
             },
             template="account_confirmation",
         )
@@ -1357,6 +1364,7 @@ class TestUserAccountUpdate(ApiTestCaseMixin):
                             f"{app.config['UI_URL']}/email-update"
                             f"?token={expected_token}"
                         ),
+                        "expiration_delay": "30 minutes",
                     },
                     template="email_update_to_new_email",
                 ),
@@ -4100,6 +4108,7 @@ class TestResendAccountConfirmationEmail(ApiTestCaseMixin):
                     f"{app.config['UI_URL']}/account-confirmation"
                     f"?token={expected_token}"
                 ),
+                "expiration_delay": "un jour",
             },
             template="account_confirmation",
         )
